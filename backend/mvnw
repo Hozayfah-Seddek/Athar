@@ -1,0 +1,41 @@
+#!/usr/bin/env sh
+set -eu
+
+BASE_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+PROPS_FILE="$BASE_DIR/.mvn/wrapper/maven-wrapper.properties"
+
+if command -v mvn >/dev/null 2>&1; then
+  exec mvn "$@"
+fi
+
+DIST_URL="$(sed -n 's/^distributionUrl=//p' "$PROPS_FILE" | head -n 1)"
+ARCHIVE_NAME="${DIST_URL##*/}"
+MAVEN_DIR_NAME="${ARCHIVE_NAME%-bin.zip}"
+WRAPPER_ROOT="${MAVEN_USER_HOME:-$HOME/.m2}/wrapper/dists/$MAVEN_DIR_NAME"
+MVN_BIN="$WRAPPER_ROOT/$MAVEN_DIR_NAME/bin/mvn"
+
+if [ ! -x "$MVN_BIN" ]; then
+  mkdir -p "$WRAPPER_ROOT"
+  TMP_ZIP="$WRAPPER_ROOT/$ARCHIVE_NAME.tmp"
+  echo "[mvnw] Downloading $DIST_URL..." >&2
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$DIST_URL" -o "$TMP_ZIP"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q "$DIST_URL" -O "$TMP_ZIP"
+  else
+    echo "[mvnw] Neither curl nor wget found; install curl/wget or Maven directly." >&2
+    exit 1
+  fi
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q -o "$TMP_ZIP" -d "$WRAPPER_ROOT"
+  elif command -v jar >/dev/null 2>&1; then
+    (cd "$WRAPPER_ROOT" && jar xf "$TMP_ZIP")
+  else
+    echo "[mvnw] Neither unzip nor jar found to extract $TMP_ZIP." >&2
+    exit 1
+  fi
+  rm -f "$TMP_ZIP"
+  chmod +x "$MVN_BIN"
+fi
+
+exec "$MVN_BIN" "$@"

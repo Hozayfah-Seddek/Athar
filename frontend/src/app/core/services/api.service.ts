@@ -1,0 +1,97 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import {
+  Activity,
+  ApplicationRow,
+  BylawSummary,
+  CESScoreRequest,
+  ChatResponse,
+  CreateActivityRequest,
+  KpiSnapshot,
+  MemberDashboard,
+  OnboardingRequest,
+  OnboardingResult,
+  PagedResponse,
+  SupportTicket,
+  Tier,
+  TierUpdateRequest,
+} from '../models/athar.models';
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private readonly http = inject(HttpClient);
+
+  getPublicTiers(): Observable<Tier[]> {
+    return this.http.get<Tier[]>('/api/public/tiers');
+  }
+
+  onboard(req: OnboardingRequest): Observable<OnboardingResult> {
+    return this.http.post<OnboardingResult>('/api/public/onboarding', req);
+  }
+
+  submitPublicCes(req: CESScoreRequest): Observable<void> {
+    return this.http.post<void>('/api/public/ces', req);
+  }
+
+  getMemberDashboard(): Observable<MemberDashboard> {
+    return this.http.get<MemberDashboard>('/api/member/me');
+  }
+
+  submitMemberCes(req: CESScoreRequest): Observable<void> {
+    return this.http.post<void>('/api/member/ces', req);
+  }
+
+  renewMembership(): Observable<void> {
+    return this.http.post<void>('/api/member/renew', {});
+  }
+
+  getActivities(): Observable<Activity[]> {
+    return this.http.get<Activity[]>('/api/activities');
+  }
+
+  createActivity(req: CreateActivityRequest): Observable<Activity> {
+    return this.http.post<Activity>('/api/admin/activities', req);
+  }
+
+  recordAttendance(activityId: number, membershipNumber: string): Observable<void> {
+    return this.http.post<void>(`/api/admin/activities/${activityId}/attendance`, { membershipNumber });
+  }
+
+  getKpis(): Observable<KpiSnapshot> {
+    return this.http.get<KpiSnapshot>('/api/admin/kpis');
+  }
+
+  getApplications(page = 0, size = 20): Observable<PagedResponse<ApplicationRow>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PagedResponse<ApplicationRow>>('/api/admin/applications', { params });
+  }
+
+  getAdminTiers(): Observable<Tier[]> {
+    return this.http.get<Tier[]>('/api/admin/tiers');
+  }
+
+  getAdminTier(id: number): Observable<Tier> {
+    return this.http.get<Tier>(`/api/admin/tiers/${id}`);
+  }
+
+  updateAdminTier(id: number, req: TierUpdateRequest): Observable<Tier> {
+    return this.http.put<Tier>(`/api/admin/tiers/${id}`, req);
+  }
+
+  getOpenTickets(): Observable<SupportTicket[]> {
+    return this.http.get<SupportTicket[]>('/api/admin/tickets');
+  }
+
+  chat(message: string): Observable<ChatResponse> {
+    return this.http.post<ChatResponse>('/api/ai/chat', { message });
+  }
+
+  getBylaws(): Observable<BylawSummary[]> {
+    return this.http.get<BylawSummary[]>('/api/ai/admin/bylaws');
+  }
+
+  reindexBylaws(): Observable<void> {
+    return this.http.post<void>('/api/ai/admin/bylaws/reindex', {});
+  }
+}

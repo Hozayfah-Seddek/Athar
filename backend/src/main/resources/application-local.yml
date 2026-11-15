@@ -1,0 +1,6 @@
+# Local dev: throwaway Postgres started by scripts/run-local.sh
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${PGPORT:5433}/athar
+    username: ${PGUSER:athar}
+    password: ${PGPASSWORD:athar}

@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:16-alpine
+    ports:
+      - "${PGPORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: athar
+      POSTGRES_USER: athar
+      POSTGRES_PASSWORD: athar
+    volumes:
+      - athar_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U athar -d athar"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/athar
+      PGUSER: athar
+      PGPASSWORD: athar
+      ATHAR_AI_ENABLED: ${ATHAR_AI_ENABLED:-true}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-mock-key}
+
+volumes:
+  athar_pgdata:

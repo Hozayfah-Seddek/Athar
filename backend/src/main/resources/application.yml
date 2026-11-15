@@ -1,0 +1,39 @@
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework   # Replit terminates TLS at its proxy
+
+spring:
+  application:
+    name: athar-cx-platform
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate                # Flyway owns the schema
+  flyway:
+    enabled: true
+  ai:
+    openai:
+      api-key: ${athar.ai.openai.api-key}
+      chat:
+          model: ${athar.ai.openai.model}
+      embedding:
+          model: ${athar.ai.openai.embedding-model}
+
+athar:
+  mock:
+    payments: true                      # true = onboarding auto-confirms payment, webhooks skip signature check
+    notifications: true
+  payments:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:}
+  ai:
+    enabled: ${ATHAR_AI_ENABLED:true}   # false = no AI beans; core platform unaffected
+    confidence-threshold: 0.82
+    rag:
+      bylaws-path: "classpath:ai/bylaws/*.md"
+      top-k: 4
+    openai:
+      api-key: ${OPENAI_API_KEY:mock-key}
+      model: gpt-4o-mini
+      embedding-model: text-embedding-3-small

@@ -1,0 +1,39 @@
+package sa.cx.athar.model;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.Instant;
+
+@Entity
+@Table(name = "membership_tier")
+@Getter
+@Setter
+@NoArgsConstructor
+public class MembershipTier {
+
+    public enum Status { DRAFT, PUBLISHED, ARCHIVED }
+
+    public enum Visibility { PUBLIC, PRIVATE }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String code;
+    private String nameAr;
+    private String nameEn;
+    private int annualFeeHalalas;
+    private String benefitsAr;
+
+    @Enumerated(EnumType.STRING)
+    private Status status;
+
+    @Enumerated(EnumType.STRING)
+    private Visibility visibility;
+
+    @Column(insertable = false, updatable = false)
+    private Instant createdAt;
+}

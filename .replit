@@ -1,0 +1,13 @@
+modules = ["java-25", "nodejs-20"]
+run = "bash scripts/build-all.sh && java -Xms128m -Xmx512m -jar backend/target/athar-0.0.1-SNAPSHOT.jar"
+
+[nix]
+channel = "stable-24_05"
+
+[[ports]]
+localPort = 8080
+externalPort = 80
+
+[env]
+SPRING_PROFILES_ACTIVE = "replit"
+SERVER_PORT = "8080"

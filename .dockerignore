@@ -1,0 +1,7 @@
+.git
+.pgdata
+backend/target
+frontend/node_modules
+frontend/dist
+frontend/.angular
+*.log

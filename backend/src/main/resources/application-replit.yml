@@ -1,0 +1,13 @@
+# Replit: built-in PostgreSQL exposes PG* secrets automatically
+spring:
+  datasource:
+    url: jdbc:postgresql://${PGHOST}:${PGPORT:5432}/${PGDATABASE}?sslmode=require
+    username: ${PGUSER}
+    password: ${PGPASSWORD}
+    hikari:
+      maximum-pool-size: 5              # stay inside Replit connection limits
+
+athar:
+  mock:
+    payments: ${ATHAR_MOCK_PAYMENTS:true}
+    notifications: ${ATHAR_MOCK_NOTIFICATIONS:true}

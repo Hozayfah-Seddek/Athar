@@ -1,0 +1,22 @@
+{"properties": [
+  {
+    "name": "athar.mock.payments",
+    "type": "java.lang.String",
+    "description": "A description for 'athar.mock.payments'"
+  },
+  {
+    "name": "athar.mock.payments",
+    "type": "java.lang.String",
+    "description": "A description for 'athar.mock.payments'"
+  },
+  {
+    "name": "athar.mock.payments",
+    "type": "java.lang.String",
+    "description": "A description for 'athar.mock.payments'"
+  },
+  {
+    "name": "athar.mock.notifications",
+    "type": "java.lang.String",
+    "description": "A description for 'athar.mock.notifications'"
+  }
+]}

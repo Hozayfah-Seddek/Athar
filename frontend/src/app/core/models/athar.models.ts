@@ -1,0 +1,137 @@
+export type TierCode = 'AFFILIATE' | 'AMBASSADOR' | 'SUPPORTER' | string;
+export type TierStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type TierVisibility = 'PUBLIC' | 'PRIVATE';
+
+export interface Tier {
+  id: number;
+  code: TierCode;
+  nameAr: string;
+  nameEn: string;
+  annualFeeHalalas: number;
+  benefitsAr: string | null;
+  status: TierStatus;
+  visibility: TierVisibility;
+}
+
+export interface TierUpdateRequest {
+  nameAr: string;
+  nameEn: string;
+  annualFeeHalalas: number;
+  benefitsAr: string | null;
+  status: TierStatus;
+  visibility: TierVisibility;
+}
+
+export interface OnboardingRequest {
+  fullNameAr: string;
+  fullNameEn?: string;
+  email: string;
+  phone?: string;
+  password: string;
+  tierCode: string;
+}
+
+export interface OnboardingResult {
+  membershipNumber: string;
+  status: string;
+  paymentReference: string;
+}
+
+export interface MemberDashboard {
+  membershipNumber: string;
+  fullNameAr: string;
+  fullNameEn: string | null;
+  tierCode: string;
+  tierNameAr: string;
+  status: string;
+  points: number;
+  badges: string[];
+  joinedAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface CESScoreRequest {
+  touchpoint: string;
+  score: number;
+  comment?: string;
+}
+
+export type ActivityType = 'EVENT' | 'WORKSHOP' | 'VOLUNTEER';
+
+export interface Activity {
+  id: number;
+  titleAr: string;
+  type: ActivityType;
+  startsAt: string;
+  points: number;
+}
+
+export interface CreateActivityRequest {
+  titleAr: string;
+  type: ActivityType;
+  startsAt: string;
+  points: number;
+}
+
+export interface ApplicationRow {
+  id: number;
+  membershipNumber: string;
+  fullNameAr: string;
+  email: string;
+  tierCode: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface PagedResponse<T> {
+  content: T[];
+  page: {
+    size: number;
+    number: number;
+    totalElements: number;
+    totalPages: number;
+  };
+}
+
+export interface KpiSnapshot {
+  activeMembers: number;
+  pendingApplications: number;
+  expiredMembers: number;
+  ces30dAverage: number | null;
+  ces30dResponses: number;
+  openTickets: number;
+  computedAt: string;
+}
+
+export interface ChatRequest {
+  message: string;
+}
+
+export interface ChatResponse {
+  answer: string;
+  citations: string[];
+  intent: string;
+  department: string;
+  handoffTicketId: number | null;
+}
+
+export interface AuthMe {
+  authenticated: boolean;
+  username: string | null;
+  roles: string[];
+}
+
+export interface SupportTicket {
+  id: number;
+  department: 'MEMBERSHIP' | 'FINANCE' | 'EVENTS' | 'LEGAL';
+  intent: string;
+  questionRedacted: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'CLOSED';
+  createdAt: string;
+}
+
+export interface BylawSummary {
+  file: string;
+  title: string;
+  articles: number;
+}

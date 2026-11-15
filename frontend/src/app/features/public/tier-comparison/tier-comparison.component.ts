@@ -1,0 +1,131 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { Tier } from '../../../core/models/athar.models';
+import { ApiService } from '../../../core/services/api.service';
+
+const FALLBACK_TIERS: Tier[] = [
+  {
+    id: 1,
+    code: 'AFFILIATE',
+    nameAr: 'منتسب',
+    nameEn: 'Affiliate',
+    annualFeeHalalas: 0,
+    benefitsAr: 'نشرة شهرية، حضور الفعاليات العامة',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+  },
+  {
+    id: 2,
+    code: 'AMBASSADOR',
+    nameAr: 'سفير',
+    nameEn: 'Ambassador',
+    annualFeeHalalas: 30000,
+    benefitsAr: 'أولوية التسجيل في الورش، شارة سفير، فرص تطوع',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+  },
+  {
+    id: 3,
+    code: 'SUPPORTER',
+    nameAr: 'داعم',
+    nameEn: 'Supporter',
+    annualFeeHalalas: 100000,
+    benefitsAr: 'جميع مزايا السفير، ظهور في تقرير الأثر السنوي، مقعد في اللقاء السنوي',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+  },
+];
+
+@Component({
+  selector: 'athar-tier-comparison',
+  standalone: true,
+  imports: [RouterLink],
+  template: `
+    <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <div class="mx-auto max-w-3xl text-center">
+        <span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+          جمعية تجربة العميل السعودية
+        </span>
+        <h1 class="mt-3 text-3xl font-extrabold text-slate-900 sm:text-4xl">
+          فئات عضوية جمعية تجربة العميل
+        </h1>
+        <p class="mt-3 text-base text-slate-600">
+          اختر الفئة المناسبة لمسيرتك المهنية في تجربة العميل، وابدأ التسجيل الفوري وإصدار بطاقتك الرقمية.
+        </p>
+      </div>
+
+      <div class="mt-10 grid gap-6 md:grid-cols-3">
+        @for (tier of tiers(); track tier.code) {
+          <article
+            class="flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm transition hover:shadow-md"
+            [class.border-emerald-600]="tier.code === 'AMBASSADOR'"
+            [class.ring-2]="tier.code === 'AMBASSADOR'"
+            [class.ring-emerald-100]="tier.code === 'AMBASSADOR'"
+            [class.border-slate-200]="tier.code !== 'AMBASSADOR'"
+          >
+            <div>
+              <div class="flex items-center justify-between">
+                <h2 class="text-xl font-bold text-slate-900">{{ tier.nameAr }}</h2>
+                <span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                  {{ tier.nameEn }}
+                </span>
+              </div>
+
+              <p class="mt-4 flex items-baseline gap-1 text-3xl font-extrabold text-emerald-800">
+                @if (tier.annualFeeHalalas === 0) {
+                  <span>مجاناً</span>
+                } @else {
+                  <span>{{ tier.annualFeeHalalas / 100 }}</span>
+                  <span class="text-sm font-medium text-slate-500">ر.س / سنوياً</span>
+                }
+              </p>
+
+              <p class="mt-4 text-sm leading-relaxed text-slate-600">
+                {{ tier.benefitsAr || 'مزايا العضوية الكاملة في جمعية تجربة العميل.' }}
+              </p>
+            </div>
+
+            <div class="mt-6 flex flex-col gap-2">
+              <a
+                [routerLink]="['/register']"
+                [queryParams]="{ tier: tier.code }"
+                class="inline-flex justify-center rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800"
+              >
+                انضم كـ {{ tier.nameAr }}
+              </a>
+            </div>
+          </article>
+        }
+      </div>
+
+      <div class="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">جرّب بطاقة لينكدإن الرقمية</h2>
+          <p class="text-sm text-slate-600">عاين تصميم بطاقة العضوية وصدّرها بصيغة PNG مباشرة.</p>
+        </div>
+        <a
+          routerLink="/studio"
+          class="rounded-xl border border-emerald-700 px-5 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-50"
+        >
+          فتح استوديو البطاقة
+        </a>
+      </div>
+    </section>
+  `,
+})
+export class TierComparisonComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  protected readonly tiers = signal<Tier[]>(FALLBACK_TIERS);
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const list = await firstValueFrom(this.api.getPublicTiers());
+      if (list.length > 0) {
+        this.tiers.set(list);
+      }
+    } catch {
+      // Keep fallback tiers visible when backend is offline during UI preview.
+    }
+  }
+}
