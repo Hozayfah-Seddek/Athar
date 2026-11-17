@@ -7,6 +7,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import sa.cx.athar.dto.CESScoreDTO;
 import sa.cx.athar.dto.MemberDashboardDTO;
+import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.service.CesService;
@@ -34,9 +35,8 @@ public class MemberController {
     }
 
     @PostMapping("/renew")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void renew(Authentication auth) {
-        membership.renew(current(auth).getId());
+    public PaymentCheckoutDTO renew(Authentication auth) {
+        return membership.startRenewal(current(auth).getId());
     }
 
     private Member current(Authentication auth) {

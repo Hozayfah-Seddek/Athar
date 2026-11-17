@@ -10,6 +10,10 @@ public record OnboardingDTO(
         @NotBlank @Size(min = 10, max = 72) String password,
         @NotBlank String tierCode) {
 
-    /** Result of onboarding: what the wizard needs for its final step. */
-    public record Result(String membershipNumber, String status, String paymentReference) {}
+    /** Result of onboarding: what the wizard needs for hosted checkout or immediate confirmation. */
+    public record Result(String membershipNumber, String status, String paymentReference, String checkoutUrl) {
+        public Result(String membershipNumber, String status, String paymentReference) {
+            this(membershipNumber, status, paymentReference, null);
+        }
+    }
 }

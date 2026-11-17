@@ -34,7 +34,7 @@ Complete breakdown of who designs and builds every frontend page, component, and
 ## 11-Day Marathon Timeline Overview
 
 - [x] **Day 1–2**: Core AI Architecture & Semantic Router, Baseline Bylaws & Seed Data Draft
-- [ ] **Day 3–4**: Tap Payment Gateway & HMAC Webhook Security | Public Landing (`/tiers`) & Registration Wizard (`/register`)
+- [~] **Day 3–4**: Tap Payment Gateway & HMAC Webhook Security | Public Landing (`/tiers`) & Registration Wizard (`/register`)
 - [ ] **Day 5–6**: Membership State Machine & Event Bus | Member Dashboard (`/member`) & Digital QR Badge
 - [ ] **Day 7–8**: Staff KPI Dashboard (`/admin`) & Activities (`/admin/activities`) | Floating AI Chat Widget Polish
 - [ ] **Day 9**: LinkedIn Membership Card Studio (Technical SVG->PNG export) | AI Ticket Triage View (`/admin/tickets`)
@@ -63,15 +63,17 @@ Complete breakdown of who designs and builds every frontend page, component, and
   - [x] Add developer and teammate READMEs (`ai/README.md`, `skill/README.md`, `resources/ai/bylaws/README.md`)
   - [x] **Verification**: `./mvnw test` (41 tests passing including AI suite & isolation)
 
-- [ ] **Tap Payment Gateway & Webhook Security**:
-  - [ ] Implement `PaymentWebhookService` HMAC-SHA256 signature verification matching Tap secret (`X-Signature` header)
-  - [ ] Implement idempotent webhook processing for `CAPTURED` status (transition `PENDING_PAYMENT` -> `ACTIVE`, set 365-day expiry, publish `MemberJoinedEvent`)
-  - [ ] Handle `FAILED` and `DECLINED` webhook statuses with graceful failure handling (no PII in logs)
-  - [ ] Whitelist `/api/public/webhooks/payments` in `SecurityConfig` (CSRF exempt, signature-protected)
-  - [ ] Add offline mock payment toggle (`athar.payment.tap.mock-mode=true`) for tests
-  - [ ] **Verification**:
-    - [ ] Unit tests: `./mvnw test -Dtest=PaymentWebhookServiceTest`
-    - [ ] Webhook curl simulation: `curl -X POST http://localhost:8080/api/public/webhooks/payments -H "X-Signature: ..." -d '{"reference":"TAP_123","status":"CAPTURED"}'`
+- [x] **Tap Payment Gateway & Webhook Security**:
+  - [x] Create `V3__payment.sql` (`payment` table), `Payment` entity, and pessimistic-locked `PaymentRepository`
+  - [x] Implement `TapClient` (`POST /v2/charges` + `GET /v2/charges/{id}`) and `TapProperties` fail-fast validation
+  - [x] Implement `PaymentWebhookService` HMAC-SHA256 `hashstring` verification (`x_id...x_amount...x_currency...x_gateway_reference...x_payment_reference...x_status...x_created`) and redirect-return (`?tap_id=`) verification
+  - [x] Implement idempotent charge application in `PaymentService` for `CAPTURED` (JOIN 365-day activation + `MemberJoinedEvent`; RENEW extension + `MemberRenewedEvent`) and amount/currency integrity checks
+  - [x] Handle `FAILED` / `DECLINED` / `CANCELLED` / `ABANDONED` / `TIMEDOUT` / `RESTRICTED` / `VOID` webhook statuses gracefully (no PII in logs)
+  - [x] Whitelist `/api/public/webhooks/payments` and `/api/public/payments/return` in `SecurityConfig` (CSRF exempt, signature/gateway-protected)
+  - [x] Add offline mock payment toggle (`athar.payment.tap.mock-mode=true`) sharing the same `apply()` path
+  - [x] **Verification**:
+    - [x] Unit & MVC tests: `./mvnw -o test -Dtest='PaymentWebhookServiceTest,PaymentServiceTest,TapClientTest,TapSignatureTest,MembershipServiceTest,PaymentTest,TapPropertiesTest,PublicControllerWebhookTest'`
+    - [x] Webhook curl simulation: `curl -X POST http://localhost:8080/api/public/webhooks/payments -H "hashstring: ..." -d '{"id":"chg_TS01A1234567","amount":150.00,"currency":"SAR","status":"CAPTURED","reference":{"gateway":"GW123","payment":"PAY456"},"transaction":{"created":"1763370000000"}}'`
 
 - [ ] **Membership State Machine, Event Bus & Scheduled Expiry**:
   - [ ] Enforce state machine transitions in `Member.java` (`PENDING_PAYMENT` -> `ACTIVE` -> `EXPIRED` -> `SUSPENDED`)
@@ -119,7 +121,7 @@ Complete breakdown of who designs and builds every frontend page, component, and
   - [ ] Build 3-step registration wizard with Signals (`/register`):
     - [ ] Step 1: Personal info (Name Ar/En, Email, Phone, National ID/Iqama)
     - [ ] Step 2: Selected tier review & membership type selection
-    - [ ] Step 3: Payment confirmation / mock Tap checkout redirect
+    - [ ] Step 3: Payment confirmation / Tap hosted checkout redirect via `checkoutUrl` (mock auto-confirm if `null`)
   - [ ] Implement accessible forms:
     - [ ] Group choices with `<fieldset>` and `<legend>`
     - [ ] Format hints positioned above inputs

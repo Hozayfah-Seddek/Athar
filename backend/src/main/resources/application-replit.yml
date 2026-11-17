@@ -9,5 +9,4 @@ spring:
 
 athar:
   mock:
-    payments: ${ATHAR_MOCK_PAYMENTS:true}
     notifications: ${ATHAR_MOCK_NOTIFICATIONS:true}

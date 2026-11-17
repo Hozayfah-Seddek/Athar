@@ -344,6 +344,10 @@ export class RegistrationWizardComponent implements OnInit {
           tierCode: this.selectedTier(),
         }),
       );
+      if (res.checkoutUrl) {
+        window.location.assign(res.checkoutUrl);
+        return;
+      }
       this.result.set(res);
       this.step.set(3);
     } catch {

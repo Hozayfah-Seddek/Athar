@@ -7,9 +7,10 @@ All endpoints share the single origin on port `8080`. Mutating requests (`POST`,
 | Method | Path | Auth | Request Body | Response |
 |---|---|---|---|---|
 | `GET` | `/api/public/tiers` | Public | — | `200`: `TierDTO[]` (only `PUBLISHED` + `PUBLIC`) |
-| `POST` | `/api/public/onboarding` | Public | `OnboardingDTO` | `201`: `{ membershipNumber, status, paymentReference }` |
+| `POST` | `/api/public/onboarding` | Public | `OnboardingDTO` | `201`: `{ membershipNumber, status, paymentReference, checkoutUrl }` |
 | `POST` | `/api/public/ces` | Public | `CESScoreDTO` (`score` 1–7) | `204`: No Content |
-| `POST` | `/api/public/webhooks/payments` | HMAC `X-Signature` | `{ reference, status }` | `204`: No Content |
+| `POST` | `/api/public/webhooks/payments` | Tap `hashstring` header | Tap V2 Charge JSON (`id`, `amount`, `currency`, `status`, `reference`, `transaction`) | `204`: No Content |
+| `GET` | `/api/public/payments/return?tap_id=` | Public (verified via Tap API) | — | `302`: Redirects to `/login?payment=...` or `/member?payment=...` |
 
 ## 2. Authentication & Session
 
@@ -25,7 +26,7 @@ All endpoints share the single origin on port `8080`. Mutating requests (`POST`,
 |---|---|---|---|
 | `GET` | `/api/member/me` | — | `200`: `MemberDashboardDTO` (scoped to logged-in user) |
 | `POST` | `/api/member/ces` | `CESScoreDTO` | `204`: Saves pulse + awards `+5` points & `VOICE_OF_CUSTOMER` badge |
-| `POST` | `/api/member/renew` | — | `204`: Extends `expiresAt` by 365 days |
+| `POST` | `/api/member/renew` | — | `200`: `PaymentCheckoutDTO` (`{ reference, status, checkoutUrl }`) |
 
 ## 4. Activities & Staff Operations (`ROLE_STAFF` for `/api/admin/**`)
 
@@ -58,4 +59,4 @@ EventAttendedEvent(Long memberId, Long activityId, int points, boolean volunteer
 CesEvaluatedEvent(Long evaluationId, Long memberId, int score, Instant occurredAt)
 ```
 
-Error responses use RFC 9457 `ProblemDetail` via `ApiExceptionHandler` (`400`, `401`, `404`, `409`).
+Error responses use RFC 9457 `ProblemDetail` via `ApiExceptionHandler` (`400`, `401`, `404`, `409`, `502`).

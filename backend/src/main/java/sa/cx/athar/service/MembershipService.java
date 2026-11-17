@@ -1,16 +1,18 @@
 package sa.cx.athar.service;
 
-import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sa.cx.athar.dto.OnboardingDTO;
+import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.event.AtharEvent.MemberJoinedEvent;
 import sa.cx.athar.event.AtharEvent.MemberRenewedEvent;
 import sa.cx.athar.event.AtharEventBus;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.model.Payment;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 
@@ -19,7 +21,6 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class MembershipService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -28,9 +29,26 @@ public class MembershipService {
     private final MembershipTierRepository tiers;
     private final PasswordEncoder passwordEncoder;
     private final AtharEventBus bus;
+    private final PaymentService payments;
+    private final MembershipService self;
 
-    @Value("${athar.mock.payments:true}")
-    private boolean mockPayments;
+    @Autowired
+    public MembershipService(MemberRepository members, MembershipTierRepository tiers,
+                             PasswordEncoder passwordEncoder, AtharEventBus bus,
+                             PaymentService payments, @Lazy MembershipService self) {
+        this.members = members;
+        this.tiers = tiers;
+        this.passwordEncoder = passwordEncoder;
+        this.bus = bus;
+        this.payments = payments;
+        this.self = self;
+    }
+
+    public MembershipService(MemberRepository members, MembershipTierRepository tiers,
+                             PasswordEncoder passwordEncoder, AtharEventBus bus,
+                             PaymentService payments) {
+        this(members, tiers, passwordEncoder, bus, payments, null);
+    }
 
     @Transactional
     public OnboardingDTO.Result onboard(OnboardingDTO req) {
@@ -51,25 +69,48 @@ public class MembershipService {
         m.setPhone(req.phone());
         m.setPasswordHash(passwordEncoder.encode(req.password()));
         m.setTier(tier);
-        m.setPaymentReference(UUID.randomUUID().toString());
-        members.save(m);
 
-        // Free tier or mock gateway: confirm immediately through the same path a real webhook uses.
-        if (mockPayments || tier.getAnnualFeeHalalas() == 0) {
-            confirmPayment(m.getPaymentReference());
+        if (tier.getAnnualFeeHalalas() == 0) {
+            String ref = UUID.randomUUID().toString();
+            m.setPaymentReference(ref);
+            members.save(m);
+            Instant now = Instant.now();
+            m.activate(now);
+            bus.publish(new MemberJoinedEvent(m.getId(), tier.getCode(), now));
+            return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), ref, null);
         }
-        return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), m.getPaymentReference());
+
+        members.save(m);
+        // ponytail: Tap call runs inside the onboarding tx so a gateway failure rolls back the member
+        // (user can simply retry). Holds one DB connection ~1-2s; move to outbox/after-commit if volume grows.
+        PaymentCheckoutDTO checkout = payments.start(m, Payment.Purpose.JOIN);
+        m.setPaymentReference(checkout.reference());
+        return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(),
+                checkout.reference(), checkout.checkoutUrl());
     }
 
-    /** Idempotent: a repeated webhook for an already-active member is a no-op. */
     @Transactional
-    public void confirmPayment(String paymentReference) {
-        Member m = members.findByPaymentReference(paymentReference)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown payment reference"));
-        if (m.getStatus() == Member.Status.ACTIVE) return;
-        Instant now = Instant.now();
-        m.activate(now);
-        bus.publish(new MemberJoinedEvent(m.getId(), m.getTier().getCode(), now));
+    public PaymentCheckoutDTO startRenewal(Long memberId) {
+        Member m = members.findById(memberId).orElseThrow();
+        if (m.getStatus() == Member.Status.PENDING_PAYMENT) {
+            if (m.getTier().getAnnualFeeHalalas() == 0) {
+                Instant now = Instant.now();
+                m.activate(now);
+                bus.publish(new MemberJoinedEvent(m.getId(), m.getTier().getCode(), now));
+                return new PaymentCheckoutDTO(UUID.randomUUID().toString(), Payment.Status.CAPTURED.name(), null);
+            }
+            PaymentCheckoutDTO checkout = payments.start(m, Payment.Purpose.JOIN);
+            m.setPaymentReference(checkout.reference());
+            return checkout;
+        }
+        if (m.getStatus() != Member.Status.ACTIVE && m.getStatus() != Member.Status.EXPIRED) {
+            throw new IllegalStateException("Cannot renew member in status " + m.getStatus());
+        }
+        if (m.getTier().getAnnualFeeHalalas() == 0) {
+            (self != null ? self : this).renew(memberId);
+            return new PaymentCheckoutDTO(UUID.randomUUID().toString(), Payment.Status.CAPTURED.name(), null);
+        }
+        return payments.start(m, Payment.Purpose.RENEW);
     }
 
     @Transactional

@@ -235,7 +235,11 @@ export class MemberDashboardComponent implements OnInit {
   protected async renew(): Promise<void> {
     this.renewing.set(true);
     try {
-      await firstValueFrom(this.api.renewMembership());
+      const res = await firstValueFrom(this.api.renewMembership());
+      if (res?.checkoutUrl) {
+        window.location.assign(res.checkoutUrl);
+        return;
+      }
       await this.load();
       this.notice.set('تم تجديد العضوية بنجاح لسنة إضافية.');
     } finally {

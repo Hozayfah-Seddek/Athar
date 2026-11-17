@@ -1,22 +1,82 @@
 {"properties": [
   {
-    "name": "athar.mock.payments",
-    "type": "java.lang.String",
-    "description": "A description for 'athar.mock.payments'"
-  },
-  {
-    "name": "athar.mock.payments",
-    "type": "java.lang.String",
-    "description": "A description for 'athar.mock.payments'"
-  },
-  {
-    "name": "athar.mock.payments",
-    "type": "java.lang.String",
-    "description": "A description for 'athar.mock.payments'"
-  },
-  {
     "name": "athar.mock.notifications",
+    "type": "java.lang.Boolean",
+    "description": "Whether outbound notifications run in mock mode."
+  },
+  {
+    "name": "athar.payment.tap.mock-mode",
+    "type": "java.lang.Boolean",
+    "description": "Whether Tap payment gateway runs in mock mode (auto-capturing without external API calls)."
+  },
+  {
+    "name": "athar.payment.tap.secret-key",
     "type": "java.lang.String",
-    "description": "A description for 'athar.mock.notifications'"
+    "description": "Tap Secret API Key (sk_test_... or sk_live_...) for Charges API and webhook hashstring verification."
+  },
+  {
+    "name": "athar.payment.tap.base-url",
+    "type": "java.lang.String",
+    "description": "Tap Payments API base URL (default: https://api.tap.company/v2)."
+  },
+  {
+    "name": "athar.payment.tap.public-base-url",
+    "type": "java.lang.String",
+    "description": "Public origin URL (e.g. http://localhost:8080 or Replit domain) for redirect.url and post.url."
+  },
+  {
+    "name": "athar.payment.tap.source-id",
+    "type": "java.lang.String",
+    "description": "Tap payment source identifier (default: src_all)."
+  },
+  {
+    "name": "athar.ai.enabled",
+    "type": "java.lang.Boolean",
+    "description": "Master switch for AI assistant beans, endpoints, and vector store."
+  },
+  {
+    "name": "athar.ai.confidence-threshold",
+    "type": "java.lang.Double",
+    "description": "Minimum confidence threshold (0.0 - 1.0) required before handing off to staff."
+  },
+  {
+    "name": "athar.ai.rag.bylaws-path",
+    "type": "java.lang.String",
+    "description": "Classpath pattern locating bylaws markdown files for vector indexing."
+  },
+  {
+    "name": "athar.ai.rag.top-k",
+    "type": "java.lang.Integer",
+    "description": "Number of top matching bylaws chunks retrieved for RAG context."
+  },
+  {
+    "name": "athar.ai.groq.api-key",
+    "type": "java.lang.String",
+    "description": "Groq API key for ChatClient completions."
+  },
+  {
+    "name": "athar.ai.groq.base-url",
+    "type": "java.lang.String",
+    "description": "Groq API base URL (https://api.groq.com/openai)."
+  },
+  {
+    "name": "athar.ai.groq.chat-model",
+    "type": "java.lang.String",
+    "description": "Groq chat model (e.g. llama-3.1-8b-instant, llama-3.3-70b-versatile)."
+  },
+  {
+    "name": "athar.ai.openai.api-key",
+    "type": "java.lang.String",
+    "description": "API key for OpenAI-compatible client."
+  },
+  {
+    "name": "athar.ai.openai.model",
+    "type": "java.lang.String",
+    "description": "Model name for chat completions."
+  },
+  {
+    "name": "athar.ai.openai.embedding-model",
+    "type": "java.lang.String",
+    "description": "Model name for vector embeddings."
   }
 ]}

@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import sa.cx.athar.service.PaymentGatewayException;
 
 import java.util.NoSuchElementException;
 
@@ -29,5 +30,10 @@ public class ApiExceptionHandler {
     @ExceptionHandler(SecurityException.class)
     ProblemDetail unauthorized(SecurityException e) {
         return ProblemDetail.forStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @ExceptionHandler(PaymentGatewayException.class)
+    ProblemDetail gatewayUnavailable(PaymentGatewayException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "بوابة الدفع غير متاحة حالياً");
     }
 }

@@ -1,52 +1,56 @@
 package sa.cx.athar.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import sa.cx.athar.dto.PaymentWebhookDTO;
+import org.springframework.transaction.annotation.Transactional;
+import sa.cx.athar.config.TapProperties;
+import sa.cx.athar.dto.TapChargeDTO;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
-import java.util.HexFormat;
+import java.util.NoSuchElementException;
 
-/** Verifies gateway signature (HMAC-SHA256 over the raw body) before touching membership state. */
+/** Verifies Tap webhook hashstring or retrieves authoritative charge status on browser return. */
 @Service
 @RequiredArgsConstructor
 public class PaymentWebhookService {
 
-    private final MembershipService membership;
+    private final TapProperties props;
     private final JsonMapper json;
+    private final PaymentService payments;
+    private final TapClient tap;
 
-    @Value("${athar.mock.payments:true}")
-    private boolean mockPayments;
-
-    @Value("${athar.payments.webhook-secret:}")
-    private String webhookSecret;
-
-    public void handle(String rawBody, String signatureHex) {
-        if (!mockPayments && !validSignature(rawBody, signatureHex)) {
-            throw new SecurityException("Invalid webhook signature");
+    @Transactional
+    public void handleWebhook(String rawBody, String hashstring) {
+        if (rawBody == null || rawBody.isBlank()) {
+            throw new IllegalArgumentException("Empty webhook body");
         }
-        PaymentWebhookDTO payload = json.readValue(rawBody, PaymentWebhookDTO.class);
-        if ("paid".equalsIgnoreCase(payload.status())) {
-            membership.confirmPayment(payload.reference());
+        TapChargeDTO charge;
+        try {
+            charge = json.readValue(rawBody, TapChargeDTO.class);
+        } catch (JacksonException e) {
+            throw new IllegalArgumentException("Malformed webhook JSON");
         }
+        if (charge == null) {
+            throw new IllegalArgumentException("Malformed webhook JSON");
+        }
+        if (!props.mockMode() && !TapSignature.verify(charge, props.secretKey(), hashstring)) {
+            throw new SecurityException("Invalid Tap webhook hashstring");
+        }
+        payments.apply(charge);
     }
 
-    boolean validSignature(String rawBody, String signatureHex) {
-        if (webhookSecret.isBlank() || signatureHex == null) return false;
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(webhookSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] expected = mac.doFinal(rawBody.getBytes(StandardCharsets.UTF_8));
-            byte[] given = HexFormat.of().parseHex(signatureHex.trim().toLowerCase());
-            return MessageDigest.isEqual(expected, given);
-        } catch (IllegalArgumentException | GeneralSecurityException e) {
-            return false;
+    @Transactional
+    public PaymentService.Outcome handleReturn(String tapId) {
+        TapClient.validateChargeId(tapId);
+        if (props.mockMode()) {
+            throw new NoSuchElementException("Hosted checkout return is disabled in mock mode");
         }
+        TapChargeDTO charge = tap.retrieveCharge(tapId);
+        if (charge == null || !tapId.equals(charge.id())) {
+            throw new SecurityException("Tap charge id mismatch");
+        }
+        return payments.apply(charge)
+                .orElseThrow(() -> new NoSuchElementException("Unknown Tap charge: " + tapId));
     }
 }

@@ -15,7 +15,7 @@ Task split and directory ownership across the 4 teammates. For detailed subtasks
 - `scripts/`, `Dockerfile`, `docker-compose.yml`, `.replit`, `replit.nix`, `AGENTS.md`
 
 ### Tasks
-- [ ] Implement and verify the Tap payment gateway & webhook security
+- [x] Implement and verify the Tap payment gateway & webhook security
 - [x] Set up and maintain the core AI backend & RAG pipeline for the team to use
 - [ ] Build and polish the LinkedIn membership card studio (SVG to PNG export)
 - [ ] Handle the membership state machine, event bus, and scheduled expiry

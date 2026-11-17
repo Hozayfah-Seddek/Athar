@@ -31,6 +31,7 @@ class MemberStateMachineTest {
 
     @Test
     void cannotRenewUnpaidApplication() {
-        assertThatThrownBy(() -> new Member().renew(now)).isInstanceOf(IllegalStateException.class);
+        Member m = new Member();
+        assertThatThrownBy(() -> m.renew(now)).isInstanceOf(IllegalStateException.class);
     }
 }

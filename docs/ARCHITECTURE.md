@@ -10,9 +10,9 @@ Spring Boot 4.1.2 (sa.cx.athar)
    ├── Static SPA Resolver (WebMvcConfig -> classpath:/static/)
    ├── Core Business Modules (always active)
    │     ├── controller/   PublicController, AuthController, MemberController, ActivityController, AdminController
-   │     ├── service/      MembershipService, PaymentWebhookService, ActivityService, CesService, KpiService
+   │     ├── service/      MembershipService, PaymentService, PaymentWebhookService, TapClient, ActivityService, CesService, KpiService
    │     ├── event/        AtharEventBus, AtharEvent, AtharEventListener
-   │     └── model/repo    Member, MembershipTier, Activity, ActivityAttendance, CESEvaluation, SupportTicket
+   │     └── model/repo    Member, MembershipTier, Payment, Activity, ActivityAttendance, CESEvaluation, SupportTicket
    └── Isolated AI Module (sa.cx.athar.ai — active only when athar.ai.enabled=true)
          ├── config/       SpringAiConfig, VectorStoreConfig, ModelClientProperties, @ConditionalOnAiEnabled
          ├── guardrails/   PrivacyFilter, ConfidenceEvaluator, HandoffTicketService
@@ -43,7 +43,7 @@ Domain events are sealed records (`AtharEvent`) carrying IDs and timestamps only
 
 ## 4. Security & ABAC Rules (`SecurityConfig`)
 - **Authentication**: Stateful HTTP session cookie + Spring Security form login (`/api/auth/login`). Avoids storing JWTs in `localStorage`.
-- **CSRF**: `csrf.spa()` emits `XSRF-TOKEN` cookie and validates `X-XSRF-TOKEN` header on mutating calls; Angular's `withXsrfConfiguration` pairs automatically. Only `/api/public/webhooks/**` ignores CSRF (verified instead via `X-Signature` HMAC-SHA256 in `PaymentWebhookService`).
+- **CSRF**: `csrf.spa()` emits `XSRF-TOKEN` cookie and validates `X-XSRF-TOKEN` header on mutating calls; Angular's `withXsrfConfiguration` pairs automatically. Only `/api/public/webhooks/**` ignores CSRF (verified instead via Tap `hashstring` HMAC-SHA256 in `PaymentWebhookService`).
 - **Authorization Matrix**:
   - `/api/public/**`, `/api/auth/**`, `/api/ai/chat`: Open (staff AI commands inside `/api/ai/chat` re-verify `ROLE_STAFF` and `StaffDraftMembershipSkill` runs an internal `requireStaff()` guard).
   - `/api/admin/**`, `/api/ai/admin/**`: Requires `ROLE_STAFF`.

@@ -13,6 +13,7 @@ import {
   OnboardingRequest,
   OnboardingResult,
   PagedResponse,
+  PaymentCheckout,
   SupportTicket,
   Tier,
   TierUpdateRequest,
@@ -42,8 +43,8 @@ export class ApiService {
     return this.http.post<void>('/api/member/ces', req);
   }
 
-  renewMembership(): Observable<void> {
-    return this.http.post<void>('/api/member/renew', {});
+  renewMembership(): Observable<PaymentCheckout> {
+    return this.http.post<PaymentCheckout>('/api/member/renew', {});
   }
 
   getActivities(): Observable<Activity[]> {

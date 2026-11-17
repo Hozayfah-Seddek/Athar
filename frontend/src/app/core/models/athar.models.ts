@@ -35,6 +35,13 @@ export interface OnboardingResult {
   membershipNumber: string;
   status: string;
   paymentReference: string;
+  checkoutUrl?: string | null;
+}
+
+export interface PaymentCheckout {
+  reference: string;
+  status: string;
+  checkoutUrl: string | null;
 }
 
 export interface MemberDashboard {

@@ -20,8 +20,9 @@ This guide enables Saudi CX Association staff and volunteers to run, configure, 
 | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | Auto-set by Replit DB | Used by `application-replit.yml` (`sslmode=require`, pool size `5`) |
 | `OPENAI_API_KEY` | Optional | If unset or `mock-key`, AI assistant stays in mock mode (verification still works; informational questions create handoff tickets) |
 | `ATHAR_AI_ENABLED` | Optional (`true`) | Set `false` to disable all AI beans and assistant endpoints |
-| `ATHAR_MOCK_PAYMENTS` | Optional (`true`) | Set `false` only after connecting a live payment gateway and `PAYMENT_WEBHOOK_SECRET` |
-| `PAYMENT_WEBHOOK_SECRET` | Required if live payments | HMAC-SHA256 secret shared with the payment gateway |
+| `ATHAR_MOCK_PAYMENTS` | Optional (`true`) | Set `false` only after connecting Tap Payments (`TAP_SECRET_KEY` and `ATHAR_PUBLIC_BASE_URL`) |
+| `TAP_SECRET_KEY` | Required if live payments | Tap Secret API Key (`sk_test_...` / `sk_live_...`); used for Charges API auth and webhook `hashstring` HMAC-SHA256 |
+| `ATHAR_PUBLIC_BASE_URL` | Required if live payments | Public HTTPS origin (e.g. `https://<app>.replit.app`) for Tap `redirect.url` and `post.url` |
 
 ## 3. Updating Association Bylaws (No Code Changes Needed)
 1. In the Replit file tree, open `backend/src/main/resources/ai/bylaws/`.

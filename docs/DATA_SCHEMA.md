@@ -12,6 +12,7 @@ Schema is managed exclusively by **Flyway** (`backend/src/main/resources/db/migr
 erDiagram
     membership_tier ||--o{ member : "assigned to"
     member ||--o{ member_badge : "earns"
+    member ||--o{ payment : "initiates"
     member ||--o{ activity_attendance : "checks in"
     activity ||--o{ activity_attendance : "records"
     member ||--o{ ces_evaluation : "submits (nullable)"
@@ -49,6 +50,20 @@ erDiagram
     member_badge {
         bigint member_id PK,FK
         varchar badge PK
+    }
+
+    payment {
+        bigserial id PK
+        bigint member_id FK
+        varchar purpose "JOIN|RENEW"
+        integer amount_halalas
+        varchar currency "SAR"
+        varchar reference UK
+        varchar tap_charge_id UK
+        varchar status "INITIATED|CAPTURED|FAILED"
+        varchar gateway_status
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     activity {
