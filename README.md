@@ -31,6 +31,7 @@ Open `http://localhost:8080` (demo login: `member@athar.cx.sa` / `Athar2026!` or
 
 | Document | Audience | Purpose |
 |---|---|---|
+| [ROADMAP.md](ROADMAP.md) | All developers & AI | 11-day marathon breakdown, subtasks, and verification per person |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | All developers | Step-by-step Docker, Maven Wrapper (`./mvnw`), and local run instructions |
 | [docs/TASKS.md](docs/TASKS.md) | 4-person team | Task split & directory ownership for the 4-person team |
 | [docs/TOOLING_AND_SETUP.md](docs/TOOLING_AND_SETUP.md) | All developers | Exact list of apps, runtimes, IDE extensions, and AI plugins/skills to install |
