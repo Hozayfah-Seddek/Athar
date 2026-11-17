@@ -43,7 +43,6 @@ All endpoints share the single origin on port `8080`. Mutating requests (`POST`,
 | `GET` | `/api/admin/applications?page=0&size=20&status=&q=` | `ROLE_STAFF` | `200`: `PagedModel<ApplicationRowDTO>`; optional `status` filter and `q` search (name, email, membership number) |
 | `POST` | `/api/admin/applications/{id}/suspend` | `ROLE_STAFF` | `200`: `ApplicationRowDTO` (login blocked while `SUSPENDED`) |
 | `POST` | `/api/admin/applications/{id}/reinstate` | `ROLE_STAFF` | `200`: back to `ACTIVE` / `EXPIRED` / `PENDING_PAYMENT` from the dates |
-| `POST` | `/api/admin/applications/{id}/approve-payment` | `ROLE_STAFF` | `200`: offline bank transfer, same idempotent path as the payment webhook; `409` unless `PENDING_PAYMENT` |
 | `GET` | `/api/admin/tiers` | `ROLE_STAFF` | `200`: All tiers including `DRAFT` / `PRIVATE` |
 | `POST` | `/api/admin/tiers` | `ROLE_STAFF` | `{ code, nameAr, nameEn, annualFeeHalalas }` -> `201`: `TierDTO` created as `DRAFT` + `PRIVATE` |
 | `GET` | `/api/admin/tiers/{id}` | `ROLE_STAFF` | `200`: `TierDTO` |

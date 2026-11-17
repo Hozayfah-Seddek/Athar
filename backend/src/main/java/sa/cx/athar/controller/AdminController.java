@@ -83,18 +83,6 @@ public class AdminController {
         return afterMemberChange(m);
     }
 
-    /** Offline bank transfer received: confirm through the same idempotent path the payment webhook uses. */
-    @PostMapping("/applications/{id}/approve-payment")
-    @Transactional
-    public ApplicationRowDTO approvePayment(@PathVariable Long id) {
-        Member m = member(id);
-        if (m.getStatus() != Member.Status.PENDING_PAYMENT) {
-            throw new IllegalStateException("Only PENDING_PAYMENT applications can be approved");
-        }
-        membership.confirmPayment(m.getPaymentReference());
-        return afterMemberChange(m);
-    }
-
     // ---------------------------------------------------------------- Tiers
 
     @GetMapping("/tiers")

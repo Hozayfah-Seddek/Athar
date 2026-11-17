@@ -4,7 +4,7 @@ import { AdminApiService, errorMessage } from '../admin-api.service';
 import { date, MEMBER_STATUS, num } from '../admin-format';
 import { ApplicationRow, MemberStatus } from '../admin.models';
 
-type Action = 'suspend' | 'reinstate' | 'approve-payment';
+type Action = 'suspend' | 'reinstate';
 
 const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string; tone: string; done: string }> = {
   suspend: {
@@ -21,16 +21,9 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
     tone: 'bg-emerald-700 hover:bg-emerald-800',
     done: 'تمت إعادة العضوية',
   },
-  'approve-payment': {
-    title: 'اعتماد سداد بتحويل بنكي',
-    body: 'تأكد من وصول التحويل قبل الاعتماد. ستُفعّل العضوية لمدة سنة ويحصل العضو على شارة الترحيب.',
-    confirm: 'اعتماد السداد',
-    tone: 'bg-emerald-700 hover:bg-emerald-800',
-    done: 'تم اعتماد السداد وتفعيل العضوية',
-  },
 };
 
-/** /admin/applications — searchable member registry with suspend / reinstate / offline payment approval. */
+/** /admin/applications — searchable member registry with suspend / reinstate. */
 @Component({
   selector: 'athar-admin-applications',
   standalone: true,
@@ -111,9 +104,6 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
                 <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ date(row.expiresAt) }}</td>
                 <td class="px-4 py-3">
                   <div class="flex flex-wrap gap-2">
-                    @if (row.status === 'PENDING_PAYMENT') {
-                      <button type="button" (click)="ask(row, 'approve-payment')" class="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100">اعتماد السداد</button>
-                    }
                     @if (row.status === 'SUSPENDED') {
                       <button type="button" (click)="ask(row, 'reinstate')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-100">إعادة التفعيل</button>
                     } @else {

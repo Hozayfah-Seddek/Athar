@@ -37,7 +37,7 @@ export class AdminApiService {
     return firstValueFrom(this.http.get<Page<ApplicationRow>>('/api/admin/applications', { params }));
   }
 
-  applicationAction(id: number, action: 'suspend' | 'reinstate' | 'approve-payment'): Promise<ApplicationRow> {
+  applicationAction(id: number, action: 'suspend' | 'reinstate'): Promise<ApplicationRow> {
     return firstValueFrom(this.http.post<ApplicationRow>(`/api/admin/applications/${id}/${action}`, {}));
   }
 
