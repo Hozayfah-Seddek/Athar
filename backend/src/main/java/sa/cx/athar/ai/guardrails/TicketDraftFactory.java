@@ -20,9 +20,9 @@ public final class TicketDraftFactory {
 
     /** Money taken wrongly, complaints and explicit urgency go to the top of the queue. */
     private static final List<String> HIGH_SIGNALS = List.of(
-            "شكوى", "اشتكي", "أشتكي", "احتيال", "مخالفة", "خصم مرتين", "انخصم", "مبلغ", "استرداد", "استرجاع",
+            "شكوى", "اشتكي", "أشتكي", "احتيال", "مخالفة", "مرتين", "انخصم", "مبلغ", "استرداد", "استرجاع",
             "عاجل", "ضروري", "بسرعة", "لم يتم تفعيل", "ما تفعلت", "ما انفعلت",
-            "complaint", "fraud", "charged twice", "refund", "urgent", "asap", "not activated");
+            "complaint", "fraud", "twice", "refund", "urgent", "asap", "not activated");
 
     /** Ideas and feedback can wait behind real problems. */
     private static final List<String> LOW_SIGNALS = List.of(
