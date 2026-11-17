@@ -1,0 +1,93 @@
+import { ActivityType, Department, MemberStatus, TicketPriority, TicketStatus, TierStatus, TierVisibility } from './admin.models';
+
+const RIYADH = 'Asia/Riyadh';
+
+const sarFormat = new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 2 });
+const intFormat = new Intl.NumberFormat('ar-SA');
+const dateFormat = new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { timeZone: RIYADH, dateStyle: 'medium' });
+const dateTimeFormat = new Intl.DateTimeFormat('ar-SA-u-ca-gregory', {
+  timeZone: RIYADH,
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
+/** Money arrives as integer halalas; only divide at display time. */
+export function sar(halalas: number): string {
+  return `${sarFormat.format(halalas / 100)} ر.س`;
+}
+
+export function num(n: number): string {
+  return intFormat.format(n);
+}
+
+export function date(iso: string | null): string {
+  return iso ? dateFormat.format(new Date(iso)) : '—';
+}
+
+export function dateTime(iso: string | null): string {
+  return iso ? dateTimeFormat.format(new Date(iso)) : '—';
+}
+
+/** ISO instant -> value for <input type="datetime-local"> in Riyadh time (UTC+3, no DST). */
+export function toRiyadhInput(iso: string): string {
+  const shifted = new Date(new Date(iso).getTime() + 3 * 60 * 60 * 1000);
+  return shifted.toISOString().slice(0, 16);
+}
+
+/** <input type="datetime-local"> value entered in Riyadh time -> ISO instant. */
+export function fromRiyadhInput(local: string): string {
+  return new Date(`${local}:00+03:00`).toISOString();
+}
+
+export const MEMBER_STATUS: Record<MemberStatus, { label: string; tone: string }> = {
+  PENDING_PAYMENT: { label: 'بانتظار السداد', tone: 'bg-amber-100 text-amber-900' },
+  ACTIVE: { label: 'نشطة', tone: 'bg-emerald-100 text-emerald-900' },
+  EXPIRED: { label: 'منتهية', tone: 'bg-slate-200 text-slate-700' },
+  SUSPENDED: { label: 'موقوفة', tone: 'bg-red-100 text-red-800' },
+};
+
+export const TIER_STATUS: Record<TierStatus, { label: string; tone: string }> = {
+  DRAFT: { label: 'مسودة', tone: 'bg-amber-100 text-amber-900' },
+  PUBLISHED: { label: 'منشورة', tone: 'bg-emerald-100 text-emerald-900' },
+  ARCHIVED: { label: 'مؤرشفة', tone: 'bg-slate-200 text-slate-700' },
+};
+
+export const TIER_VISIBILITY: Record<TierVisibility, string> = {
+  PUBLIC: 'عامة',
+  PRIVATE: 'خاصة',
+};
+
+export const ACTIVITY_TYPE: Record<ActivityType, { label: string; tone: string }> = {
+  EVENT: { label: 'فعالية', tone: 'bg-sky-100 text-sky-900' },
+  WORKSHOP: { label: 'ورشة عمل', tone: 'bg-violet-100 text-violet-900' },
+  VOLUNTEER: { label: 'عمل تطوعي', tone: 'bg-emerald-100 text-emerald-900' },
+};
+
+export const DEPARTMENT: Record<Department, string> = {
+  MEMBERSHIP: 'العضويات',
+  FINANCE: 'المالية',
+  EVENTS: 'الفعاليات',
+  LEGAL: 'الشؤون القانونية',
+};
+
+export const TICKET_STATUS: Record<TicketStatus, { label: string; tone: string }> = {
+  OPEN: { label: 'مفتوحة', tone: 'bg-red-100 text-red-800' },
+  IN_PROGRESS: { label: 'قيد المعالجة', tone: 'bg-amber-100 text-amber-900' },
+  CLOSED: { label: 'مغلقة', tone: 'bg-slate-200 text-slate-700' },
+};
+
+export const TICKET_PRIORITY: Record<TicketPriority, { label: string; tone: string }> = {
+  HIGH: { label: 'عالية', tone: 'bg-red-600 text-white' },
+  NORMAL: { label: 'عادية', tone: 'bg-slate-200 text-slate-800' },
+  LOW: { label: 'منخفضة', tone: 'bg-slate-100 text-slate-500' },
+};
+
+export const INTENT: Record<string, string> = {
+  INFORMATIONAL: 'استفسار',
+  MEMBER_VERIFICATION: 'تحقق من عضوية',
+  STAFF_COMMAND: 'أمر إداري',
+};
+
+export function intentLabel(intent: string): string {
+  return INTENT[intent] ?? intent;
+}

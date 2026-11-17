@@ -33,14 +33,42 @@ All endpoints share the single origin on port `8080`. Mutating requests (`POST`,
 | Method | Path | Auth | Request / Response |
 |---|---|---|---|
 | `GET` | `/api/activities` | Authenticated | `200`: `ActivityDTO[]` |
-| `POST` | `/api/admin/activities` | `ROLE_STAFF` | `201`: Created `ActivityDTO` |
-| `POST` | `/api/admin/activities/{id}/attendance` | `ROLE_STAFF` | `{ membershipNumber }` -> `204` (idempotent check-in) |
-| `GET` | `/api/admin/kpis` | `ROLE_STAFF` | `200`: `KpiSnapshotDTO` |
-| `GET` | `/api/admin/applications?page=0&size=20` | `ROLE_STAFF` | `200`: `PagedModel<ApplicationRowDTO>` |
+| `GET` | `/api/admin/activities` | `ROLE_STAFF` | `200`: `AdminActivityDTO[]` (adds `attendeeCount`) |
+| `POST` | `/api/admin/activities` | `ROLE_STAFF` | `ActivityDTO` -> `201`: Created `ActivityDTO` |
+| `PUT` | `/api/admin/activities/{id}` | `ROLE_STAFF` | `ActivityDTO` -> `200`: Updated `ActivityDTO` |
+| `DELETE` | `/api/admin/activities/{id}` | `ROLE_STAFF` | `204`; `409` if the activity already has attendance |
+| `GET` | `/api/admin/activities/{id}/attendance` | `ROLE_STAFF` | `200`: `AttendeeDTO[]` (`membershipNumber, fullNameAr, tierNameAr, attendedAt`) |
+| `POST` | `/api/admin/activities/{id}/attendance` | `ROLE_STAFF` | `{ membershipNumber }` (typed or scanned QR; case/spacing tolerant) -> `200`: `CheckInResultDTO` (`alreadyCheckedIn=true` on repeat scans, points awarded once); `400` unknown or non-ACTIVE member |
+| `GET` | `/api/admin/kpis?fresh=false` | `ROLE_STAFF` | `200`: `KpiSnapshotDTO` (adds `suspendedMembers`, `annualRevenueHalalas`, `attendance30d`, `upcomingActivities`, `highPriorityTickets`, `activeByTier[]`, `unresolvedByDepartment[]`). `fresh=true` recomputes now |
+| `GET` | `/api/admin/applications?page=0&size=20&status=&q=` | `ROLE_STAFF` | `200`: `PagedModel<ApplicationRowDTO>`; optional `status` filter and `q` search (name, email, membership number) |
+| `POST` | `/api/admin/applications/{id}/suspend` | `ROLE_STAFF` | `200`: `ApplicationRowDTO` (login blocked while `SUSPENDED`) |
+| `POST` | `/api/admin/applications/{id}/reinstate` | `ROLE_STAFF` | `200`: back to `ACTIVE` / `EXPIRED` / `PENDING_PAYMENT` from the dates |
+| `POST` | `/api/admin/applications/{id}/approve-payment` | `ROLE_STAFF` | `200`: offline bank transfer, same idempotent path as the payment webhook; `409` unless `PENDING_PAYMENT` |
 | `GET` | `/api/admin/tiers` | `ROLE_STAFF` | `200`: All tiers including `DRAFT` / `PRIVATE` |
+| `POST` | `/api/admin/tiers` | `ROLE_STAFF` | `{ code, nameAr, nameEn, annualFeeHalalas }` -> `201`: `TierDTO` created as `DRAFT` + `PRIVATE` |
 | `GET` | `/api/admin/tiers/{id}` | `ROLE_STAFF` | `200`: `TierDTO` |
 | `PUT` | `/api/admin/tiers/{id}` | `ROLE_STAFF` | `TierUpdate` -> `200`: Updated `TierDTO` |
-| `GET` | `/api/admin/tickets` | `ROLE_STAFF` | `200`: Open `SupportTicket[]` |
+| `GET` | `/api/admin/tickets?status=&department=` | `ROLE_STAFF` | `200`: `TicketRowDTO[]` newest first; both filters optional |
+| `PATCH` | `/api/admin/tickets/{id}` | `ROLE_STAFF` | `{ status?, staffNote? }` -> `200`: `TicketRowDTO` |
+
+### AI handoff ticket (`TicketDraftDTO` -> `support_ticket`)
+
+When the assistant cannot answer from verified bylaws, `HandoffTicketService` builds this payload with
+`TicketDraftFactory` (deterministic, no LLM call) and stores it. Every field is Zero-PII:
+
+```json
+{
+  "department": "FINANCE",
+  "intent": "INFORMATIONAL",
+  "priority": "HIGH",
+  "summaryAr": "المالية: تم خصم الرسوم مرتين ورقمي [PHONE]",
+  "questionRedacted": "تم خصم الرسوم مرتين ورقمي [PHONE]",
+  "membershipNumber": "ATH-00001001"
+}
+```
+
+Priority rules: complaints, wrong charges, refunds and explicit urgency -> `HIGH`; suggestions/feedback -> `LOW`; otherwise `NORMAL`.
+Staff then see it as `TicketRowDTO` (draft fields + `id, status, staffNote, createdAt, updatedAt`).
 
 ## 5. Conversational AI (`athar.ai.enabled=true`)
 

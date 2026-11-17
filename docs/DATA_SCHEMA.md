@@ -97,6 +97,11 @@ erDiagram
         varchar intent
         text question_redacted "Zero-PII enforced"
         varchar status "OPEN|IN_PROGRESS|CLOSED"
+        varchar priority "LOW|NORMAL|HIGH (V3)"
+        varchar summary_ar "derived, Zero-PII (V3)"
+        varchar membership_number "ATH-######## if mentioned (V3)"
+        text staff_note "(V3)"
+        timestamptz updated_at "(V3)"
         timestamptz created_at
     }
 ```

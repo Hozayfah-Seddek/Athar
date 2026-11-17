@@ -3,34 +3,124 @@ package sa.cx.athar.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import sa.cx.athar.dto.ActivityCountDTO;
 import sa.cx.athar.dto.ActivityDTO;
+import sa.cx.athar.dto.AdminActivityDTO;
+import sa.cx.athar.dto.AttendeeDTO;
+import sa.cx.athar.dto.CheckInResultDTO;
+import sa.cx.athar.model.Activity;
+import sa.cx.athar.model.Member;
+import sa.cx.athar.repository.ActivityAttendanceRepository;
 import sa.cx.athar.repository.ActivityRepository;
+import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.service.ActivityService;
+import sa.cx.athar.service.KpiService;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+/** Activities for members, plus staff CRUD and QR attendance check-in (/api/admin/** is ROLE_STAFF). */
 @RestController
 @RequiredArgsConstructor
 public class ActivityController {
 
+    /** The member QR badge encodes exactly this canonical membership number. */
+    static final Pattern MEMBERSHIP_NUMBER = Pattern.compile("ATH-\\d{8}");
+
     private final ActivityRepository activities;
+    private final ActivityAttendanceRepository attendance;
+    private final MemberRepository members;
     private final ActivityService service;
+    private final KpiService kpis;
 
     @GetMapping("/api/activities")
     public List<ActivityDTO> list() {
         return activities.findAllByOrderByStartsAtDesc().stream().map(ActivityDTO::of).toList();
     }
 
+    // ---------------------------------------------------------------- staff CRUD
+
+    @GetMapping("/api/admin/activities")
+    public List<AdminActivityDTO> adminList() {
+        Map<Long, Long> counts = attendance.countPerActivity().stream()
+                .collect(Collectors.toMap(ActivityCountDTO::activityId, ActivityCountDTO::attendees));
+        return activities.findAllByOrderByStartsAtDesc().stream()
+                .map(a -> AdminActivityDTO.of(a, counts.getOrDefault(a.getId(), 0L)))
+                .toList();
+    }
+
     @PostMapping("/api/admin/activities")
     @ResponseStatus(HttpStatus.CREATED)
     public ActivityDTO create(@Valid @RequestBody ActivityDTO dto) {
-        return ActivityDTO.of(service.create(dto));
+        ActivityDTO created = ActivityDTO.of(service.create(dto));
+        kpis.refresh();
+        return created;
     }
 
-    @PostMapping("/api/admin/activities/{id}/attendance")
+    @PutMapping("/api/admin/activities/{id}")
+    @Transactional
+    public ActivityDTO update(@PathVariable Long id, @Valid @RequestBody ActivityDTO dto) {
+        Activity a = activities.findById(id).orElseThrow();
+        a.setTitleAr(dto.titleAr().strip());
+        a.setType(dto.type());
+        a.setStartsAt(dto.startsAt());
+        a.setPoints(dto.points());
+        return ActivityDTO.of(a);
+    }
+
+    /** Deleting would orphan earned points, so activities with attendance are kept (409). */
+    @DeleteMapping("/api/admin/activities/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void checkIn(@PathVariable Long id, @Valid @RequestBody ActivityDTO.AttendanceRequest req) {
-        service.recordAttendance(id, req.membershipNumber());
+    @Transactional
+    public void delete(@PathVariable Long id) {
+        Activity a = activities.findById(id).orElseThrow();
+        if (attendance.countByActivityId(id) > 0) {
+            throw new IllegalStateException("Activity already has attendance records");
+        }
+        activities.delete(a);
+    }
+
+    // ---------------------------------------------------------------- attendance
+
+    @GetMapping("/api/admin/activities/{id}/attendance")
+    @Transactional(readOnly = true)
+    public List<AttendeeDTO> attendees(@PathVariable Long id) {
+        activities.findById(id).orElseThrow();
+        return attendance.findByActivityIdOrderByAttendedAtDesc(id).stream().map(AttendeeDTO::of).toList();
+    }
+
+    /**
+     * Idempotent check-in by scanned QR or typed number. Scanning twice awards points once;
+     * the response tells staff who was checked in and whether it was a repeat scan.
+     */
+    @PostMapping("/api/admin/activities/{id}/attendance")
+    public CheckInResultDTO checkIn(@PathVariable Long id, @Valid @RequestBody ActivityDTO.AttendanceRequest req) {
+        String number = normalise(req.membershipNumber());
+        Activity activity = activities.findById(id).orElseThrow();
+        Member member = members.findByMembershipNumber(number)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown membership number " + number));
+        boolean already = attendance.existsByActivityIdAndMemberId(id, member.getId());
+
+        service.recordAttendance(id, number); // rejects non-ACTIVE members with 400
+
+        int awarded = already ? 0 : activity.getPoints();
+        return new CheckInResultDTO(member.getMembershipNumber(), member.getFullNameAr(),
+                member.getTier().getNameAr(), already, awarded, member.getPoints() + awarded,
+                attendance.countByActivityId(id));
+    }
+
+    /** Accepts "ath-00001001", stray spaces, or a QR payload that contains the number among other text. */
+    static String normalise(String raw) {
+        String upper = raw.strip().toUpperCase(Locale.ROOT);
+        var m = MEMBERSHIP_NUMBER.matcher(upper);
+        if (!m.find()) {
+            throw new IllegalArgumentException("Expected a membership number like ATH-00001001");
+        }
+        return m.group();
     }
 }

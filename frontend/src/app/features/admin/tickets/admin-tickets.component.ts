@@ -1,0 +1,253 @@
+import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { AdminApiService, errorMessage } from '../admin-api.service';
+import { dateTime, DEPARTMENT, intentLabel, num, TICKET_PRIORITY, TICKET_STATUS } from '../admin-format';
+import { Department, TicketRow, TicketStatus } from '../admin.models';
+
+const PRIORITY_ORDER = { HIGH: 0, NORMAL: 1, LOW: 2 } as const;
+
+/** /admin/tickets — triage queue for tickets the AI assistant opened when it could not answer. */
+@Component({
+  selector: 'athar-admin-tickets',
+  standalone: true,
+  template: `
+    <header>
+      <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">تذاكر الدعم من المساعد الذكي</h1>
+      <p class="mt-1 text-sm text-slate-600">
+        أسئلة لم يجد لها المساعد إجابة موثقة في اللوائح فحوّلها للقسم المختص. النصوص منقّحة تلقائياً من البيانات الشخصية.
+      </p>
+    </header>
+
+    <div class="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <fieldset>
+        <legend class="text-xs font-semibold text-slate-500">الحالة</legend>
+        <div class="mt-2 flex flex-wrap gap-2">
+          @for (opt of statusOptions; track opt.label) {
+            <label class="cursor-pointer">
+              <input type="radio" name="t-status" class="peer visually-hidden" [checked]="status() === opt.value" (change)="setStatus(opt.value)" />
+              <span class="inline-block rounded-full border border-slate-300 px-3.5 py-1.5 text-sm font-medium text-slate-700 peer-checked:border-emerald-700 peer-checked:bg-emerald-700 peer-checked:text-white">{{ opt.label }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend class="text-xs font-semibold text-slate-500">القسم</legend>
+        <div class="mt-2 flex flex-wrap gap-2">
+          @for (opt of departmentOptions; track opt.label) {
+            <label class="cursor-pointer">
+              <input type="radio" name="t-dept" class="peer visually-hidden" [checked]="department() === opt.value" (change)="setDepartment(opt.value)" />
+              <span class="inline-block rounded-full border border-slate-300 px-3.5 py-1.5 text-sm font-medium text-slate-700 peer-checked:border-slate-900 peer-checked:bg-slate-900 peer-checked:text-white">{{ opt.label }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+    </div>
+
+    @if (notice()) {
+      <p role="status" class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">{{ notice() }}</p>
+    }
+    @if (error()) {
+      <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error() }}</p>
+    }
+
+    <p class="mt-4 text-sm text-slate-600" aria-live="polite">{{ num(sorted().length) }} تذكرة</p>
+    <ul class="mt-2 space-y-3" [attr.aria-busy]="loading()">
+      @for (t of sorted(); track t.id) {
+        <li>
+          <article class="rounded-2xl border bg-white p-4 shadow-sm" [class]="t.priority === 'HIGH' && t.status !== 'CLOSED' ? 'border-red-200 border-s-4 border-s-red-500' : 'border-slate-200'">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="rounded-md px-2 py-0.5 font-bold" [class]="TICKET_PRIORITY[t.priority].tone">أولوية {{ TICKET_PRIORITY[t.priority].label }}</span>
+              <span class="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">{{ DEPARTMENT[t.department] }}</span>
+              <span class="rounded-md px-2 py-0.5 font-semibold" [class]="TICKET_STATUS[t.status].tone">{{ TICKET_STATUS[t.status].label }}</span>
+              <span class="ms-auto font-mono text-slate-400" dir="ltr">#{{ t.id }}</span>
+            </div>
+            <h2 class="mt-3 font-bold text-slate-900">{{ t.summaryAr ?? t.questionRedacted }}</h2>
+            <p class="mt-1 line-clamp-2 text-sm text-slate-600">{{ t.questionRedacted }}</p>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+              <p class="text-xs text-slate-500">
+                {{ dateTime(t.createdAt) }} · {{ intentLabel(t.intent) }}
+                @if (t.membershipNumber) { · عضوية <span class="font-mono" dir="ltr">{{ t.membershipNumber }}</span> }
+                @if (t.staffNote) { · <span class="text-slate-700">📝 يوجد ملاحظة</span> }
+              </p>
+              <div class="flex flex-wrap gap-2">
+                @if (t.status === 'OPEN') {
+                  <button type="button" (click)="quick(t, 'IN_PROGRESS')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-50">بدء المعالجة</button>
+                }
+                @if (t.status !== 'CLOSED') {
+                  <button type="button" (click)="quick(t, 'CLOSED')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-50">إغلاق</button>
+                }
+                <button type="button" (click)="open(t)" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800">التفاصيل</button>
+              </div>
+            </div>
+          </article>
+        </li>
+      } @empty {
+        <li class="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
+          {{ loading() ? 'جارٍ التحميل…' : 'لا توجد تذاكر بهذه التصفية.' }}
+        </li>
+      }
+    </ul>
+
+    <dialog #detailDialog closedby="any" (close)="active.set(null)" class="m-auto w-full max-w-2xl rounded-2xl p-0 shadow-xl">
+      @if (active(); as t) {
+        <form (submit)="save($event, t)" class="p-6">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <p class="font-mono text-xs text-slate-400" dir="ltr">#{{ t.id }}</p>
+              <h2 class="text-lg font-bold text-slate-900">{{ t.summaryAr ?? 'تذكرة دعم' }}</h2>
+            </div>
+            <button type="button" (click)="detailDialog.close()" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="إغلاق">✕</button>
+          </div>
+
+          <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div><dt class="text-xs text-slate-500">القسم</dt><dd class="font-semibold">{{ DEPARTMENT[t.department] }}</dd></div>
+            <div><dt class="text-xs text-slate-500">الأولوية</dt><dd class="font-semibold">{{ TICKET_PRIORITY[t.priority].label }}</dd></div>
+            <div><dt class="text-xs text-slate-500">النوع</dt><dd class="font-semibold">{{ intentLabel(t.intent) }}</dd></div>
+            <div><dt class="text-xs text-slate-500">رقم العضوية</dt><dd class="font-mono font-semibold" dir="ltr">{{ t.membershipNumber ?? '—' }}</dd></div>
+            <div class="col-span-2"><dt class="text-xs text-slate-500">أُنشئت</dt><dd>{{ dateTime(t.createdAt) }}</dd></div>
+            <div class="col-span-2"><dt class="text-xs text-slate-500">آخر تحديث</dt><dd>{{ dateTime(t.updatedAt) }}</dd></div>
+          </dl>
+
+          <section class="mt-4 rounded-xl bg-slate-50 p-4">
+            <h3 class="text-xs font-semibold text-slate-500">سؤال العضو (منقّح)</h3>
+            <p class="mt-1 whitespace-pre-line text-slate-900">{{ t.questionRedacted }}</p>
+            <p class="mt-2 text-xs text-slate-500">
+              الرموز مثل [PHONE] و[EMAIL] و[NATIONAL_ID] و[IBAN] تعني أن المساعد حجب بيانات شخصية قبل الحفظ.
+            </p>
+          </section>
+
+          <fieldset class="mt-5">
+            <legend class="text-sm font-semibold text-slate-800">حالة التذكرة</legend>
+            <div class="mt-2 flex flex-wrap gap-4">
+              @for (s of statuses; track s) {
+                <label class="flex items-center gap-2 text-sm">
+                  <input type="radio" name="status" [value]="s" [checked]="t.status === s" class="h-4 w-4 accent-emerald-700" />
+                  {{ TICKET_STATUS[s].label }}
+                </label>
+              }
+            </div>
+          </fieldset>
+
+          <div class="mt-4">
+            <label for="ticket-note" class="block text-sm font-semibold text-slate-800">ملاحظة داخلية للفريق</label>
+            <p class="text-xs text-slate-500">لا تكتب بيانات شخصية هنا (رقم جوال، هوية، إيميل).</p>
+            <textarea id="ticket-note" name="staffNote" rows="3" maxlength="2000" [value]="t.staffNote ?? ''" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"></textarea>
+          </div>
+
+          <div class="mt-6 flex justify-end gap-2">
+            <button type="button" (click)="detailDialog.close()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">إلغاء</button>
+            <button type="submit" [disabled]="saving()" class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60">{{ saving() ? 'جارٍ الحفظ…' : 'حفظ' }}</button>
+          </div>
+        </form>
+      }
+    </dialog>
+  `,
+})
+export class AdminTicketsComponent implements OnInit {
+  private readonly api = inject(AdminApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('detailDialog');
+
+  protected readonly statusOptions: { value: TicketStatus | null; label: string }[] = [
+    { value: 'OPEN', label: 'مفتوحة' },
+    { value: 'IN_PROGRESS', label: 'قيد المعالجة' },
+    { value: 'CLOSED', label: 'مغلقة' },
+    { value: null, label: 'الكل' },
+  ];
+  protected readonly departmentOptions: { value: Department | null; label: string }[] = [
+    { value: null, label: 'كل الأقسام' },
+    ...(Object.keys(DEPARTMENT) as Department[]).map((d) => ({ value: d, label: DEPARTMENT[d] })),
+  ];
+  protected readonly statuses: TicketStatus[] = ['OPEN', 'IN_PROGRESS', 'CLOSED'];
+
+  protected readonly tickets = signal<TicketRow[]>([]);
+  protected readonly status = signal<TicketStatus | null>('OPEN');
+  protected readonly department = signal<Department | null>(null);
+  protected readonly active = signal<TicketRow | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly notice = signal<string | null>(null);
+
+  /** High priority first, then oldest first inside the same priority (first in, first served). */
+  protected readonly sorted = computed(() =>
+    [...this.tickets()].sort(
+      (a, b) =>
+        PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] ||
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    ),
+  );
+
+  protected readonly DEPARTMENT = DEPARTMENT;
+  protected readonly TICKET_PRIORITY = TICKET_PRIORITY;
+  protected readonly TICKET_STATUS = TICKET_STATUS;
+  protected readonly intentLabel = intentLabel;
+  protected readonly dateTime = dateTime;
+  protected readonly num = num;
+
+  ngOnInit(): void {
+    const dept = this.route.snapshot.queryParamMap.get('department') as Department | null;
+    if (dept && dept in DEPARTMENT) this.department.set(dept);
+    void this.load();
+  }
+
+  protected setStatus(value: TicketStatus | null): void {
+    this.status.set(value);
+    void this.load();
+  }
+
+  protected setDepartment(value: Department | null): void {
+    this.department.set(value);
+    void this.load();
+  }
+
+  protected open(t: TicketRow): void {
+    this.active.set(t);
+    this.dialog().nativeElement.showModal();
+  }
+
+  protected async quick(t: TicketRow, status: TicketStatus): Promise<void> {
+    await this.apply(t, { status }, status === 'CLOSED' ? `أُغلقت التذكرة #${t.id}` : `بدأت معالجة التذكرة #${t.id}`);
+  }
+
+  protected async save(event: Event, t: TicketRow): Promise<void> {
+    event.preventDefault();
+    const data = new FormData(event.target as HTMLFormElement);
+    this.saving.set(true);
+    const ok = await this.apply(
+      t,
+      { status: data.get('status') as TicketStatus, staffNote: String(data.get('staffNote') ?? '') },
+      `تم تحديث التذكرة #${t.id}`,
+    );
+    this.saving.set(false);
+    if (ok) this.dialog().nativeElement.close();
+  }
+
+  private async apply(t: TicketRow, change: { status?: TicketStatus; staffNote?: string }, message: string): Promise<boolean> {
+    this.error.set(null);
+    try {
+      const updated = await this.api.updateTicket(t.id, change);
+      const keep = this.status() === null || this.status() === updated.status;
+      this.tickets.update((list) =>
+        keep ? list.map((x) => (x.id === updated.id ? updated : x)) : list.filter((x) => x.id !== updated.id),
+      );
+      this.notice.set(message);
+      return true;
+    } catch (e) {
+      this.error.set(errorMessage(e));
+      return false;
+    }
+  }
+
+  private async load(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      this.tickets.set(await this.api.tickets({ status: this.status(), department: this.department() }));
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+}

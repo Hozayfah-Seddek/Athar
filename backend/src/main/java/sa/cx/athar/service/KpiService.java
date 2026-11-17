@@ -4,18 +4,22 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import sa.cx.athar.dto.KpiSnapshotDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.SupportTicket;
+import sa.cx.athar.repository.ActivityAttendanceRepository;
+import sa.cx.athar.repository.ActivityRepository;
 import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Executive KPI snapshot, recomputed on every domain event (see AtharEventListener). */
+/** Executive KPI snapshot, recomputed on every domain event (see AtharEventListener) and on staff actions. */
 @Service
 @RequiredArgsConstructor
 public class KpiService {
@@ -23,6 +27,8 @@ public class KpiService {
     private final MemberRepository members;
     private final CESEvaluationRepository ces;
     private final SupportTicketRepository tickets;
+    private final ActivityRepository activities;
+    private final ActivityAttendanceRepository attendance;
     private final AtomicReference<KpiSnapshotDTO> snapshot = new AtomicReference<>();
 
     public KpiSnapshotDTO current() {
@@ -31,8 +37,11 @@ public class KpiService {
     }
 
     @EventListener(ApplicationReadyEvent.class)
+    @Transactional(readOnly = true)
     public KpiSnapshotDTO refresh() {
-        Instant since = Instant.now().minus(Duration.ofDays(30));
+        Instant now = Instant.now();
+        Instant since = now.minus(Duration.ofDays(30));
+        var unresolved = EnumSet.of(SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS);
         KpiSnapshotDTO s = new KpiSnapshotDTO(
                 members.countByStatus(Member.Status.ACTIVE),
                 members.countByStatus(Member.Status.PENDING_PAYMENT),
@@ -40,7 +49,14 @@ public class KpiService {
                 ces.averageScoreSince(since),
                 ces.countByCreatedAtAfter(since),
                 tickets.countByStatus(SupportTicket.Status.OPEN),
-                Instant.now());
+                now,
+                members.countByStatus(Member.Status.SUSPENDED),
+                members.sumAnnualFeeHalalasByStatus(Member.Status.ACTIVE),
+                attendance.countByAttendedAtAfter(since),
+                activities.countByStartsAtAfter(now),
+                tickets.countByStatusInAndPriority(unresolved, SupportTicket.Priority.HIGH),
+                members.countByTier(Member.Status.ACTIVE, Member.Role.MEMBER),
+                tickets.countByDepartmentForStatuses(unresolved));
         snapshot.set(s);
         return s;
     }
