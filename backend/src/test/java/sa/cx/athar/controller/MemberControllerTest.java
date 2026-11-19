@@ -1,0 +1,189 @@
+package sa.cx.athar.controller;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import sa.cx.athar.config.SecurityConfig;
+import sa.cx.athar.dto.CESScoreDTO;
+import sa.cx.athar.dto.PaymentCheckoutDTO;
+import sa.cx.athar.model.Member;
+import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.repository.MemberRepository;
+import sa.cx.athar.service.CesService;
+import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.PaymentGatewayException;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(MemberController.class)
+@Import({SecurityConfig.class, ApiExceptionHandler.class})
+class MemberControllerTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private MemberRepository members;
+    @MockitoBean
+    private MembershipService membership;
+    @MockitoBean
+    private CesService ces;
+
+    private static Member sampleMember() {
+        MembershipTier tier = new MembershipTier();
+        tier.setId(1L);
+        tier.setCode("AMBASSADOR");
+        tier.setNameAr("سفير تجربة العميل");
+        tier.setNameEn("Ambassador");
+        tier.setAnnualFeeHalalas(30_000);
+        tier.setStatus(MembershipTier.Status.PUBLISHED);
+        tier.setVisibility(MembershipTier.Visibility.PUBLIC);
+
+        Member m = new Member();
+        m.setId(42L);
+        m.setMembershipNumber("ATH-00001001");
+        m.setFullNameAr("سارة محمد العتيبي");
+        m.setFullNameEn("Sara Al-Otaibi");
+        m.setEmail("member@athar.cx.sa");
+        m.setRole(Member.Role.MEMBER);
+        m.setTier(tier);
+        m.setStatus(Member.Status.ACTIVE);
+        m.setPoints(15);
+        m.setBadges(Set.of("WELCOME"));
+        m.setJoinedAt(Instant.parse("2026-01-01T00:00:00Z"));
+        m.setExpiresAt(Instant.parse("2027-01-01T00:00:00Z"));
+        return m;
+    }
+
+    @Test
+    void dashboard_unauthenticated_returns401() throws Exception {
+        mvc.perform(get("/api/member/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void dashboard_authenticated_returnsPrincipalProfile() throws Exception {
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+
+        mvc.perform(get("/api/member/me"))
+                .andExpect(status().isOk());
+
+        verify(members).findByEmailIgnoreCase("member@athar.cx.sa");
+    }
+
+    @Test
+    @WithMockUser(username = "ghost@athar.cx.sa", roles = "MEMBER")
+    void dashboard_unknownPrincipal_returns404() throws Exception {
+        when(members.findByEmailIgnoreCase("ghost@athar.cx.sa")).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/member/me"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void ces_validWithCsrf_returns204AndScopesToMemberId() throws Exception {
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+
+        mvc.perform(post("/api/member/ces")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "touchpoint": "RENEWAL",
+                                  "score": 6,
+                                  "comment": "تجربة واضحة"
+                                }
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(ces).submit(eq(42L), eq(new CESScoreDTO("RENEWAL", 6, "تجربة واضحة")));
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void ces_invalidScore_returns400() throws Exception {
+        mvc.perform(post("/api/member/ces")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "touchpoint": "RENEWAL",
+                                  "score": 0,
+                                  "comment": ""
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(ces);
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void ces_missingCsrf_returns403() throws Exception {
+        mvc.perform(post("/api/member/ces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "touchpoint": "RENEWAL",
+                                  "score": 6,
+                                  "comment": "بدون رمز CSRF"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(ces);
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void renew_validWithCsrf_returns200AndCheckoutDto() throws Exception {
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+        when(membership.startRenewal(42L))
+                .thenReturn(new PaymentCheckoutDTO("ref_r1", "INITIATED", "https://checkout.tap.company/r1"));
+
+        mvc.perform(post("/api/member/renew").with(csrf()))
+                .andExpect(status().isOk());
+
+        verify(membership).startRenewal(42L);
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void renew_conflict_returns409() throws Exception {
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+        when(membership.startRenewal(42L))
+                .thenThrow(new IllegalStateException("Renewal not allowed in current status"));
+
+        mvc.perform(post("/api/member/renew").with(csrf()))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void renew_gatewayUnavailable_returns502() throws Exception {
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+        when(membership.startRenewal(42L))
+                .thenThrow(new PaymentGatewayException("Tap unavailable"));
+
+        mvc.perform(post("/api/member/renew").with(csrf()))
+                .andExpect(status().isBadGateway());
+    }
+}

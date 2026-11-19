@@ -15,6 +15,7 @@ spring:
     enabled: true
   ai:
     openai:
+      api-key: ${OPENAI_API_KEY:mock-key}
       chat:
         base-url: ${GROQ_BASE_URL:https://api.groq.com/openai}
         api-key: ${GROQ_API_KEY:mock-key}

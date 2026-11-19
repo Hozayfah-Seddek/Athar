@@ -92,15 +92,15 @@ Complete breakdown of who designs and builds every frontend page, component, and
   - [x] Render vector SVG card layout (1200x627 px) with photo background + emerald/gold fallback gradient, member name, tier badge, QR code, and `ATH-########`
   - [x] Implement client-side Canvas rasterizer (converts SVG DOM node to 1200x627 PNG blob)
   - [x] Provide download trigger (`athar-membership-card.png`) and Web Share API integration
-  - [~] **Verification**: `CI=true npx ng build`, unit tests, and 1200x627 SVG+BG composite QR decode verified; live browser check pending Chrome remote debugging
+  - [~] **Verification**: `CI=true npx ng build`, unit tests, and 1200x627 SVG+BG composite QR decode verified; live browser check still pending Chrome remote debugging (`/home/hoz/.config/google-chrome/DevToolsActivePort` not present; enable at `chrome://inspect/#remote-debugging`)
 
 - [~] **Full Integration Test Suite & Production Packaging**:
-  - [~] Write unit and slice tests (`ArchitectureIsolationTest`, `SkillDispatcherTest`, `IntentClassifierTest`, `MemberStateMachineTest` passing - 41 tests)
-  - [ ] Write `@WebMvcTest` slice tests for remaining controllers (`PublicController`, `MemberController`, `AdminController`, `ActivityController`)
+  - [x] Write unit and slice tests (`ArchitectureIsolationTest`, `SkillDispatcherTest`, `IntentClassifierTest`, `MemberStateMachineTest`, `OwaspSecurityTest`, `MembershipExpiryIntegrationTest` — 269 tests passing across 32 test classes)
+  - [x] Write `@WebMvcTest` slice tests for remaining controllers (`PublicControllerTest`, `MemberControllerTest`, `AdminControllerTest`, `ActivityControllerTest`)
   - [x] Verify `-Dathar.ai.enabled=false` conditional compilation and boot
-  - [ ] Verify `scripts/build-all.sh` builds Angular and packages single-port jar
-  - [ ] Verify Docker Compose stack (`docker compose up --build`)
-  - [ ] **Verification**: Run `cd backend && ./mvnw clean test` and from project root `bash scripts/build-all.sh`
+  - [x] Verify `scripts/build-all.sh` builds Angular and packages single-port jar (verified + booted `athar-0.0.1-SNAPSHOT.jar` on `:8080` after fixing `spring.ai.openai.api-key` in `application.yml`)
+  - [ ] Verify Docker Compose stack (`docker compose up --build`) (optional — Docker not installed locally; Replit deploys via `scripts/build-all.sh` JAR and local dev uses native `pg_ctl` via `scripts/run-local.sh`)
+  - [x] **Verification**: Run `cd backend && ./mvnw clean test` (269 passing) and from project root `bash scripts/build-all.sh`
 
 ---
 

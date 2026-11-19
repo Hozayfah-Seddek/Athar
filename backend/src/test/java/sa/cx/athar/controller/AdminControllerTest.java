@@ -1,0 +1,269 @@
+package sa.cx.athar.controller;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import sa.cx.athar.config.SecurityConfig;
+import sa.cx.athar.dto.KpiSnapshotDTO;
+import sa.cx.athar.model.Member;
+import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.model.SupportTicket;
+import sa.cx.athar.repository.MemberRepository;
+import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.SupportTicketRepository;
+import sa.cx.athar.service.KpiService;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(AdminController.class)
+@Import({SecurityConfig.class, ApiExceptionHandler.class})
+class AdminControllerTest {
+
+    private static final String VALID_TIER_UPDATE_JSON = """
+            {
+              "nameAr": "سفير محدث",
+              "nameEn": "Ambassador Updated",
+              "annualFeeHalalas": 45000,
+              "benefitsAr": "دخول لكافة الفعاليات",
+              "status": "PUBLISHED",
+              "visibility": "PUBLIC"
+            }
+            """;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private KpiService kpis;
+    @MockitoBean
+    private MemberRepository members;
+    @MockitoBean
+    private MembershipTierRepository tiers;
+    @MockitoBean
+    private SupportTicketRepository tickets;
+
+    private static MembershipTier sampleTier() {
+        MembershipTier tier = new MembershipTier();
+        tier.setId(1L);
+        tier.setCode("AMBASSADOR");
+        tier.setNameAr("سفير");
+        tier.setNameEn("Ambassador");
+        tier.setAnnualFeeHalalas(30_000);
+        tier.setBenefitsAr("مزايا");
+        tier.setStatus(MembershipTier.Status.PUBLISHED);
+        tier.setVisibility(MembershipTier.Visibility.PUBLIC);
+        return tier;
+    }
+
+    @Test
+    void adminEndpoints_unauthenticated_return401() throws Exception {
+        mvc.perform(get("/api/admin/kpis"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void adminEndpoints_memberRole_return403() throws Exception {
+        mvc.perform(get("/api/admin/tiers"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(put("/api/admin/tiers/1")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_TIER_UPDATE_JSON))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void kpis_staffRole_returnsSnapshot() throws Exception {
+        when(kpis.current()).thenReturn(new KpiSnapshotDTO(
+                12L, 3L, 1L, 6.4, 25L, 2L, Instant.parse("2026-06-01T12:00:00Z")));
+
+        mvc.perform(get("/api/admin/kpis"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeMembers").value(12))
+                .andExpect(jsonPath("$.pendingApplications").value(3))
+                .andExpect(jsonPath("$.expiredMembers").value(1))
+                .andExpect(jsonPath("$.ces30dAverage").value(6.4))
+                .andExpect(jsonPath("$.ces30dResponses").value(25))
+                .andExpect(jsonPath("$.openTickets").value(2));
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void applications_staffRole_returnsPagedModel() throws Exception {
+        Member m = new Member();
+        m.setId(7L);
+        m.setMembershipNumber("ATH-00001001");
+        m.setFullNameAr("سارة العتيبي");
+        m.setEmail("sara@athar.cx.sa");
+        m.setRole(Member.Role.MEMBER);
+        m.setStatus(Member.Status.ACTIVE);
+        m.setTier(sampleTier());
+
+        when(members.findByRole(eq(Member.Role.MEMBER), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(m), PageRequest.of(0, 20), 1));
+
+        mvc.perform(get("/api/admin/applications"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].membershipNumber").value("ATH-00001001"))
+                .andExpect(jsonPath("$.content[0].tierCode").value("AMBASSADOR"))
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.page.size").value(20));
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void applications_invalidPagingBounds_returns400() throws Exception {
+        mvc.perform(get("/api/admin/applications").param("page", "-1"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/admin/applications").param("size", "0"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/admin/applications").param("size", "101"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(members);
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void tiers_staffRole_returnsSortedList() throws Exception {
+        when(tiers.findAll(Sort.by("annualFeeHalalas"))).thenReturn(List.of(sampleTier()));
+
+        mvc.perform(get("/api/admin/tiers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").value("AMBASSADOR"))
+                .andExpect(jsonPath("$[0].annualFeeHalalas").value(30_000));
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void tierById_found_returns200() throws Exception {
+        when(tiers.findById(1L)).thenReturn(Optional.of(sampleTier()));
+
+        mvc.perform(get("/api/admin/tiers/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.code").value("AMBASSADOR"));
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void tierById_missing_returns404() throws Exception {
+        when(tiers.findById(999L)).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/admin/tiers/999"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void updateTier_validWithCsrf_mutatesAndReturns200() throws Exception {
+        when(tiers.findById(1L)).thenReturn(Optional.of(sampleTier()));
+
+        mvc.perform(put("/api/admin/tiers/1")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_TIER_UPDATE_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nameAr").value("سفير محدث"))
+                .andExpect(jsonPath("$.nameEn").value("Ambassador Updated"))
+                .andExpect(jsonPath("$.annualFeeHalalas").value(45_000))
+                .andExpect(jsonPath("$.benefitsAr").value("دخول لكافة الفعاليات"))
+                .andExpect(jsonPath("$.status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.visibility").value("PUBLIC"));
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void updateTier_blankNameAr_returns400() throws Exception {
+        mvc.perform(put("/api/admin/tiers/1")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_TIER_UPDATE_JSON.replace("\"nameAr\": \"سفير محدث\"", "\"nameAr\": \" \"")))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(tiers);
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void updateTier_negativeAnnualFee_returns400() throws Exception {
+        mvc.perform(put("/api/admin/tiers/1")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_TIER_UPDATE_JSON.replace("\"annualFeeHalalas\": 45000", "\"annualFeeHalalas\": -100")))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(tiers);
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void updateTier_missingId_returns404() throws Exception {
+        when(tiers.findById(999L)).thenReturn(Optional.empty());
+
+        mvc.perform(put("/api/admin/tiers/999")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_TIER_UPDATE_JSON))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void updateTier_missingCsrf_returns403() throws Exception {
+        mvc.perform(put("/api/admin/tiers/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_TIER_UPDATE_JSON))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(tiers);
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void openTickets_staffRole_returnsOpenRedactedTickets() throws Exception {
+        SupportTicket ticket = new SupportTicket();
+        ticket.setId(5L);
+        ticket.setDepartment(SupportTicket.Department.FINANCE);
+        ticket.setIntent("PAYMENT");
+        ticket.setQuestionRedacted("سؤال [REDACTED_PHONE]");
+        ticket.setStatus(SupportTicket.Status.OPEN);
+
+        when(tickets.findByStatusOrderByCreatedAtDesc(SupportTicket.Status.OPEN))
+                .thenReturn(List.of(ticket));
+
+        mvc.perform(get("/api/admin/tickets"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(5))
+                .andExpect(jsonPath("$[0].department").value("FINANCE"))
+                .andExpect(jsonPath("$[0].intent").value("PAYMENT"))
+                .andExpect(jsonPath("$[0].questionRedacted").value("سؤال [REDACTED_PHONE]"))
+                .andExpect(jsonPath("$[0].status").value("OPEN"));
+    }
+}
