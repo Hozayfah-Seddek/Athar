@@ -31,6 +31,9 @@ public class Member {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private long version;
+
     private String membershipNumber;
     private String fullNameAr;
     private String fullNameEn;
@@ -86,6 +89,14 @@ public class Member {
             throw new IllegalStateException("Cannot expire member in status " + status);
         }
         status = Status.EXPIRED;
+    }
+
+    /** Staff action: any status may be suspended once. */
+    public void suspend() {
+        if (status == Status.SUSPENDED) {
+            throw new IllegalStateException("Cannot suspend member in status " + status);
+        }
+        status = Status.SUSPENDED;
     }
 
     public void addPoints(int delta) {

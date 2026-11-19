@@ -20,7 +20,7 @@ Complete breakdown of who designs and builds every frontend page, component, and
 | `/login` | **Member & Staff Authentication Page** | **Person 2 (Lamya)** | Spring Security Session login, CSRF priming via `/api/auth/me` | `[ ]` Not started |
 | `/member` | **Member Profile Dashboard & QR Badge** | **Person 2 (Lamya)** | Profile Signal, QR badge encoding canonical ATH-########, native `<dialog>` CES pulse | `[ ]` Not started |
 | Floating Widget | **Floating AI Chatbot Widget (`<athar-ai-widget>`)** | **Person 3 (Salma)** | Expandable chat panel (`shared/components/ai-widget/`), IME-safe Enter, citations | `[~]` Backend API ready |
-| Card Studio | **LinkedIn Card Studio (`<linkedin-card-studio>`)** | **Person 1 (Hozayfah)** | Technical utility: Canvas SVG-to-PNG 1200x627 export engine | `[ ]` Not started |
+| Card Studio | **LinkedIn Card Studio (`<linkedin-card-studio>`)** | **Person 1 (Hozayfah)** | Technical utility: Canvas SVG-to-PNG 1200x627 export engine | `[x]` Complete |
 | `/admin` | **Staff Operations & Executive KPI Dashboard** | **Person 3 (Salma)** | Metric cards, active members, revenue, CES score | `[ ]` Not started |
 | `/admin/applications`| **Member Applications Review & Status Triage Table**| **Person 3 (Salma)** | Paginated table, search & status filters, suspend action | `[ ]` Not started |
 | `/admin/tiers` | **Membership Tier Pricing & Benefits Editor** | **Person 3 (Salma)** | Fee in SAR to halalas math, publish/archive toggle | `[ ]` Not started |
@@ -37,7 +37,7 @@ Complete breakdown of who designs and builds every frontend page, component, and
 - [~] **Day 3–4**: Tap Payment Gateway & HMAC Webhook Security | Public Landing (`/tiers`) & Registration Wizard (`/register`)
 - [ ] **Day 5–6**: Membership State Machine & Event Bus | Member Dashboard (`/member`) & Digital QR Badge
 - [ ] **Day 7–8**: Staff KPI Dashboard (`/admin`) & Activities (`/admin/activities`) | Floating AI Chat Widget Polish
-- [ ] **Day 9**: LinkedIn Membership Card Studio (Technical SVG->PNG export) | AI Ticket Triage View (`/admin/tickets`)
+- [~] **Day 9**: LinkedIn Membership Card Studio (Technical SVG->PNG export) | AI Ticket Triage View (`/admin/tickets`)
 - [ ] **Day 10**: Full Integration Test Suite, Single-Port Replit Bundle (`build-all.sh`), E2E QA Testing
 - [ ] **Day 11**: Final Bug Fixes, Arabic Copy Polish, Production Handover
 
@@ -75,24 +75,24 @@ Complete breakdown of who designs and builds every frontend page, component, and
     - [x] Unit & MVC tests: `./mvnw -o test -Dtest='PaymentWebhookServiceTest,PaymentServiceTest,TapClientTest,TapSignatureTest,MembershipServiceTest,PaymentTest,TapPropertiesTest,PublicControllerWebhookTest'`
     - [x] Webhook curl simulation: `curl -X POST http://localhost:8080/api/public/webhooks/payments -H "hashstring: ..." -d '{"id":"chg_TS01A1234567","amount":150.00,"currency":"SAR","status":"CAPTURED","reference":{"gateway":"GW123","payment":"PAY456"},"transaction":{"created":"1763370000000"}}'`
 
-- [ ] **Membership State Machine, Event Bus & Scheduled Expiry**:
-  - [ ] Enforce state machine transitions in `Member.java` (`PENDING_PAYMENT` -> `ACTIVE` -> `EXPIRED` -> `SUSPENDED`)
-  - [ ] Wire `AtharEventBus` and domain events (`MemberJoinedEvent`, `MemberRenewedEvent`, `EventAttendedEvent`, `CesEvaluatedEvent`)
-  - [ ] Implement transactional gamification listener (`@EventListener`):
-    - [ ] Award `WELCOME` badge on first join
-    - [ ] Award `ACTIVE_PARTICIPANT` badge at 5+ attendances
-    - [ ] Award `VOLUNTEER` badge on volunteer activity
-    - [ ] Award `VOICE_OF_CUSTOMER` badge (+5 points) on CES survey submission
-  - [ ] Implement post-commit KPI cache eviction (`@TransactionalEventListener(fallbackExecution = true)`) in `KpiService`
-  - [ ] Implement Spring `@Scheduled` midnight cron job (`0 0 0 * * ?`, `Asia/Riyadh`) in `MembershipService` to auto-expire memberships
-  - [ ] **Verification**: `./mvnw test -Dtest=MemberStateMachineTest,AtharEventListenerTest,MembershipServiceTest`
+- [x] **Membership State Machine, Event Bus & Scheduled Expiry**:
+  - [x] Enforce state machine transitions in `Member.java` (`PENDING_PAYMENT` -> `ACTIVE` -> `EXPIRED` -> `SUSPENDED`)
+  - [x] Wire `AtharEventBus` and domain events (`MemberJoinedEvent`, `MemberRenewedEvent`, `EventAttendedEvent`, `CesEvaluatedEvent`)
+  - [x] Implement transactional gamification listener (`@EventListener`):
+    - [x] Award `WELCOME` badge on first join
+    - [x] Award `ACTIVE_PARTICIPANT` badge at 5+ attendances
+    - [x] Award `VOLUNTEER` badge on volunteer activity
+    - [x] Award `VOICE_OF_CUSTOMER` badge (+5 points) on CES survey submission
+  - [x] Implement post-commit KPI cache eviction (`@TransactionalEventListener(fallbackExecution = true)`) in `KpiService`
+  - [x] Implement Spring `@Scheduled` midnight cron job (`0 0 0 * * ?`, `Asia/Riyadh`) in `MembershipService` to auto-expire memberships
+  - [x] **Verification**: `./mvnw test -Dtest=MemberStateMachineTest,AtharEventListenerTest,MembershipServiceTest`
 
-- [ ] **LinkedIn Membership Card Studio (Technical SVG-to-PNG Export Engine)**:
-  - [ ] Build Angular technical component `linkedin-card-studio` receiving member certificate data
-  - [ ] Render vector SVG card layout (1200x627 px) with emerald/gold gradient, member name, tier badge, QR code, and `ATH-########`
-  - [ ] Implement client-side Canvas rasterizer (converts SVG DOM node to 1200x627 PNG blob)
-  - [ ] Provide download trigger (`athar-membership-card.png`) and Web Share API integration
-  - [ ] **Verification**: `CI=true npx ng build` and inspect exported PNG resolution in browser
+- [x] **LinkedIn Membership Card Studio (Technical SVG-to-PNG Export Engine)**:
+  - [x] Build Angular technical component `linkedin-card-studio` receiving member certificate data
+  - [x] Render vector SVG card layout (1200x627 px) with photo background + emerald/gold fallback gradient, member name, tier badge, QR code, and `ATH-########`
+  - [x] Implement client-side Canvas rasterizer (converts SVG DOM node to 1200x627 PNG blob)
+  - [x] Provide download trigger (`athar-membership-card.png`) and Web Share API integration
+  - [~] **Verification**: `CI=true npx ng build`, unit tests, and 1200x627 SVG+BG composite QR decode verified; live browser check pending Chrome remote debugging
 
 - [~] **Full Integration Test Suite & Production Packaging**:
   - [~] Write unit and slice tests (`ArchitectureIsolationTest`, `SkillDispatcherTest`, `IntentClassifierTest`, `MemberStateMachineTest` passing - 41 tests)
@@ -257,6 +257,6 @@ Complete breakdown of who designs and builds every frontend page, component, and
 - [ ] Membership lifecycle state machine correctly transitions states, awards points/badges, and auto-expires memberships.
 - [ ] Public pages (`/tiers`, `/register`, `/login`) built by Lamya with accessible form validation.
 - [ ] Member dashboard (`/member`) built by Lamya with digital QR badge and native `<dialog>` CES pulse modal.
-- [ ] LinkedIn membership card studio technical export (SVG -> 1200x627 PNG) built by Hozayfah.
+- [x] LinkedIn membership card studio technical export (SVG -> 1200x627 PNG) built by Hozayfah.
 - [ ] Staff admin pages (`/admin/**`) built by Salma with real-time KPIs, application triage, and QR attendance check-in.
 - [ ] Platform packages into a single-port Replit runnable JAR (`bash scripts/build-all.sh`) with 100% test pass rate.
