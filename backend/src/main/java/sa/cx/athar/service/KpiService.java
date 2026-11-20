@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -25,6 +27,8 @@ import java.util.concurrent.atomic.AtomicReference;
 @Service
 @RequiredArgsConstructor
 public class KpiService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(KpiService.class);
 
     private final MemberRepository members;
     private final CESEvaluationRepository ces;
@@ -73,7 +77,12 @@ public class KpiService {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    refresh();
+                    // The staff action is already committed: a failed recount must not turn it into an error.
+                    try {
+                        refresh();
+                    } catch (RuntimeException e) {
+                        LOG.warn("KPI refresh after commit failed; the previous snapshot stays until the next refresh", e);
+                    }
                 }
             });
         } else {

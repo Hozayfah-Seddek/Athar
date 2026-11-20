@@ -280,6 +280,12 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
     try {
       const res = await this.api.applications({ page: this.page(), size: 20, status: this.status(), q: this.q() });
       if (seq !== this.requestSeq) return; // a newer search already started
+      if (res.content.length === 0 && this.page() > 0 && res.page.totalPages > 0) {
+        // The last row of this page went away (e.g. after a status change): show the last real page.
+        this.page.set(res.page.totalPages - 1);
+        void this.load();
+        return;
+      }
       this.rows.set(res.content);
       this.total.set(res.page.totalElements);
       this.totalPages.set(res.page.totalPages);

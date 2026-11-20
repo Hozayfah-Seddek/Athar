@@ -239,9 +239,12 @@ export class AdminTicketsComponent implements OnInit {
     const data = new FormData(event.target as HTMLFormElement);
     this.saving.set(true);
     this.dialogError.set(null);
+    const chosen = data.get('status') as TicketStatus;
+    // Send the status only if staff changed it in this dialog: otherwise a note-only save could undo
+    // a quick action (e.g. "close") that finished while the dialog was open.
     const failure = await this.apply(
       t,
-      { status: data.get('status') as TicketStatus, staffNote: String(data.get('staffNote') ?? '') },
+      { status: chosen !== t.status ? chosen : undefined, staffNote: String(data.get('staffNote') ?? '') },
       `تم تحديث التذكرة #${t.id}`,
     );
     this.saving.set(false);

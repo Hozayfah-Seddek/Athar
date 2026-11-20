@@ -49,7 +49,7 @@ function toHalalas(value: FormDataEntryValue | null): number {
               <span class="text-xs font-semibold" [class]="isLive(t) ? 'text-emerald-700' : 'text-slate-500'">
                 {{ isLive(t) ? '● ظاهرة للعموم' : '○ ' + TIER_VISIBILITY[t.visibility] + ' — غير ظاهرة' }}
               </span>
-              <button type="button" (click)="openEdit(t)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100">تحرير</button>
+              <button type="button" (click)="openEdit(t)" [disabled]="saving()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">تحرير</button>
             </div>
           </article>
         </li>
@@ -196,6 +196,7 @@ export class AdminTiersComponent implements OnInit {
   }
 
   protected openEdit(t: AdminTier): void {
+    if (this.saving()) return; // wait for the running save, so the editor never shows stale values
     this.editSession++;
     this.editError.set(null);
     this.editing.set(t);

@@ -124,23 +124,6 @@ import { AdminKpis, TicketRow } from '../admin.models';
         </section>
       </div>
 
-      <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div class="flex items-center justify-between gap-4">
-          <h2 class="text-lg font-bold text-slate-900">أحدث التذاكر المفتوحة</h2>
-          <a routerLink="/admin/tickets" class="text-sm font-semibold text-emerald-700 hover:underline">عرض الكل</a>
-        </div>
-        <ul class="mt-4 divide-y divide-slate-100">
-          @for (t of recentTickets(); track t.id) {
-            <li class="flex flex-wrap items-center gap-3 py-3 text-sm">
-              <span class="rounded-md px-2 py-0.5 text-xs font-bold" [class]="priorityBadge(t.priority).tone">{{ priorityBadge(t.priority).label }}</span>
-              <span class="min-w-0 flex-1 truncate font-medium text-slate-800">{{ t.summaryAr ?? t.questionRedacted }}</span>
-              <span class="text-xs text-slate-500">{{ date(t.createdAt) }}</span>
-            </li>
-          } @empty {
-            <li class="py-3 text-sm text-slate-500">لا توجد تذاكر مفتوحة.</li>
-          }
-        </ul>
-      </section>
     } @else if (loading()) {
       <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
         @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
@@ -148,6 +131,24 @@ import { AdminKpis, TicketRow } from '../admin.models';
         }
       </div>
     }
+
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="text-lg font-bold text-slate-900">أحدث التذاكر المفتوحة</h2>
+        <a routerLink="/admin/tickets" class="text-sm font-semibold text-emerald-700 hover:underline">عرض الكل</a>
+      </div>
+      <ul class="mt-4 divide-y divide-slate-100">
+        @for (t of recentTickets(); track t.id) {
+          <li class="flex flex-wrap items-center gap-3 py-3 text-sm">
+            <span class="rounded-md px-2 py-0.5 text-xs font-bold" [class]="priorityBadge(t.priority).tone">{{ priorityBadge(t.priority).label }}</span>
+            <span class="min-w-0 flex-1 truncate font-medium text-slate-800">{{ t.summaryAr ?? t.questionRedacted }}</span>
+            <span class="text-xs text-slate-500">{{ date(t.createdAt) }}</span>
+          </li>
+        } @empty {
+          <li class="py-3 text-sm text-slate-500">{{ ticketsFailed() ? 'تعذر تحميل التذاكر.' : 'لا توجد تذاكر مفتوحة.' }}</li>
+        }
+      </ul>
+    </section>
   `,
 })
 export class AdminOverviewComponent implements OnInit {
@@ -155,6 +156,7 @@ export class AdminOverviewComponent implements OnInit {
 
   protected readonly kpis = signal<AdminKpis | null>(null);
   protected readonly recentTickets = signal<TicketRow[]>([]);
+  protected readonly ticketsFailed = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   private loadSeq = 0;
@@ -192,6 +194,7 @@ export class AdminOverviewComponent implements OnInit {
     if (seq !== this.loadSeq) return; // a newer refresh already started
     if (kpis.status === 'fulfilled') this.kpis.set(kpis.value);
     if (tickets.status === 'fulfilled') this.recentTickets.set(tickets.value.slice(0, 5));
+    this.ticketsFailed.set(tickets.status === 'rejected');
     const failed = [kpis, tickets].find((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (failed) this.error.set(errorMessage(failed.reason));
     this.loading.set(false);

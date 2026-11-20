@@ -11,7 +11,7 @@ public final class NoteRedactor {
 
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
     private static final Pattern IBAN = Pattern.compile("(?i)\\bSA\\d{2}(?:\\s?\\d){20}\\b");
-    private static final Pattern PHONE = Pattern.compile("(?<!\\d)(?:\\+?966|00966|0)5\\d{8}(?!\\d)");
+    private static final Pattern PHONE = Pattern.compile("(?<!\\d)(?:\\+?966|00966|0)[\\s.-]?5(?:[\\s.-]?\\d){8}(?!\\d)");
     private static final Pattern NATIONAL_ID = Pattern.compile("(?<!\\d)[12]\\d{9}(?!\\d)");
 
     private NoteRedactor() {}

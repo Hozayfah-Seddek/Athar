@@ -13,6 +13,10 @@ class NoteRedactorTest {
         assertThat(NoteRedactor.redact("+966551234567 / sara@example.com"))
                 .isEqualTo("[PHONE] / [EMAIL]");
         assertThat(NoteRedactor.redact("هوية 1012345678")).isEqualTo("هوية [NATIONAL_ID]");
+        // Numbers typed with spaces, dashes or dots are still phone numbers.
+        assertThat(NoteRedactor.redact("جواله 055 123 4567")).isEqualTo("جواله [PHONE]");
+        assertThat(NoteRedactor.redact("+966 55-123-4567")).isEqualTo("[PHONE]");
+        assertThat(NoteRedactor.redact("055.123.4567")).isEqualTo("[PHONE]");
         assertThat(NoteRedactor.redact("SA0380000000608010167519")).isEqualTo("[IBAN]");
     }
 

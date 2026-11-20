@@ -241,8 +241,10 @@ export class AdminActivitiesComponent implements OnInit {
   protected readonly dateTime = dateTime;
   protected readonly toRiyadhInput = toRiyadhInput;
 
-  /** Codes scanned or typed while a check-in is running; processed in order, never dropped. */
-  private queue: string[] = [];
+  /** Codes scanned or typed while a check-in is running, each with its activity; processed in order. */
+  private queue: { activityId: number; code: string }[] = [];
+  /** Bumped on every activity-list request, so only the newest answer is shown. */
+  private loadSeq = 0;
   /** Bumped on every attendee-list request, so only the newest answer is shown. */
   private attendeesSeq = 0;
   /** Bumped on every open/close of the form, so a late save only closes the form that sent it. */
@@ -256,8 +258,6 @@ export class AdminActivitiesComponent implements OnInit {
     this.selectedId.set(a.id);
     this.outcome.set(null);
     this.attendees.set([]);
-    this.queue = []; // codes scanned for the previous activity must not be checked into this one
-    this.queued.set(0);
     // The manual field only exists after the check-in desk renders for the new selection.
     afterNextRender(() => this.manualInput()?.nativeElement.focus(), { injector: this.injector });
     void this.loadAttendees(a.id);
@@ -276,17 +276,19 @@ export class AdminActivitiesComponent implements OnInit {
   /** Queue a scanned or typed code; codes are checked in one at a time, in arrival order. */
   protected checkIn(raw: string): void {
     const code = raw.trim().toUpperCase();
-    if (!code || !this.selected()) return;
+    const activityId = this.selectedId();
+    if (!code || activityId === null) return;
     if (this.checking()) {
-      if (!this.queue.includes(code)) this.queue.push(code);
+      if (!this.queue.some((q) => q.activityId === activityId && q.code === code)) this.queue.push({ activityId, code });
       this.queued.set(this.queue.length);
       return;
     }
-    void this.process(code);
+    void this.process(activityId, code);
   }
 
-  private async process(code: string): Promise<void> {
-    const activity = this.selected();
+  /** Checks a code into the activity it was scanned for, even if staff selected another one since. */
+  private async process(activityId: number, code: string): Promise<void> {
+    const activity = this.activities().find((a) => a.id === activityId);
     if (!activity) return;
     this.checking.set(true);
     try {
@@ -295,6 +297,8 @@ export class AdminActivitiesComponent implements OnInit {
       this.activities.update((list) =>
         list.map((a) => (a.id === activity.id ? { ...a, attendeeCount: result.attendeeCount } : a)),
       );
+      // A list request that started before this check-in would bring back the old count: reload.
+      if (this.loading()) void this.load();
       if (this.selectedId() !== activity.id) return; // staff moved to another activity meanwhile
       this.outcome.set({ kind: result.alreadyCheckedIn ? 'repeat' : 'ok', result });
       if (!result.alreadyCheckedIn) void this.loadAttendees(activity.id); // a failure here is not a failed check-in
@@ -311,10 +315,10 @@ export class AdminActivitiesComponent implements OnInit {
       this.outcome.set({ kind: 'error', code, message });
     } finally {
       this.checking.set(false);
-      // select() empties the queue, so whatever is queued now belongs to the current selection.
+      // Each queued code carries the activity it was scanned for, so a selection change is safe.
       const next = this.queue.shift();
       this.queued.set(this.queue.length);
-      if (next) void this.process(next);
+      if (next) void this.process(next.activityId, next.code);
     }
   }
 
@@ -390,14 +394,16 @@ export class AdminActivitiesComponent implements OnInit {
   }
 
   private async load(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set(null);
     try {
-      this.activities.set(await this.api.activities());
+      const list = await this.api.activities();
+      if (seq === this.loadSeq) this.activities.set(list); // ignore answers from an older refresh
     } catch (e) {
-      this.error.set(errorMessage(e));
+      if (seq === this.loadSeq) this.error.set(errorMessage(e));
     } finally {
-      this.loading.set(false);
+      if (seq === this.loadSeq) this.loading.set(false);
     }
   }
 }
