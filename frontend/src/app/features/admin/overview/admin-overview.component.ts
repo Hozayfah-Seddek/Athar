@@ -145,7 +145,7 @@ import { AdminKpis, TicketRow } from '../admin.models';
             <span class="text-xs text-slate-500">{{ date(t.createdAt) }}</span>
           </li>
         } @empty {
-          <li class="py-3 text-sm text-slate-500">{{ ticketsFailed() ? 'تعذر تحميل التذاكر.' : 'لا توجد تذاكر مفتوحة.' }}</li>
+          <li class="py-3 text-sm text-slate-500">{{ ticketsFailed() ? 'تعذر تحميل التذاكر.' : ticketsLoaded() ? 'لا توجد تذاكر مفتوحة.' : 'جارٍ تحميل التذاكر…' }}</li>
         }
       </ul>
     </section>
@@ -157,6 +157,8 @@ export class AdminOverviewComponent implements OnInit {
   protected readonly kpis = signal<AdminKpis | null>(null);
   protected readonly recentTickets = signal<TicketRow[]>([]);
   protected readonly ticketsFailed = signal(false);
+  /** False until the first ticket request answers, so "no tickets" is never shown before we know. */
+  protected readonly ticketsLoaded = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   private loadSeq = 0;
@@ -195,6 +197,7 @@ export class AdminOverviewComponent implements OnInit {
     if (kpis.status === 'fulfilled') this.kpis.set(kpis.value);
     if (tickets.status === 'fulfilled') this.recentTickets.set(tickets.value.slice(0, 5));
     this.ticketsFailed.set(tickets.status === 'rejected');
+    if (tickets.status === 'fulfilled') this.ticketsLoaded.set(true);
     const failed = [kpis, tickets].find((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (failed) this.error.set(errorMessage(failed.reason));
     this.loading.set(false);
