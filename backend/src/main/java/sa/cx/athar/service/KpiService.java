@@ -5,6 +5,8 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import sa.cx.athar.dto.KpiSnapshotDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.SupportTicket;
@@ -57,7 +59,25 @@ public class KpiService {
                 tickets.countByStatusInAndPriority(unresolved, SupportTicket.Priority.HIGH),
                 members.countByTier(Member.Status.ACTIVE, Member.Role.MEMBER),
                 tickets.countByDepartmentForStatuses(unresolved));
-        snapshot.set(s);
-        return s;
+        // A slower refresh that started earlier must not replace a snapshot computed later.
+        return snapshot.accumulateAndGet(s, (old, fresh) ->
+                old != null && old.computedAt().isAfter(fresh.computedAt()) ? old : fresh);
+    }
+
+    /**
+     * Recompute once the caller's transaction has committed, so the snapshot sees the change
+     * (and never a change that is later rolled back). Outside a transaction it refreshes now.
+     */
+    public void refreshAfterCommit() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    refresh();
+                }
+            });
+        } else {
+            refresh();
+        }
     }
 }

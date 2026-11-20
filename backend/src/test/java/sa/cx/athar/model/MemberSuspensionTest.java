@@ -56,8 +56,14 @@ class MemberSuspensionTest {
         assertThat(t.getStaffNote()).isEqualTo("تم التواصل");
         assertThat(t.getUpdatedAt()).isEqualTo(now);
 
+        // A null note means "leave the note as it is" while the status still changes.
+        t.triage(SupportTicket.Status.CLOSED, null, now);
+        assertThat(t.getStatus()).isEqualTo(SupportTicket.Status.CLOSED);
+        assertThat(t.getStaffNote()).isEqualTo("تم التواصل");
+
+        // An empty note clears it; a null status keeps the status.
         t.triage(null, "", now);
-        assertThat(t.getStatus()).isEqualTo(SupportTicket.Status.IN_PROGRESS);
+        assertThat(t.getStatus()).isEqualTo(SupportTicket.Status.CLOSED);
         assertThat(t.getStaffNote()).isNull();
     }
 }

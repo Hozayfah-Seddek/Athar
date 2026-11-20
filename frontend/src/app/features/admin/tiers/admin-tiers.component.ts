@@ -105,6 +105,9 @@ function toHalalas(value: FormDataEntryValue | null): number {
               <textarea id="t-benefits" name="benefitsAr" rows="3" maxlength="2000" [value]="t.benefitsAr ?? ''" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"></textarea>
             </div>
           </div>
+          @if (editError()) {
+            <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ editError() }}</p>
+          }
           <div class="mt-6 flex justify-end gap-2">
             <button type="button" (click)="editDialog.close()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">إلغاء</button>
             <button type="submit" [disabled]="saving()" class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60">{{ saving() ? 'جارٍ الحفظ…' : 'حفظ التعديلات' }}</button>
@@ -114,7 +117,7 @@ function toHalalas(value: FormDataEntryValue | null): number {
     </dialog>
 
     <!-- Create dialog -->
-    <dialog #createDialog closedby="any" class="m-auto w-full max-w-lg rounded-2xl p-0 shadow-xl">
+    <dialog #createDialog closedby="any" (close)="onCreateClosed()" class="m-auto w-full max-w-lg rounded-2xl p-0 shadow-xl">
       <form (submit)="create($event)" class="p-6">
         <div class="flex items-start justify-between gap-4">
           <h2 class="text-xl font-bold text-slate-900">فئة جديدة</h2>
@@ -144,6 +147,9 @@ function toHalalas(value: FormDataEntryValue | null): number {
             <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
           </div>
         </div>
+        @if (createError()) {
+          <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ createError() }}</p>
+        }
         <div class="mt-6 flex justify-end gap-2">
           <button type="button" (click)="createDialog.close()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">إلغاء</button>
           <button type="submit" [disabled]="saving()" class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60">{{ saving() ? 'جارٍ الإنشاء…' : 'إنشاء المسودة' }}</button>
@@ -163,6 +169,9 @@ export class AdminTiersComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Save errors are shown inside the open dialog so staff keep what they typed. */
+  protected readonly editError = signal<string | null>(null);
+  protected readonly createError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
 
   protected readonly statuses: TierStatus[] = ['DRAFT', 'PUBLISHED', 'ARCHIVED'];
@@ -170,6 +179,10 @@ export class AdminTiersComponent implements OnInit {
   protected readonly TIER_STATUS = TIER_STATUS;
   protected readonly TIER_VISIBILITY = TIER_VISIBILITY;
   protected readonly sar = sar;
+
+  /** Bumped whenever a dialog opens or closes, so a late response only touches the session that sent it. */
+  private editSession = 0;
+  private createSession = 0;
 
   async ngOnInit(): Promise<void> {
     await this.load();
@@ -183,23 +196,37 @@ export class AdminTiersComponent implements OnInit {
   }
 
   protected openEdit(t: AdminTier): void {
+    this.editSession++;
+    this.editError.set(null);
     this.editing.set(t);
     this.editDialog().nativeElement.showModal();
   }
 
   protected onEditClosed(): void {
+    this.editSession++;
     this.editing.set(null);
+    this.editError.set(null);
   }
 
   protected openCreate(): void {
+    this.createSession++;
+    this.createError.set(null);
     this.createDialog().nativeElement.showModal();
+  }
+
+  protected onCreateClosed(): void {
+    this.createSession++;
+    this.createError.set(null);
   }
 
   protected async save(event: Event, t: AdminTier): Promise<void> {
     event.preventDefault();
+    if (this.saving()) return;
+    const session = this.editSession;
     const data = new FormData(event.target as HTMLFormElement);
     this.saving.set(true);
-    this.error.set(null);
+    this.editError.set(null);
+    this.error.set(null); // a retry replaces any error left by an earlier, closed editor
     try {
       const updated = await this.api.updateTier(t.id, {
         nameAr: String(data.get('nameAr') ?? '').trim(),
@@ -211,10 +238,11 @@ export class AdminTiersComponent implements OnInit {
       });
       this.tiers.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
       this.notice.set(`تم حفظ فئة «${updated.nameAr}».`);
-      this.editDialog().nativeElement.close();
+      if (session === this.editSession) this.editDialog().nativeElement.close();
     } catch (e) {
-      this.error.set(errorMessage(e));
-      this.editDialog().nativeElement.close();
+      // Keep the editor open with the typed values; only report into the session that sent the save.
+      if (session === this.editSession) this.editError.set(errorMessage(e));
+      else this.error.set(errorMessage(e));
     } finally {
       this.saving.set(false);
     }
@@ -222,9 +250,12 @@ export class AdminTiersComponent implements OnInit {
 
   protected async create(event: Event): Promise<void> {
     event.preventDefault();
+    if (this.saving()) return;
+    const session = this.createSession;
     const form = event.target as HTMLFormElement;
     const data = new FormData(form);
     this.saving.set(true);
+    this.createError.set(null);
     this.error.set(null);
     try {
       const created = await this.api.createTier({
@@ -233,13 +264,15 @@ export class AdminTiersComponent implements OnInit {
         nameEn: String(data.get('nameEn') ?? '').trim(),
         annualFeeHalalas: toHalalas(data.get('feeSar')),
       });
-      form.reset();
-      this.createDialog().nativeElement.close();
-      await this.load();
       this.notice.set(`تم إنشاء المسودة «${created.nameAr}». راجعها ثم انشرها.`);
+      if (session === this.createSession) {
+        form.reset();
+        this.createDialog().nativeElement.close();
+      }
+      await this.load();
     } catch (e) {
-      this.error.set(errorMessage(e));
-      this.createDialog().nativeElement.close();
+      if (session === this.createSession) this.createError.set(errorMessage(e));
+      else this.error.set(errorMessage(e));
     } finally {
       this.saving.set(false);
     }
@@ -247,6 +280,7 @@ export class AdminTiersComponent implements OnInit {
 
   private async load(): Promise<void> {
     this.loading.set(true);
+    this.error.set(null);
     try {
       this.tiers.set(await this.api.tiers());
     } catch (e) {

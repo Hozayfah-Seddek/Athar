@@ -21,6 +21,7 @@ import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
 import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.NoteRedactor;
 
 import java.time.Instant;
 import java.util.EnumSet;
@@ -112,6 +113,7 @@ public class AdminController {
         t.setBenefitsAr(u.benefitsAr() == null || u.benefitsAr().isBlank() ? null : u.benefitsAr().strip());
         t.setStatus(u.status());
         t.setVisibility(u.visibility());
+        kpis.refreshAfterCommit(); // tier names and fees feed the revenue and per-tier KPIs
         return TierDTO.of(t);
     }
 
@@ -133,17 +135,16 @@ public class AdminController {
         if (u.staffNote() != null && u.staffNote().length() > 2000) {
             throw new IllegalArgumentException("staffNote must be at most 2000 characters");
         }
-        SupportTicket t = tickets.findById(id).orElseThrow();
-        t.triage(u.status(), u.staffNote(), Instant.now());
-        tickets.flush();
-        kpis.refresh();
+        SupportTicket t = tickets.findByIdForUpdate(id).orElseThrow();
+        t.triage(u.status(), NoteRedactor.redact(u.staffNote()), Instant.now());
+        kpis.refreshAfterCommit();
         return TicketRowDTO.of(t);
     }
 
     // ---------------------------------------------------------------- helpers
 
     private Member member(Long id) {
-        Member m = members.findById(id).orElseThrow();
+        Member m = members.findByIdForUpdate(id).orElseThrow();
         if (m.getRole() != Member.Role.MEMBER) {
             throw new IllegalArgumentException("Staff accounts are managed outside the applications registry");
         }
@@ -151,14 +152,18 @@ public class AdminController {
     }
 
     private ApplicationRowDTO afterMemberChange(Member m) {
-        members.flush();
-        kpis.refresh();
+        kpis.refreshAfterCommit();
         return ApplicationRowDTO.of(m);
     }
 
-    /** Case-insensitive "contains" pattern; blank search matches everything. */
+    /**
+     * Case-insensitive "contains" pattern; blank search matches everything. {@code ! % _} typed by
+     * staff are escaped so they match literally (the queries declare {@code escape '!'}).
+     */
     static String likePattern(String q) {
         if (q == null || q.isBlank()) return "%";
-        return "%" + q.strip().toLowerCase(Locale.ROOT) + "%";
+        String literal = q.strip().toLowerCase(Locale.ROOT)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return "%" + literal + "%";
     }
 }

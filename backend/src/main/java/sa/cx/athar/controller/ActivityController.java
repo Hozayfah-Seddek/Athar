@@ -2,6 +2,7 @@ package sa.cx.athar.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -29,8 +30,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ActivityController {
 
-    /** The member QR badge encodes exactly this canonical membership number. */
-    static final Pattern MEMBERSHIP_NUMBER = Pattern.compile("ATH-\\d{8}");
+    /**
+     * The member QR badge encodes exactly this canonical membership number. The look-arounds reject
+     * longer numbers ("ATH-123456789") and prefixes glued to letters or digits ("XATH-...").
+     */
+    static final Pattern MEMBERSHIP_NUMBER = Pattern.compile("(?<![A-Z0-9])ATH-\\d{8}(?!\\d)");
 
     private final ActivityRepository activities;
     private final ActivityAttendanceRepository attendance;
@@ -58,7 +62,7 @@ public class ActivityController {
     @ResponseStatus(HttpStatus.CREATED)
     public ActivityDTO create(@Valid @RequestBody ActivityDTO dto) {
         ActivityDTO created = ActivityDTO.of(service.create(dto));
-        kpis.refresh();
+        kpis.refreshAfterCommit();
         return created;
     }
 
@@ -70,6 +74,7 @@ public class ActivityController {
         a.setType(dto.type());
         a.setStartsAt(dto.startsAt());
         a.setPoints(dto.points());
+        kpis.refreshAfterCommit(); // a new start date can change the "upcoming activities" KPI
         return ActivityDTO.of(a);
     }
 
@@ -83,6 +88,7 @@ public class ActivityController {
             throw new IllegalStateException("Activity already has attendance records");
         }
         activities.delete(a);
+        kpis.refreshAfterCommit();
     }
 
     // ---------------------------------------------------------------- attendance
@@ -106,7 +112,13 @@ public class ActivityController {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown membership number " + number));
         boolean already = attendance.existsByActivityIdAndMemberId(id, member.getId());
 
-        service.recordAttendance(id, number); // rejects non-ACTIVE members with 400
+        try {
+            service.recordAttendance(id, number); // idempotent; rejects non-ACTIVE members with 400
+        } catch (DataIntegrityViolationException raced) {
+            // Two scanners hit the same badge at once: the unique (activity, member) row was written
+            // by the other request, so this scan is a repeat, not a server error. Points go out once.
+            already = true;
+        }
 
         int awarded = already ? 0 : activity.getPoints();
         return new CheckInResultDTO(member.getMembershipNumber(), member.getFullNameAr(),

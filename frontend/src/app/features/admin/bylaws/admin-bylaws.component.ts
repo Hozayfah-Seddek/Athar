@@ -17,7 +17,7 @@ import { BylawSummary } from '../admin.models';
       <button
         type="button"
         (click)="reindex()"
-        [disabled]="reindexing() || aiDisabled()"
+        [disabled]="reindexing() || loading() || aiDisabled()"
         class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" [class.animate-spin]="reindexing()" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
@@ -99,9 +99,13 @@ export class AdminBylawsComponent implements OnInit {
     this.notice.set(null);
     try {
       await this.api.reindexBylaws();
-      await this.load();
       this.lastReindex.set(new Date().toISOString());
-      this.notice.set(`تمت إعادة الفهرسة: ${num(this.totalArticles())} مادة من ${num(this.bylaws().length)} لائحة.`);
+      // Only announce counts that were actually re-read after the reindex.
+      if (await this.load()) {
+        this.notice.set(`تمت إعادة الفهرسة: ${num(this.totalArticles())} مادة من ${num(this.bylaws().length)} لائحة.`);
+      } else {
+        this.notice.set('تمت إعادة الفهرسة، لكن تعذر تحديث القائمة. حدّث الصفحة لرؤية الأعداد الجديدة.');
+      }
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
@@ -109,15 +113,18 @@ export class AdminBylawsComponent implements OnInit {
     }
   }
 
-  private async load(): Promise<void> {
+  /** Returns true when the list was refreshed. */
+  private async load(): Promise<boolean> {
     this.loading.set(true);
     try {
       this.bylaws.set(await this.api.bylaws());
       this.aiDisabled.set(false);
+      return true;
     } catch (e) {
       // AI beans do not exist when athar.ai.enabled=false, so the endpoint is simply missing.
       if (e instanceof HttpErrorResponse && e.status === 404) this.aiDisabled.set(true);
       else this.error.set(errorMessage(e));
+      return false;
     } finally {
       this.loading.set(false);
     }

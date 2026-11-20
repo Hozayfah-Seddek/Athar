@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { ACTIVITY_TYPE, dateTime, fromRiyadhInput, num, toRiyadhInput } from '../admin-format';
 import { ActivityType, AdminActivity, Attendee, CheckInResult } from '../admin.models';
@@ -94,9 +94,12 @@ type ScanOutcome =
                   placeholder="ATH-00001001"
                   class="w-full rounded-xl border border-slate-300 px-3 font-mono text-lg tracking-wider"
                 />
-                <button type="submit" [disabled]="checking()" class="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60">
-                  {{ checking() ? 'جارٍ التسجيل…' : 'تأكيد الحضور' }}
+                <button type="submit" class="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800">
+                  {{ checking() ? 'جارٍ التسجيل… (يمكنك متابعة المسح)' : 'تأكيد الحضور' }}
                 </button>
+                @if (queued() > 0) {
+                  <p class="text-xs text-slate-500" aria-live="polite">{{ num(queued()) }} في الانتظار — ستُسجَّل بالترتيب.</p>
+                }
               </form>
             </div>
 
@@ -134,6 +137,9 @@ type ScanOutcome =
             </div>
 
             <h3 class="mt-6 text-sm font-bold text-slate-900">سجل الحضور</h3>
+            @if (attendeesError()) {
+              <p class="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">{{ attendeesError() }}</p>
+            }
             <ul class="mt-2 max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-100">
               @for (p of attendees(); track p.membershipNumber) {
                 <li class="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
@@ -194,6 +200,9 @@ type ScanOutcome =
               </div>
             </div>
           </div>
+          @if (formError()) {
+            <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ formError() }}</p>
+          }
           <div class="mt-6 flex justify-end gap-2">
             <button type="button" (click)="formDialog.close()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">إلغاء</button>
             <button type="submit" [disabled]="saving()" class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60">
@@ -207,6 +216,7 @@ type ScanOutcome =
 })
 export class AdminActivitiesComponent implements OnInit {
   private readonly api = inject(AdminApiService);
+  private readonly injector = inject(Injector);
   private readonly formDialog = viewChild.required<ElementRef<HTMLDialogElement>>('formDialog');
   private readonly manualInput = viewChild<ElementRef<HTMLInputElement>>('manualInput');
 
@@ -214,12 +224,15 @@ export class AdminActivitiesComponent implements OnInit {
   protected readonly selectedId = signal<number | null>(null);
   protected readonly selected = computed(() => this.activities().find((a) => a.id === this.selectedId()) ?? null);
   protected readonly attendees = signal<Attendee[]>([]);
+  protected readonly attendeesError = signal<string | null>(null);
   protected readonly outcome = signal<ScanOutcome | null>(null);
   protected readonly editing = signal<AdminActivity | null>(null);
   protected readonly formOpen = signal(false);
+  protected readonly formError = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly checking = signal(false);
+  protected readonly queued = signal(0);
   protected readonly error = signal<string | null>(null);
 
   protected readonly types: ActivityType[] = ['EVENT', 'WORKSHOP', 'VOLUNTEER'];
@@ -228,20 +241,26 @@ export class AdminActivitiesComponent implements OnInit {
   protected readonly dateTime = dateTime;
   protected readonly toRiyadhInput = toRiyadhInput;
 
+  /** Codes scanned or typed while a check-in is running; processed in order, never dropped. */
+  private queue: string[] = [];
+  /** Bumped on every attendee-list request, so only the newest answer is shown. */
+  private attendeesSeq = 0;
+  /** Bumped on every open/close of the form, so a late save only closes the form that sent it. */
+  private formSession = 0;
+
   ngOnInit(): void {
     void this.load();
   }
 
-  protected async select(a: AdminActivity): Promise<void> {
+  protected select(a: AdminActivity): void {
     this.selectedId.set(a.id);
     this.outcome.set(null);
     this.attendees.set([]);
-    queueMicrotask(() => this.manualInput()?.nativeElement.focus());
-    try {
-      this.attendees.set(await this.api.attendees(a.id));
-    } catch (e) {
-      this.error.set(errorMessage(e));
-    }
+    this.queue = []; // codes scanned for the previous activity must not be checked into this one
+    this.queued.set(0);
+    // The manual field only exists after the check-in desk renders for the new selection.
+    afterNextRender(() => this.manualInput()?.nativeElement.focus(), { injector: this.injector });
+    void this.loadAttendees(a.id);
   }
 
   protected onManual(event: Event): void {
@@ -249,26 +268,38 @@ export class AdminActivitiesComponent implements OnInit {
     const input = this.manualInput()?.nativeElement;
     if (!input) return;
     const value = input.value;
-    input.value = '';
-    void this.checkIn(value);
+    input.value = ''; // safe: the code is queued, never discarded, even if a check-in is running
+    this.checkIn(value);
     input.focus();
   }
 
-  protected async checkIn(raw: string): Promise<void> {
-    const activity = this.selected();
+  /** Queue a scanned or typed code; codes are checked in one at a time, in arrival order. */
+  protected checkIn(raw: string): void {
     const code = raw.trim().toUpperCase();
-    if (!activity || !code || this.checking()) return;
+    if (!code || !this.selected()) return;
+    if (this.checking()) {
+      if (!this.queue.includes(code)) this.queue.push(code);
+      this.queued.set(this.queue.length);
+      return;
+    }
+    void this.process(code);
+  }
+
+  private async process(code: string): Promise<void> {
+    const activity = this.selected();
+    if (!activity) return;
     this.checking.set(true);
     try {
       const result = await this.api.checkIn(activity.id, code);
-      this.outcome.set({ kind: result.alreadyCheckedIn ? 'repeat' : 'ok', result });
+      // The check-in is saved whatever the screen shows now; keep the count right for that activity.
       this.activities.update((list) =>
         list.map((a) => (a.id === activity.id ? { ...a, attendeeCount: result.attendeeCount } : a)),
       );
-      if (!result.alreadyCheckedIn) {
-        this.attendees.set(await this.api.attendees(activity.id));
-      }
+      if (this.selectedId() !== activity.id) return; // staff moved to another activity meanwhile
+      this.outcome.set({ kind: result.alreadyCheckedIn ? 'repeat' : 'ok', result });
+      if (!result.alreadyCheckedIn) void this.loadAttendees(activity.id); // a failure here is not a failed check-in
     } catch (e) {
+      if (this.selectedId() !== activity.id) return;
       const detail = e instanceof HttpErrorResponse ? String((e.error as { detail?: string } | null)?.detail ?? '') : '';
       const message = detail.startsWith('Unknown membership number')
         ? 'رقم العضوية غير مسجّل. تحقق من الرقم.'
@@ -280,22 +311,45 @@ export class AdminActivitiesComponent implements OnInit {
       this.outcome.set({ kind: 'error', code, message });
     } finally {
       this.checking.set(false);
+      // select() empties the queue, so whatever is queued now belongs to the current selection.
+      const next = this.queue.shift();
+      this.queued.set(this.queue.length);
+      if (next) void this.process(next);
+    }
+  }
+
+  private async loadAttendees(activityId: number): Promise<void> {
+    const seq = ++this.attendeesSeq;
+    this.attendeesError.set(null);
+    try {
+      const list = await this.api.attendees(activityId);
+      if (seq === this.attendeesSeq && this.selectedId() === activityId) this.attendees.set(list);
+    } catch {
+      if (seq === this.attendeesSeq && this.selectedId() === activityId) {
+        this.attendeesError.set('تعذر تحديث سجل الحضور. التسجيلات محفوظة، وسيظهر السجل عند التحديث التالي.');
+      }
     }
   }
 
   protected openForm(a: AdminActivity | null): void {
+    this.formSession++;
+    this.formError.set(null);
     this.editing.set(a);
     this.formOpen.set(true);
     this.formDialog().nativeElement.showModal();
   }
 
   protected onFormClosed(): void {
+    this.formSession++;
     this.editing.set(null);
+    this.formError.set(null);
     this.formOpen.set(false); // destroy the form so the next open starts from fresh values
   }
 
   protected async saveForm(event: Event): Promise<void> {
     event.preventDefault();
+    if (this.saving()) return;
+    const session = this.formSession;
     const data = new FormData(event.target as HTMLFormElement);
     const body = {
       titleAr: String(data.get('titleAr') ?? '').trim(),
@@ -305,18 +359,20 @@ export class AdminActivitiesComponent implements OnInit {
     };
     const current = this.editing();
     this.saving.set(true);
-    this.error.set(null);
+    this.formError.set(null);
+    this.error.set(null); // a retry replaces any error left by an earlier, closed form
     try {
       if (current) {
         await this.api.updateActivity(current.id, body);
       } else {
         await this.api.createActivity(body);
       }
-      this.formDialog().nativeElement.close();
+      if (session === this.formSession) this.formDialog().nativeElement.close();
       await this.load();
     } catch (e) {
-      this.error.set(errorMessage(e));
-      this.formDialog().nativeElement.close();
+      // Keep the form open with the typed values and show why, inside the dialog that sent it.
+      if (session === this.formSession) this.formError.set(errorMessage(e));
+      else this.error.set(errorMessage(e));
     } finally {
       this.saving.set(false);
     }
@@ -335,6 +391,7 @@ export class AdminActivitiesComponent implements OnInit {
 
   private async load(): Promise<void> {
     this.loading.set(true);
+    this.error.set(null);
     try {
       this.activities.set(await this.api.activities());
     } catch (e) {

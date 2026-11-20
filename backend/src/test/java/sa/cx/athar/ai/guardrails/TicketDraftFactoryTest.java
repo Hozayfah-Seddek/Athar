@@ -44,4 +44,16 @@ class TicketDraftFactoryTest {
         assertThat(summary).startsWith("الشؤون القانونية: ").endsWith("…").doesNotContain("\n");
         assertThat(summary.length()).isLessThanOrEqualTo("الشؤون القانونية: ".length() + TicketDraftFactory.SUMMARY_MAX + 1);
     }
+
+    @Test
+    void neutralPaymentQuestionsAreNotEscalated() {
+        assertThat(draft("كم مبلغ الاشتراك السنوي؟", Department.FINANCE).priority()).isEqualTo(Priority.NORMAL);
+    }
+
+    @Test
+    void missingDepartmentFallsBackToMembership() {
+        TicketDraftDTO d = draft("سؤال عام", null);
+        assertThat(d.department()).isEqualTo(Department.MEMBERSHIP);
+        assertThat(d.summaryAr()).startsWith("العضويات: ");
+    }
 }

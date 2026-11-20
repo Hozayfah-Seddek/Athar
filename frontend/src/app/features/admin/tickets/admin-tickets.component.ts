@@ -1,10 +1,11 @@
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AdminApiService, errorMessage } from '../admin-api.service';
-import { dateTime, DEPARTMENT, intentLabel, num, TICKET_PRIORITY, TICKET_STATUS } from '../admin-format';
+import { dateTime, DEPARTMENT, departmentLabel, intentLabel, num, priorityBadge, TICKET_STATUS } from '../admin-format';
 import { Department, TicketRow, TicketStatus } from '../admin.models';
 
-const PRIORITY_ORDER = { HIGH: 0, NORMAL: 1, LOW: 2 } as const;
+const PRIORITY_ORDER: Record<string, number> = { HIGH: 0, NORMAL: 1, LOW: 2 };
+const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
 
 /** /admin/tickets — triage queue for tickets the AI assistant opened when it could not answer. */
 @Component({
@@ -56,8 +57,8 @@ const PRIORITY_ORDER = { HIGH: 0, NORMAL: 1, LOW: 2 } as const;
         <li>
           <article class="rounded-2xl border bg-white p-4 shadow-sm" [class]="t.priority === 'HIGH' && t.status !== 'CLOSED' ? 'border-red-200 border-s-4 border-s-red-500' : 'border-slate-200'">
             <div class="flex flex-wrap items-center gap-2 text-xs">
-              <span class="rounded-md px-2 py-0.5 font-bold" [class]="TICKET_PRIORITY[t.priority].tone">أولوية {{ TICKET_PRIORITY[t.priority].label }}</span>
-              <span class="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">{{ DEPARTMENT[t.department] }}</span>
+              <span class="rounded-md px-2 py-0.5 font-bold" [class]="priorityBadge(t.priority).tone">أولوية {{ priorityBadge(t.priority).label }}</span>
+              <span class="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">{{ departmentLabel(t.department) }}</span>
               <span class="rounded-md px-2 py-0.5 font-semibold" [class]="TICKET_STATUS[t.status].tone">{{ TICKET_STATUS[t.status].label }}</span>
               <span class="ms-auto font-mono text-slate-400" dir="ltr">#{{ t.id }}</span>
             </div>
@@ -71,10 +72,10 @@ const PRIORITY_ORDER = { HIGH: 0, NORMAL: 1, LOW: 2 } as const;
               </p>
               <div class="flex flex-wrap gap-2">
                 @if (t.status === 'OPEN') {
-                  <button type="button" (click)="quick(t, 'IN_PROGRESS')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-50">بدء المعالجة</button>
+                  <button type="button" (click)="quick(t, 'IN_PROGRESS')" [disabled]="isBusy(t.id)" class="rounded-lg disabled:opacity-50 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-50">بدء المعالجة</button>
                 }
                 @if (t.status !== 'CLOSED') {
-                  <button type="button" (click)="quick(t, 'CLOSED')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-50">إغلاق</button>
+                  <button type="button" (click)="quick(t, 'CLOSED')" [disabled]="isBusy(t.id)" class="rounded-lg disabled:opacity-50 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-50">إغلاق</button>
                 }
                 <button type="button" (click)="open(t)" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800">التفاصيل</button>
               </div>
@@ -88,7 +89,7 @@ const PRIORITY_ORDER = { HIGH: 0, NORMAL: 1, LOW: 2 } as const;
       }
     </ul>
 
-    <dialog #detailDialog closedby="any" (close)="active.set(null)" class="m-auto w-full max-w-2xl rounded-2xl p-0 shadow-xl">
+    <dialog #detailDialog closedby="any" (close)="onDialogClosed()" class="m-auto w-full max-w-2xl rounded-2xl p-0 shadow-xl">
       @if (active(); as t) {
         <form (submit)="save($event, t)" class="p-6">
           <div class="flex items-start justify-between gap-4">
@@ -100,8 +101,8 @@ const PRIORITY_ORDER = { HIGH: 0, NORMAL: 1, LOW: 2 } as const;
           </div>
 
           <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            <div><dt class="text-xs text-slate-500">القسم</dt><dd class="font-semibold">{{ DEPARTMENT[t.department] }}</dd></div>
-            <div><dt class="text-xs text-slate-500">الأولوية</dt><dd class="font-semibold">{{ TICKET_PRIORITY[t.priority].label }}</dd></div>
+            <div><dt class="text-xs text-slate-500">القسم</dt><dd class="font-semibold">{{ departmentLabel(t.department) }}</dd></div>
+            <div><dt class="text-xs text-slate-500">الأولوية</dt><dd class="font-semibold">{{ priorityBadge(t.priority).label }}</dd></div>
             <div><dt class="text-xs text-slate-500">النوع</dt><dd class="font-semibold">{{ intentLabel(t.intent) }}</dd></div>
             <div><dt class="text-xs text-slate-500">رقم العضوية</dt><dd class="font-mono font-semibold" dir="ltr">{{ t.membershipNumber ?? '—' }}</dd></div>
             <div class="col-span-2"><dt class="text-xs text-slate-500">أُنشئت</dt><dd>{{ dateTime(t.createdAt) }}</dd></div>
@@ -134,9 +135,12 @@ const PRIORITY_ORDER = { HIGH: 0, NORMAL: 1, LOW: 2 } as const;
             <textarea id="ticket-note" name="staffNote" rows="3" maxlength="2000" [value]="t.staffNote ?? ''" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"></textarea>
           </div>
 
+          @if (dialogError()) {
+            <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ dialogError() }}</p>
+          }
           <div class="mt-6 flex justify-end gap-2">
             <button type="button" (click)="detailDialog.close()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">إلغاء</button>
-            <button type="submit" [disabled]="saving()" class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60">{{ saving() ? 'جارٍ الحفظ…' : 'حفظ' }}</button>
+            <button type="submit" [disabled]="saving() || isBusy(t.id)" class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60">{{ saving() ? 'جارٍ الحفظ…' : 'حفظ' }}</button>
           </div>
         </form>
       }
@@ -167,28 +171,38 @@ export class AdminTicketsComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Save errors for the open ticket are shown inside the dialog, which stays open. */
+  protected readonly dialogError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
+  /** Tickets with an update in flight: one update per ticket at a time, so a later click cannot be overtaken. */
+  private readonly busyIds = signal<ReadonlySet<number>>(new Set());
 
   /** High priority first, then oldest first inside the same priority (first in, first served). */
   protected readonly sorted = computed(() =>
     [...this.tickets()].sort(
-      (a, b) =>
-        PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] ||
-        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      (a, b) => rank(a) - rank(b) || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
     ),
   );
 
-  protected readonly DEPARTMENT = DEPARTMENT;
-  protected readonly TICKET_PRIORITY = TICKET_PRIORITY;
   protected readonly TICKET_STATUS = TICKET_STATUS;
+  protected readonly priorityBadge = priorityBadge;
+  protected readonly departmentLabel = departmentLabel;
   protected readonly intentLabel = intentLabel;
   protected readonly dateTime = dateTime;
   protected readonly num = num;
+
+  private loadSeq = 0;
+  /** Bumped on every open/close of the dialog so a late save only closes the session that sent it. */
+  private dialogSession = 0;
 
   ngOnInit(): void {
     const dept = this.route.snapshot.queryParamMap.get('department') as Department | null;
     if (dept && dept in DEPARTMENT) this.department.set(dept);
     void this.load();
+  }
+
+  protected isBusy(id: number): boolean {
+    return this.busyIds().has(id);
   }
 
   protected setStatus(value: TicketStatus | null): void {
@@ -202,52 +216,85 @@ export class AdminTicketsComponent implements OnInit {
   }
 
   protected open(t: TicketRow): void {
+    this.dialogSession++;
+    this.dialogError.set(null);
     this.active.set(t);
     this.dialog().nativeElement.showModal();
   }
 
+  protected onDialogClosed(): void {
+    this.dialogSession++;
+    this.active.set(null);
+    this.dialogError.set(null);
+  }
+
   protected async quick(t: TicketRow, status: TicketStatus): Promise<void> {
-    await this.apply(t, { status }, status === 'CLOSED' ? `أُغلقت التذكرة #${t.id}` : `بدأت معالجة التذكرة #${t.id}`);
+    const failure = await this.apply(t, { status }, status === 'CLOSED' ? `أُغلقت التذكرة #${t.id}` : `بدأت معالجة التذكرة #${t.id}`);
+    if (failure) this.error.set(failure);
   }
 
   protected async save(event: Event, t: TicketRow): Promise<void> {
     event.preventDefault();
+    const session = this.dialogSession;
     const data = new FormData(event.target as HTMLFormElement);
     this.saving.set(true);
-    const ok = await this.apply(
+    this.dialogError.set(null);
+    const failure = await this.apply(
       t,
       { status: data.get('status') as TicketStatus, staffNote: String(data.get('staffNote') ?? '') },
       `تم تحديث التذكرة #${t.id}`,
     );
     this.saving.set(false);
-    if (ok) this.dialog().nativeElement.close();
+    if (session !== this.dialogSession) {
+      if (failure) this.error.set(failure); // that dialog is gone; report on the page instead
+      return;
+    }
+    if (failure) this.dialogError.set(failure); // keep the dialog open with what staff typed
+    else this.dialog().nativeElement.close();
   }
 
-  private async apply(t: TicketRow, change: { status?: TicketStatus; staffNote?: string }, message: string): Promise<boolean> {
+  /** Returns null on success, or the error message. */
+  private async apply(t: TicketRow, change: { status?: TicketStatus; staffNote?: string }, message: string): Promise<string | null> {
+    if (this.isBusy(t.id)) return 'يوجد تحديث جارٍ لهذه التذكرة، انتظر لحظة ثم أعد المحاولة.';
+    this.busyIds.update((ids) => new Set(ids).add(t.id));
     this.error.set(null);
     try {
       const updated = await this.api.updateTicket(t.id, change);
-      const keep = this.status() === null || this.status() === updated.status;
-      this.tickets.update((list) =>
-        keep ? list.map((x) => (x.id === updated.id ? updated : x)) : list.filter((x) => x.id !== updated.id),
-      );
+      // Reconcile with the filters as they are now (staff may have switched filter while this
+      // request ran): add the ticket if it now matches, drop it if it no longer does.
+      const keep =
+        (this.status() === null || this.status() === updated.status) &&
+        (this.department() === null || this.department() === updated.department);
+      this.tickets.update((list) => {
+        const others = list.filter((x) => x.id !== updated.id);
+        return keep ? [...others, updated] : others;
+      });
       this.notice.set(message);
-      return true;
+      // A list request that started before this change would bring the old status back: reload.
+      if (this.loading()) void this.load();
+      return null;
     } catch (e) {
-      this.error.set(errorMessage(e));
-      return false;
+      return errorMessage(e);
+    } finally {
+      this.busyIds.update((ids) => {
+        const next = new Set(ids);
+        next.delete(t.id);
+        return next;
+      });
     }
   }
 
   private async load(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set(null);
     try {
-      this.tickets.set(await this.api.tickets({ status: this.status(), department: this.department() }));
+      const list = await this.api.tickets({ status: this.status(), department: this.department() });
+      if (seq === this.loadSeq) this.tickets.set(list); // ignore answers for an older filter
     } catch (e) {
-      this.error.set(errorMessage(e));
+      if (seq === this.loadSeq) this.error.set(errorMessage(e));
     } finally {
-      this.loading.set(false);
+      if (seq === this.loadSeq) this.loading.set(false);
     }
   }
 }

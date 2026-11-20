@@ -1,0 +1,25 @@
+package sa.cx.athar.service;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class NoteRedactorTest {
+
+    @Test
+    void masksContactDetailsInStaffNotes() {
+        assertThat(NoteRedactor.redact("اتصل على 0551234567")).isEqualTo("اتصل على [PHONE]");
+        assertThat(NoteRedactor.redact("اتصل على ٠٥٥١٢٣٤٥٦٧")).isEqualTo("اتصل على [PHONE]");
+        assertThat(NoteRedactor.redact("+966551234567 / sara@example.com"))
+                .isEqualTo("[PHONE] / [EMAIL]");
+        assertThat(NoteRedactor.redact("هوية 1012345678")).isEqualTo("هوية [NATIONAL_ID]");
+        assertThat(NoteRedactor.redact("SA0380000000608010167519")).isEqualTo("[IBAN]");
+    }
+
+    @Test
+    void leavesOrdinaryNotesAndMembershipNumbersAlone() {
+        assertThat(NoteRedactor.redact("تم التواصل مع ATH-00001001")).isEqualTo("تم التواصل مع ATH-00001001");
+        assertThat(NoteRedactor.redact(null)).isNull();
+        assertThat(NoteRedactor.redact("")).isEmpty();
+    }
+}

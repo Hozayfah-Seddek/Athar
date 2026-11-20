@@ -44,13 +44,13 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query(value = """
             select m from Member m
             where m.role = :role and m.status in :statuses
-              and (lower(m.fullNameAr) like :pattern or lower(m.email) like :pattern
-                   or lower(m.membershipNumber) like :pattern)""",
+              and (lower(m.fullNameAr) like :pattern escape '!' or lower(m.email) like :pattern escape '!'
+                   or lower(m.membershipNumber) like :pattern escape '!')""",
            countQuery = """
             select count(m) from Member m
             where m.role = :role and m.status in :statuses
-              and (lower(m.fullNameAr) like :pattern or lower(m.email) like :pattern
-                   or lower(m.membershipNumber) like :pattern)""")
+              and (lower(m.fullNameAr) like :pattern escape '!' or lower(m.email) like :pattern escape '!'
+                   or lower(m.membershipNumber) like :pattern escape '!')""")
     Page<Member> search(@Param("role") Member.Role role,
                         @Param("statuses") Collection<Member.Status> statuses,
                         @Param("pattern") String pattern,

@@ -49,6 +49,10 @@ export interface ApplicationRow {
   expiresAt: string | null;
 }
 
+/**
+ * Spring Data {@code PagedModel} JSON (what GET /api/admin/applications returns):
+ * {@code { content: [...], page: { size, number, totalElements, totalPages } }}.
+ */
 export interface Page<T> {
   content: T[];
   page: { size: number; number: number; totalElements: number; totalPages: number };
@@ -114,12 +118,16 @@ export interface CheckInResult {
   attendeeCount: number;
 }
 
-/** Ticket created by the AI assistant on handoff (all text is Zero-PII). */
+/**
+ * Ticket created by the AI assistant on handoff (all text is Zero-PII). department and priority are
+ * NOT NULL in the database; they are typed nullable because the DTO maps enums null-safely, and the
+ * UI falls back to "غير محدد" / normal priority instead of crashing.
+ */
 export interface TicketRow {
   id: number;
-  department: Department;
+  department: Department | null;
   intent: string;
-  priority: TicketPriority;
+  priority: TicketPriority | null;
   summaryAr: string | null;
   questionRedacted: string;
   membershipNumber: string | null;

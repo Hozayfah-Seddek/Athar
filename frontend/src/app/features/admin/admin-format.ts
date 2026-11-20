@@ -20,11 +20,11 @@ export function num(n: number): string {
   return intFormat.format(n);
 }
 
-export function date(iso: string | null): string {
+export function date(iso: string | null | undefined): string {
   return iso ? dateFormat.format(new Date(iso)) : '—';
 }
 
-export function dateTime(iso: string | null): string {
+export function dateTime(iso: string | null | undefined): string {
   return iso ? dateTimeFormat.format(new Date(iso)) : '—';
 }
 
@@ -81,6 +81,16 @@ export const TICKET_PRIORITY: Record<TicketPriority, { label: string; tone: stri
   NORMAL: { label: 'عادية', tone: 'bg-slate-200 text-slate-800' },
   LOW: { label: 'منخفضة', tone: 'bg-slate-100 text-slate-500' },
 };
+
+/** Null-safe badge for a ticket priority (missing priority is shown as normal). */
+export function priorityBadge(p: TicketPriority | null | undefined): { label: string; tone: string } {
+  return TICKET_PRIORITY[p ?? 'NORMAL'] ?? TICKET_PRIORITY.NORMAL;
+}
+
+/** Null-safe Arabic department label. */
+export function departmentLabel(d: Department | null | undefined): string {
+  return (d && DEPARTMENT[d]) || 'غير محدد';
+}
 
 export const INTENT: Record<string, string> = {
   INFORMATIONAL: 'استفسار',

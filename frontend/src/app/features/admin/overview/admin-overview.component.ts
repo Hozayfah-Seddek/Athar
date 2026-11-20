@@ -1,7 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AdminApiService, errorMessage } from '../admin-api.service';
-import { date, dateTime, DEPARTMENT, num, sar, TICKET_PRIORITY } from '../admin-format';
+import { date, dateTime, DEPARTMENT, num, priorityBadge, sar } from '../admin-format';
 import { AdminKpis, TicketRow } from '../admin.models';
 
 /** /admin — executive KPIs, membership mix, unresolved AI tickets. */
@@ -132,7 +132,7 @@ import { AdminKpis, TicketRow } from '../admin.models';
         <ul class="mt-4 divide-y divide-slate-100">
           @for (t of recentTickets(); track t.id) {
             <li class="flex flex-wrap items-center gap-3 py-3 text-sm">
-              <span class="rounded-md px-2 py-0.5 text-xs font-bold" [class]="TICKET_PRIORITY[t.priority].tone">{{ TICKET_PRIORITY[t.priority].label }}</span>
+              <span class="rounded-md px-2 py-0.5 text-xs font-bold" [class]="priorityBadge(t.priority).tone">{{ priorityBadge(t.priority).label }}</span>
               <span class="min-w-0 flex-1 truncate font-medium text-slate-800">{{ t.summaryAr ?? t.questionRedacted }}</span>
               <span class="text-xs text-slate-500">{{ date(t.createdAt) }}</span>
             </li>
@@ -157,6 +157,7 @@ export class AdminOverviewComponent implements OnInit {
   protected readonly recentTickets = signal<TicketRow[]>([]);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
+  private loadSeq = 0;
 
   protected readonly tierMax = computed(() => Math.max(1, ...(this.kpis()?.activeByTier ?? []).map((t) => t.members)));
   protected readonly deptMax = computed(() =>
@@ -173,27 +174,27 @@ export class AdminOverviewComponent implements OnInit {
   protected readonly date = date;
   protected readonly dateTime = dateTime;
   protected readonly DEPARTMENT = DEPARTMENT;
-  protected readonly TICKET_PRIORITY = TICKET_PRIORITY;
+  protected readonly priorityBadge = priorityBadge;
 
   ngOnInit(): void {
     void this.load(false);
   }
 
   protected async load(fresh: boolean): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set(null);
-    try {
-      const [kpis, tickets] = await Promise.all([
-        this.api.kpis(fresh),
-        this.api.tickets({ status: 'OPEN', department: null }),
-      ]);
-      this.kpis.set(kpis);
-      this.recentTickets.set(tickets.slice(0, 5));
-    } catch (e) {
-      this.error.set(errorMessage(e));
-    } finally {
-      this.loading.set(false);
-    }
+    // Independent requests: a failing ticket list must not hide KPIs that loaded fine (and vice versa).
+    const [kpis, tickets] = await Promise.allSettled([
+      this.api.kpis(fresh),
+      this.api.tickets({ status: 'OPEN', department: null }),
+    ]);
+    if (seq !== this.loadSeq) return; // a newer refresh already started
+    if (kpis.status === 'fulfilled') this.kpis.set(kpis.value);
+    if (tickets.status === 'fulfilled') this.recentTickets.set(tickets.value.slice(0, 5));
+    const failed = [kpis, tickets].find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) this.error.set(errorMessage(failed.reason));
+    this.loading.set(false);
   }
 
   protected share(value: number, max: number): number {

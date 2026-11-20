@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { date, MEMBER_STATUS, num } from '../admin-format';
@@ -16,7 +16,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
   },
   reinstate: {
     title: 'إعادة تفعيل العضوية',
-    body: 'ستعود العضوية لحالتها حسب تاريخ الانتهاء (نشطة أو منتهية).',
+    body: 'ستعود العضوية لحالتها السابقة: نشطة إذا لم ينتهِ تاريخها، أو منتهية، أو بانتظار السداد إذا لم تُدفع بعد.',
     confirm: 'إعادة التفعيل',
     tone: 'bg-emerald-700 hover:bg-emerald-800',
     done: 'تمت إعادة العضوية',
@@ -131,7 +131,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
       </nav>
     </section>
 
-    <dialog #confirmDialog closedby="any" (close)="pending.set(null)" class="m-auto w-full max-w-md rounded-2xl p-0 shadow-xl">
+    <dialog #confirmDialog closedby="any" (close)="onDialogClosed()" class="m-auto w-full max-w-md rounded-2xl p-0 shadow-xl">
       @if (pending(); as p) {
         <div class="p-6">
           <h2 class="text-lg font-bold text-slate-900">{{ copy[p.action].title }}</h2>
@@ -140,6 +140,9 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
             <span class="font-mono text-xs" dir="ltr"> ({{ p.row.membershipNumber }})</span>
           </p>
           <p class="mt-2 text-sm text-slate-600">{{ copy[p.action].body }}</p>
+          @if (dialogError()) {
+            <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ dialogError() }}</p>
+          }
           <div class="mt-6 flex flex-wrap justify-end gap-2">
             <button type="button" (click)="confirmDialog.close()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">إلغاء</button>
             <button type="button" (click)="run()" [disabled]="busy()" class="rounded-xl px-4 py-2 text-sm font-bold text-white disabled:opacity-60" [class]="copy[p.action].tone">
@@ -151,7 +154,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
     </dialog>
   `,
 })
-export class AdminApplicationsComponent implements OnInit {
+export class AdminApplicationsComponent implements OnInit, OnDestroy {
   private readonly api = inject(AdminApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -175,6 +178,7 @@ export class AdminApplicationsComponent implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
+  protected readonly dialogError = signal<string | null>(null);
   protected readonly pending = signal<{ row: ApplicationRow; action: Action } | null>(null);
 
   protected readonly copy = ACTION_COPY;
@@ -192,6 +196,10 @@ export class AdminApplicationsComponent implements OnInit {
     if (status && status in MEMBER_STATUS) this.status.set(status);
     this.q.set(qp.get('q') ?? '');
     void this.load();
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.searchTimer);
   }
 
   protected onQueryInput(value: string): void {
@@ -217,8 +225,14 @@ export class AdminApplicationsComponent implements OnInit {
   }
 
   protected ask(row: ApplicationRow, action: Action): void {
+    this.dialogError.set(null);
     this.pending.set({ row, action });
     this.dialog().nativeElement.showModal();
+  }
+
+  protected onDialogClosed(): void {
+    this.pending.set(null);
+    this.dialogError.set(null);
   }
 
   protected async run(): Promise<void> {
@@ -226,14 +240,24 @@ export class AdminApplicationsComponent implements OnInit {
     if (!p) return;
     this.busy.set(true);
     this.error.set(null);
+    this.dialogError.set(null);
     try {
       const updated = await this.api.applicationAction(p.row.id, p.action);
-      this.rows.update((rows) => rows.map((r) => (r.id === updated.id ? updated : r)));
+      // Show the new state at once (dropping the row if it no longer matches the status filter),
+      // then reload: load() bumps requestSeq, so an older search can no longer overwrite this result.
+      const filter = this.status();
+      this.rows.update((rows) =>
+        filter && updated.status !== filter
+          ? rows.filter((r) => r.id !== updated.id)
+          : rows.map((r) => (r.id === updated.id ? updated : r)),
+      );
       this.notice.set(`${ACTION_COPY[p.action].done}: ${updated.fullNameAr}`);
-      this.dialog().nativeElement.close();
+      if (this.pending() === p) this.dialog().nativeElement.close();
+      void this.load();
     } catch (e) {
-      this.error.set(errorMessage(e));
-      this.dialog().nativeElement.close();
+      // Keep the confirmation open and explain why, unless staff already closed it.
+      if (this.pending() === p) this.dialogError.set(errorMessage(e));
+      else this.error.set(errorMessage(e));
     } finally {
       this.busy.set(false);
     }

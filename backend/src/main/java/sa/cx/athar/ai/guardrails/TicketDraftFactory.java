@@ -20,7 +20,7 @@ public final class TicketDraftFactory {
 
     /** Money taken wrongly, complaints and explicit urgency go to the top of the queue. */
     private static final List<String> HIGH_SIGNALS = List.of(
-            "شكوى", "اشتكي", "أشتكي", "احتيال", "مخالفة", "مرتين", "انخصم", "مبلغ", "استرداد", "استرجاع",
+            "شكوى", "اشتكي", "أشتكي", "احتيال", "مخالفة", "مرتين", "انخصم", "استرداد", "استرجاع",
             "عاجل", "ضروري", "بسرعة", "لم يتم تفعيل", "ما تفعلت", "ما انفعلت",
             "complaint", "fraud", "twice", "refund", "urgent", "asap", "not activated");
 
@@ -32,11 +32,13 @@ public final class TicketDraftFactory {
 
     public static TicketDraftDTO from(IntentClassificationDTO c) {
         String text = c.redactedText() == null ? "" : c.redactedText().strip();
+        // department is NOT NULL in the schema; unclassified questions go to the membership desk.
+        Department department = c.department() == null ? Department.MEMBERSHIP : c.department();
         return new TicketDraftDTO(
-                c.department(),
+                department,
                 c.intent().name(),
                 priorityOf(text),
-                summaryOf(c.department(), text),
+                summaryOf(department, text),
                 text,
                 membershipNumberIn(text));
     }

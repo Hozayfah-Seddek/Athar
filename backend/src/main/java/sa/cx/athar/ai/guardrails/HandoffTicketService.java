@@ -25,8 +25,8 @@ public class HandoffTicketService {
         return save(TicketDraftFactory.from(c));
     }
 
-    @Transactional
-    public Long save(TicketDraftDTO draft) {
+    /** Private on purpose: every ticket must go through TicketDraftFactory, which only sees redacted text. */
+    private Long save(TicketDraftDTO draft) {
         SupportTicket t = new SupportTicket();
         t.setDepartment(draft.department());
         t.setIntent(draft.intent());
