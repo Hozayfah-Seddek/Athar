@@ -56,4 +56,11 @@ class TicketDraftFactoryTest {
         assertThat(d.department()).isEqualTo(Department.MEMBERSHIP);
         assertThat(d.summaryAr()).startsWith("العضويات: ");
     }
+
+    @Test
+    void landlinesAndSpacedNumbersNeverReachTheStoredTicket() {
+        TicketDraftDTO d = draft("اتصلوا على 011 345 6789 أو (055) 123-4567", Department.MEMBERSHIP);
+        assertThat(d.questionRedacted()).doesNotContain("345").doesNotContain("4567").contains("[PHONE]");
+        assertThat(d.summaryAr()).doesNotContain("345").doesNotContain("4567");
+    }
 }

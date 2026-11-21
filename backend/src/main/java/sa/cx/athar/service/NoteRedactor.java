@@ -11,10 +11,15 @@ public final class NoteRedactor {
 
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
     private static final Pattern IBAN = Pattern.compile("(?i)\\bSA\\d{2}(?:\\s?\\d){20}\\b");
-    private static final Pattern PHONE = Pattern.compile("(?<!\\d)(?:\\+?966|00966|0)[\\s.-]?5(?:[\\s.-]?\\d){8}(?!\\d)");
-    /** Saudi fixed lines: 0 or +966, then an area code 11-17 and seven digits (e.g. 011 345 6789). */
-    private static final Pattern LANDLINE =
-            Pattern.compile("(?<!\\d)(?:\\+?966|00966|0)[\\s.-]?1[1-7](?:[\\s.-]?\\d){7}(?!\\d)");
+    /**
+     * Start of a Saudi number: 0, or +966 / 00966 with an optional "(0)", in any of the usual
+     * written forms ("055...", "(055)", "+966 55", "+966 (0) 13", "00966-13").
+     */
+    private static final String PREFIX = "(?<!\\d)(?:(?:\\+?966|00966)[\\s.-]*(?:\\(0\\)[\\s.-]*)?\\(?|\\(?0)";
+    /** Mobile: 5 and eight more digits, e.g. 055 123 4567, (055) 123-4567, +966 (0) 55 123 4567. */
+    private static final Pattern PHONE = Pattern.compile(PREFIX + "5(?:\\d\\)|\\)?[\\s.-]?\\d)(?:[\\s.-]?\\d){7}(?!\\d)");
+    /** Fixed line: area code 11-17 and seven digits, e.g. 011 345 6789, (011) 297-8750, +966 (0) 13-8742222. */
+    private static final Pattern LANDLINE = Pattern.compile(PREFIX + "1[1-7]\\)?(?:[\\s.-]?\\d){7}(?!\\d)");
     private static final Pattern NATIONAL_ID = Pattern.compile("(?<!\\d)[12]\\d{9}(?!\\d)");
 
     private NoteRedactor() {}

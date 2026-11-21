@@ -306,11 +306,7 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
   /** Checks a code into the activity it was scanned for, even if staff selected another one since. */
   private async process(activityId: number, code: string): Promise<void> {
     const activity = this.activities().find((a) => a.id === activityId);
-    if (!activity) {
-      // The activity was deleted while this code waited in the queue: skip it, keep the queue moving.
-      this.processNext();
-      return;
-    }
+    if (!activity) return; // deleted meanwhile; processNext() skips such codes before calling here
     this.checking.set(true);
     try {
       const result = await this.api.checkIn(activity.id, code);
@@ -332,9 +328,13 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Starts the next queued code. Each carries the activity it was scanned for, so a selection change is safe. */
+  /**
+   * Starts the next queued code, in arrival order. Each carries the activity it was scanned for, so a
+   * selection change is safe; codes for an activity deleted meanwhile are dropped here, in a loop.
+   */
   private processNext(): void {
-    const next = this.queue.shift();
+    let next = this.queue.shift();
+    while (next && !this.activities().some((a) => a.id === next?.activityId)) next = this.queue.shift();
     this.queued.set(this.queue.length);
     if (next) void this.process(next.activityId, next.code);
   }

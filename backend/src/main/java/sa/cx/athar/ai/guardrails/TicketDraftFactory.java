@@ -5,6 +5,7 @@ import sa.cx.athar.ai.dto.TicketDraftDTO;
 import sa.cx.athar.ai.intent.IntentClassifier;
 import sa.cx.athar.model.SupportTicket.Department;
 import sa.cx.athar.model.SupportTicket.Priority;
+import sa.cx.athar.service.NoteRedactor;
 
 import java.util.List;
 import java.util.Locale;
@@ -31,7 +32,9 @@ public final class TicketDraftFactory {
     private TicketDraftFactory() {}
 
     public static TicketDraftDTO from(IntentClassificationDTO c) {
-        String text = c.redactedText() == null ? "" : c.redactedText().strip();
+        // Second pass with the core redactor: it also masks fixed lines and numbers written with
+        // spaces, dashes or brackets, which the chat-time PrivacyFilter does not catch.
+        String text = c.redactedText() == null ? "" : NoteRedactor.redact(c.redactedText()).strip();
         // department is NOT NULL in the schema; unclassified questions go to the membership desk.
         Department department = c.department() == null ? Department.MEMBERSHIP : c.department();
         return new TicketDraftDTO(

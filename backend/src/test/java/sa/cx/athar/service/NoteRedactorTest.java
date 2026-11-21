@@ -22,7 +22,16 @@ class NoteRedactorTest {
         assertThat(NoteRedactor.redact("اتصل على ٠١١٣٤٥٦٧٨٩")).isEqualTo("اتصل على [PHONE]");
         assertThat(NoteRedactor.redact("+966 12 345 6789")).isEqualTo("[PHONE]");
         assertThat(NoteRedactor.redact("0096613-345-6789")).isEqualTo("[PHONE]");
+        // Parenthesised forms used in company contact lists.
+        assertThat(NoteRedactor.redact("هاتف (011) 297-8750")).isEqualTo("هاتف [PHONE]");
+        assertThat(NoteRedactor.redact("+966 (0) 13-8742222")).isEqualTo("[PHONE]");
+        assertThat(NoteRedactor.redact("+966 (13) 874 2222")).isEqualTo("[PHONE]");
+        assertThat(NoteRedactor.redact("(055) 123-4567")).isEqualTo("[PHONE]");
+        assertThat(NoteRedactor.redact("+966 (0) 55 123 4567")).isEqualTo("[PHONE]");
         assertThat(NoteRedactor.redact("SA0380000000608010167519")).isEqualTo("[IBAN]");
+        // Grouped the way banks print it, and lower-case.
+        assertThat(NoteRedactor.redact("SA03 8000 0000 6080 1016 7519")).isEqualTo("[IBAN]");
+        assertThat(NoteRedactor.redact("sa0380000000608010167519")).isEqualTo("[IBAN]");
     }
 
     @Test
