@@ -46,7 +46,7 @@ public class ActivityService {
         ActivityAttendance row = new ActivityAttendance();
         row.setActivity(activity);
         row.setMember(member);
-        attendance.save(row);
+        attendance.saveAndFlush(row);
         bus.publish(new EventAttendedEvent(member.getId(), activityId, activity.getPoints(),
                 activity.getType() == Activity.Type.VOLUNTEER, Instant.now()));
     }

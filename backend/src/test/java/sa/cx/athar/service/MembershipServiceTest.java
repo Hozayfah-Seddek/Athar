@@ -17,6 +17,8 @@ import sa.cx.athar.repository.MembershipTierRepository;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
@@ -37,6 +39,7 @@ class MembershipServiceTest {
     private PasswordEncoder passwordEncoder;
     private AtharEventBus bus;
     private PaymentService payments;
+    private KpiService kpis;
     private MembershipService service;
 
     @BeforeEach
@@ -46,7 +49,8 @@ class MembershipServiceTest {
         passwordEncoder = mock(PasswordEncoder.class);
         bus = mock(AtharEventBus.class);
         payments = mock(PaymentService.class);
-        service = new MembershipService(members, tiers, passwordEncoder, bus, payments);
+        kpis = mock(KpiService.class);
+        service = new MembershipService(members, tiers, passwordEncoder, bus, payments, kpis);
 
         when(passwordEncoder.encode(any())).thenReturn("{bcrypt}hashed");
         when(members.save(any(Member.class))).thenAnswer(inv -> {
@@ -153,7 +157,7 @@ class MembershipServiceTest {
     void startRenewal_paidTier_forActiveOrExpired_startsRenewPayment() {
         for (Member.Status status : new Member.Status[]{Member.Status.ACTIVE, Member.Status.EXPIRED}) {
             Member m = Fixtures.member(10L, status, Fixtures.tier("GOLD", 15000));
-            when(members.findById(10L)).thenReturn(Optional.of(m));
+            when(members.findByIdForUpdate(10L)).thenReturn(Optional.of(m));
             when(payments.start(m, Payment.Purpose.RENEW))
                     .thenReturn(new PaymentCheckoutDTO("ren-ref", "INITIATED", "https://checkout.tap/ren"));
 
@@ -169,7 +173,7 @@ class MembershipServiceTest {
         Member m = Fixtures.member(11L, Member.Status.ACTIVE, Fixtures.tier("FREE", 0));
         Instant oldExpiry = Instant.now().plus(Duration.ofDays(30));
         m.setExpiresAt(oldExpiry);
-        when(members.findById(11L)).thenReturn(Optional.of(m));
+        when(members.findByIdForUpdate(11L)).thenReturn(Optional.of(m));
 
         PaymentCheckoutDTO dto = service.startRenewal(11L);
 
@@ -184,7 +188,7 @@ class MembershipServiceTest {
     @Test
     void startRenewal_allowsPendingPaymentMemberToResumePayment() {
         Member m = Fixtures.member(12L, Member.Status.PENDING_PAYMENT, Fixtures.tier("GOLD", 15000));
-        when(members.findById(12L)).thenReturn(Optional.of(m));
+        when(members.findByIdForUpdate(12L)).thenReturn(Optional.of(m));
         when(payments.start(m, Payment.Purpose.JOIN)).thenReturn(
                 new PaymentCheckoutDTO("ref-new", "INITIATED", "https://checkout.tap.company/pay/123"));
 
@@ -198,7 +202,7 @@ class MembershipServiceTest {
     @Test
     void startRenewal_rejectsSuspendedMember() {
         Member m = Fixtures.member(12L, Member.Status.SUSPENDED, Fixtures.tier("GOLD", 15000));
-        when(members.findById(12L)).thenReturn(Optional.of(m));
+        when(members.findByIdForUpdate(12L)).thenReturn(Optional.of(m));
 
         assertThatThrownBy(() -> service.startRenewal(12L)).isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(payments);
@@ -206,7 +210,61 @@ class MembershipServiceTest {
 
     @Test
     void startRenewal_unknownMemberThrowsNotFound() {
-        when(members.findById(999L)).thenReturn(Optional.empty());
+        when(members.findByIdForUpdate(999L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.startRenewal(999L)).isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    void expireOverdue_expiresOnlyActiveMembersPastExpiry() {
+        Instant now = Instant.parse("2026-06-01T00:00:00Z");
+        Member overdue = Fixtures.member(1L, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
+        overdue.setExpiresAt(now.minusSeconds(1));
+        Member future = Fixtures.member(2L, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
+        future.setExpiresAt(now.plus(Duration.ofDays(10)));
+        Member suspended = Fixtures.member(3L, Member.Status.SUSPENDED, Fixtures.tier("GOLD", 15000));
+        suspended.setExpiresAt(now.minus(Duration.ofDays(1)));
+        when(members.findByStatusAndExpiresAtBefore(Member.Status.ACTIVE, now)).thenReturn(List.of(overdue));
+        when(members.findByIdForUpdate(1L)).thenReturn(Optional.of(overdue));
+
+        service.expireOverdue(now);
+
+        assertThat(overdue.getStatus()).isEqualTo(Member.Status.EXPIRED);
+        assertThat(future.getStatus()).isEqualTo(Member.Status.ACTIVE);
+        assertThat(suspended.getStatus()).isEqualTo(Member.Status.SUSPENDED);
+        verify(kpis).evict();
+    }
+
+    @Test
+    void expireOverdue_skipsMemberRenewedBeforeLockAcquisition() {
+        Instant now = Instant.parse("2026-06-01T00:00:00Z");
+        Member selected = Fixtures.member(1L, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
+        selected.setExpiresAt(now.minusSeconds(1));
+        Member renewed = Fixtures.member(1L, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
+        renewed.setExpiresAt(now.plus(Duration.ofDays(365)));
+        when(members.findByStatusAndExpiresAtBefore(Member.Status.ACTIVE, now)).thenReturn(List.of(selected));
+        when(members.findByIdForUpdate(1L)).thenReturn(Optional.of(renewed));
+
+        service.expireOverdue(now);
+
+        assertThat(renewed.getStatus()).isEqualTo(Member.Status.ACTIVE);
+        verifyNoInteractions(kpis);
+    }
+
+    @Test
+    void onboard_usesAsciiDigitsUnderArabicLocale() {
+        MembershipTier free = Fixtures.tier("FREE", 0);
+        when(tiers.findByCode("FREE")).thenReturn(Optional.of(free));
+        when(members.existsByEmailIgnoreCase("AR@Example.com")).thenReturn(false);
+
+        Locale prev = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+        try {
+            OnboardingDTO.Result res = service.onboard(req("AR@Example.com", "FREE"));
+            assertThat(res.membershipNumber()).matches("^ATH-[0-9]{8}$");
+            assertThat(Fixtures.member(5L, Member.Status.ACTIVE, free).getMembershipNumber())
+                    .isEqualTo("ATH-00000005");
+        } finally {
+            Locale.setDefault(prev);
+        }
     }
 }

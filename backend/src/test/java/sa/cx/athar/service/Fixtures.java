@@ -9,6 +9,7 @@ import sa.cx.athar.repository.PaymentRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -35,7 +36,7 @@ final class Fixtures {
     static Member member(long id, Member.Status status, MembershipTier tier) {
         Member m = new Member();
         m.setId(id);
-        m.setMembershipNumber("ATH-%08d".formatted(id));
+        m.setMembershipNumber(String.format(Locale.ROOT, "ATH-%08d", id));
         m.setFullNameAr("حذيفة");
         m.setFullNameEn("Hozayfah");
         m.setEmail("member" + id + "@example.com");

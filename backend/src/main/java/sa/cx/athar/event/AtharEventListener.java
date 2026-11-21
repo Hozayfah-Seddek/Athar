@@ -3,17 +3,15 @@ package sa.cx.athar.event;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionalEventListener;
 import sa.cx.athar.event.AtharEvent.CesEvaluatedEvent;
 import sa.cx.athar.event.AtharEvent.EventAttendedEvent;
 import sa.cx.athar.event.AtharEvent.MemberJoinedEvent;
 import sa.cx.athar.repository.ActivityAttendanceRepository;
 import sa.cx.athar.repository.MemberRepository;
-import sa.cx.athar.service.KpiService;
 
 /**
  * Gamification runs inside the publisher's transaction (points + badges commit atomically with the fact).
- * KPI cache refresh runs after commit so dashboards never show rolled-back data.
+ * KPI cache eviction lives on {@link sa.cx.athar.service.KpiService} (post-commit).
  */
 @Component
 @RequiredArgsConstructor
@@ -24,7 +22,6 @@ public class AtharEventListener {
 
     private final MemberRepository members;
     private final ActivityAttendanceRepository attendance;
-    private final KpiService kpis;
 
     @EventListener
     public void onJoin(MemberJoinedEvent e) {
@@ -49,10 +46,5 @@ public class AtharEventListener {
             m.addPoints(CES_PULSE_POINTS);
             m.getBadges().add("VOICE_OF_CUSTOMER");
         });
-    }
-
-    @TransactionalEventListener(fallbackExecution = true)
-    public void refreshKpis(AtharEvent e) {
-        kpis.refresh();
     }
 }

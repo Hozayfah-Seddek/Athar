@@ -4,12 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import sa.cx.athar.dto.KpiSnapshotDTO;
+import sa.cx.athar.event.AtharEvent;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.repository.ActivityAttendanceRepository;
@@ -23,28 +23,42 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Executive KPI snapshot, recomputed on every domain event (see AtharEventListener) and on staff actions. */
+/**
+ * Executive KPI snapshot. The cache is evicted post-commit on every domain event and after staff
+ * actions, and recomputed lazily on the next read. A generation counter stops a slow refresh that
+ * started before an eviction from storing a snapshot that is already out of date.
+ */
 @Service
 @RequiredArgsConstructor
 public class KpiService {
 
-    private static final Logger LOG = LoggerFactory.getLogger(KpiService.class);
+    private record CachedSnapshot(long generation, KpiSnapshotDTO dto) {}
 
     private final MemberRepository members;
     private final CESEvaluationRepository ces;
     private final SupportTicketRepository tickets;
     private final ActivityRepository activities;
     private final ActivityAttendanceRepository attendance;
-    private final AtomicReference<KpiSnapshotDTO> snapshot = new AtomicReference<>();
+    private final AtomicReference<CachedSnapshot> cache = new AtomicReference<>(new CachedSnapshot(0, null));
 
     public KpiSnapshotDTO current() {
-        KpiSnapshotDTO s = snapshot.get();
-        return s != null ? s : refresh();
+        CachedSnapshot c = cache.get();
+        return c.dto() != null ? c.dto() : refresh();
+    }
+
+    public void evict() {
+        cache.updateAndGet(c -> new CachedSnapshot(c.generation() + 1, null));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onDomainEvent(AtharEvent e) {
+        evict();
     }
 
     @EventListener(ApplicationReadyEvent.class)
     @Transactional(readOnly = true)
     public KpiSnapshotDTO refresh() {
+        long gen = cache.get().generation();
         Instant now = Instant.now();
         Instant since = now.minus(Duration.ofDays(30));
         var unresolved = EnumSet.of(SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS);
@@ -63,30 +77,27 @@ public class KpiService {
                 tickets.countByStatusInAndPriority(unresolved, SupportTicket.Priority.HIGH),
                 members.countByTier(Member.Status.ACTIVE, Member.Role.MEMBER),
                 tickets.countByDepartmentForStatuses(unresolved));
-        // A slower refresh that started earlier must not replace a snapshot computed later.
-        return snapshot.accumulateAndGet(s, (old, fresh) ->
-                old != null && old.computedAt().isAfter(fresh.computedAt()) ? old : fresh);
+        // Store only if nothing was evicted meanwhile; otherwise the next read recomputes.
+        cache.updateAndGet(c -> c.generation() == gen ? new CachedSnapshot(gen, s) : c);
+        return s;
     }
 
     /**
-     * Recompute once the caller's transaction has committed, so the snapshot sees the change
-     * (and never a change that is later rolled back). Outside a transaction it refreshes now.
+     * Staff actions (suspend, tier edits, ticket triage, attendance) call this: the cache is evicted
+     * once the caller's transaction has committed, so the next read sees the change and never a
+     * change that is later rolled back. Outside a transaction it evicts now. Eviction cannot fail,
+     * so a committed staff action never turns into an error here.
      */
     public void refreshAfterCommit() {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    // The staff action is already committed: a failed recount must not turn it into an error.
-                    try {
-                        refresh();
-                    } catch (RuntimeException e) {
-                        LOG.warn("KPI refresh after commit failed; the previous snapshot stays until the next refresh", e);
-                    }
+                    evict();
                 }
             });
         } else {
-            refresh();
+            evict();
         }
     }
 }

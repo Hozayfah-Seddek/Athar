@@ -31,6 +31,9 @@ public class Member {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private long version;
+
     private String membershipNumber;
     private String fullNameAr;
     private String fullNameEn;
@@ -88,10 +91,10 @@ public class Member {
         status = Status.EXPIRED;
     }
 
-    /** Staff action: blocks login (SecurityConfig disables SUSPENDED accounts). */
+    /** Staff action: blocks login (SecurityConfig disables SUSPENDED accounts). Any status may be suspended once. */
     public void suspend() {
         if (status == Status.SUSPENDED) {
-            throw new IllegalStateException("Member is already suspended");
+            throw new IllegalStateException("Cannot suspend member in status " + status);
         }
         status = Status.SUSPENDED;
     }

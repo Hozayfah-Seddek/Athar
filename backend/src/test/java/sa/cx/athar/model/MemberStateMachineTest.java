@@ -34,4 +34,65 @@ class MemberStateMachineTest {
         Member m = new Member();
         assertThatThrownBy(() -> m.renew(now)).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void expireMovesActiveToExpired() {
+        Member m = new Member();
+        m.activate(now);
+        m.expire();
+        assertThat(m.getStatus()).isEqualTo(Member.Status.EXPIRED);
+        assertThat(m.getExpiresAt()).isEqualTo(now.plus(Member.TERM));
+    }
+
+    @Test
+    void cannotExpireUnlessActive() {
+        Member pending = new Member();
+        assertThatThrownBy(pending::expire).isInstanceOf(IllegalStateException.class);
+
+        Member expired = new Member();
+        expired.activate(now);
+        expired.expire();
+        assertThatThrownBy(expired::expire).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void expiredMemberCanBeActivatedAgain() {
+        Member m = new Member();
+        m.activate(now);
+        m.expire();
+        Instant later = now.plus(Member.TERM).plusSeconds(1);
+        m.activate(later);
+        assertThat(m.getStatus()).isEqualTo(Member.Status.ACTIVE);
+        assertThat(m.getJoinedAt()).isEqualTo(now);
+        assertThat(m.getExpiresAt()).isEqualTo(later.plus(Member.TERM));
+    }
+
+    @Test
+    void suspendFromAnyNonSuspendedStatus() {
+        Member pending = new Member();
+        pending.suspend();
+        assertThat(pending.getStatus()).isEqualTo(Member.Status.SUSPENDED);
+
+        Member active = new Member();
+        active.activate(now);
+        active.suspend();
+        assertThat(active.getStatus()).isEqualTo(Member.Status.SUSPENDED);
+
+        Member expired = new Member();
+        expired.activate(now);
+        expired.expire();
+        expired.suspend();
+        assertThat(expired.getStatus()).isEqualTo(Member.Status.SUSPENDED);
+    }
+
+    @Test
+    void cannotSuspendTwiceOrTransitionFromSuspended() {
+        Member m = new Member();
+        m.activate(now);
+        m.suspend();
+        assertThatThrownBy(m::suspend).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> m.activate(now)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> m.renew(now)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(m::expire).isInstanceOf(IllegalStateException.class);
+    }
 }
