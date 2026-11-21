@@ -1,9 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { afterNextRender, Component, computed, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { ACTIVITY_TYPE, dateTime, fromRiyadhInput, num, toRiyadhInput } from '../admin-format';
 import { ActivityType, AdminActivity, Attendee, CheckInResult } from '../admin.models';
-import { QrScannerComponent } from './qr-scanner.component';
+import { CheckInQrComponent } from './checkin-qr.component';
+
+/** How often the attendee list refreshes while an activity is selected. */
+const LIVE_REFRESH_MS = 5_000;
 
 type ScanOutcome =
   | { kind: 'ok'; result: CheckInResult }
@@ -14,7 +17,7 @@ type ScanOutcome =
 @Component({
   selector: 'athar-admin-activities',
   standalone: true,
-  imports: [QrScannerComponent],
+  imports: [CheckInQrComponent],
   template: `
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
@@ -75,11 +78,11 @@ type ScanOutcome =
             <p class="text-sm text-slate-500">{{ num(act.attendeeCount) }} حاضر حتى الآن · +{{ num(act.points) }} نقطة لكل عضو</p>
 
             <div class="mt-4 grid gap-4 lg:grid-cols-2">
-              <athar-qr-scanner (scanned)="checkIn($event)" />
+              <athar-checkin-qr [activityId]="act.id" />
 
               <form (submit)="onManual($event)" class="space-y-2">
-                <label for="checkin-number" class="block text-sm font-semibold text-slate-800">رقم العضوية</label>
-                <p class="text-xs text-slate-500">اكتب الرقم أو استخدم قارئ باركود (يرسل تلقائياً بعد المسح).</p>
+                <label for="checkin-number" class="block text-sm font-semibold text-slate-800">عضو بدون جوال؟ سجّله برقم عضويته</label>
+                <p class="text-xs text-slate-500">الأعضاء يمسحون الرمز بجوالهم ويظهرون في السجل تلقائياً. استخدم هذا الحقل فقط عند الحاجة.</p>
                 <input
                   #manualInput
                   id="checkin-number"
@@ -214,7 +217,7 @@ type ScanOutcome =
     </dialog>
   `,
 })
-export class AdminActivitiesComponent implements OnInit {
+export class AdminActivitiesComponent implements OnInit, OnDestroy {
   private readonly api = inject(AdminApiService);
   private readonly injector = inject(Injector);
   private readonly formDialog = viewChild.required<ElementRef<HTMLDialogElement>>('formDialog');
@@ -242,7 +245,7 @@ export class AdminActivitiesComponent implements OnInit {
   protected readonly toRiyadhInput = toRiyadhInput;
 
   /** Codes scanned or typed while a check-in is running, each with its activity; processed in order. */
-  private queue: { activityId: number; code: string }[] = [];
+  private readonly queue: { activityId: number; code: string }[] = [];
   /** Bumped on every activity-list request, so only the newest answer is shown. */
   private loadSeq = 0;
   /** Bumped on every attendee-list request, so only the newest answer is shown. */
@@ -250,8 +253,22 @@ export class AdminActivitiesComponent implements OnInit {
   /** Bumped on every open/close of the form, so a late save only closes the form that sent it. */
   private formSession = 0;
 
+  /** Members check themselves in from their phones, so the attendee list refreshes on its own. */
+  private readonly livePoll = setInterval(() => {
+    const id = this.selectedId();
+    // Skip the tick while a list request is still running: on a slow network every tick would
+    // otherwise replace the one before it, and no answer would ever be shown.
+    if (id !== null && !document.hidden && this.attendeesInFlight === 0) void this.loadAttendees(id);
+  }, LIVE_REFRESH_MS);
+  /** Attendee-list requests still running (selection changes and check-ins still refresh at once). */
+  private attendeesInFlight = 0;
+
   ngOnInit(): void {
     void this.load();
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.livePoll);
   }
 
   protected select(a: AdminActivity): void {
@@ -304,15 +321,7 @@ export class AdminActivitiesComponent implements OnInit {
       if (!result.alreadyCheckedIn) void this.loadAttendees(activity.id); // a failure here is not a failed check-in
     } catch (e) {
       if (this.selectedId() !== activity.id) return;
-      const detail = e instanceof HttpErrorResponse ? String((e.error as { detail?: string } | null)?.detail ?? '') : '';
-      const message = detail.startsWith('Unknown membership number')
-        ? 'رقم العضوية غير مسجّل. تحقق من الرقم.'
-        : detail.startsWith('No active member')
-          ? 'العضوية غير نشطة (منتهية أو موقوفة أو بانتظار السداد). وجّه العضو لمكتب العضويات.'
-          : detail.startsWith('Expected a membership number')
-            ? 'الرمز الممسوح ليس رقم عضوية بصيغة ATH-00000000.'
-            : errorMessage(e);
-      this.outcome.set({ kind: 'error', code, message });
+      this.outcome.set({ kind: 'error', code, message: checkInErrorMessage(e) });
     } finally {
       this.checking.set(false);
       // Each queued code carries the activity it was scanned for, so a selection change is safe.
@@ -325,13 +334,20 @@ export class AdminActivitiesComponent implements OnInit {
   private async loadAttendees(activityId: number): Promise<void> {
     const seq = ++this.attendeesSeq;
     this.attendeesError.set(null);
+    this.attendeesInFlight++;
     try {
       const list = await this.api.attendees(activityId);
-      if (seq === this.attendeesSeq && this.selectedId() === activityId) this.attendees.set(list);
+      if (seq === this.attendeesSeq && this.selectedId() === activityId) {
+        this.attendees.set(list);
+        // Self check-ins happen on members' phones: keep the activity's count in step with the list.
+        this.activities.update((all) => all.map((a) => (a.id === activityId ? { ...a, attendeeCount: list.length } : a)));
+      }
     } catch {
       if (seq === this.attendeesSeq && this.selectedId() === activityId) {
         this.attendeesError.set('تعذر تحديث سجل الحضور. التسجيلات محفوظة، وسيظهر السجل عند التحديث التالي.');
       }
+    } finally {
+      this.attendeesInFlight--;
     }
   }
 
@@ -356,10 +372,10 @@ export class AdminActivitiesComponent implements OnInit {
     const session = this.formSession;
     const data = new FormData(event.target as HTMLFormElement);
     const body = {
-      titleAr: String(data.get('titleAr') ?? '').trim(),
-      type: data.get('type') as ActivityType,
-      startsAt: fromRiyadhInput(String(data.get('startsAt'))),
-      points: Number(data.get('points') ?? 0),
+      titleAr: field(data, 'titleAr').trim(),
+      type: field(data, 'type') as ActivityType,
+      startsAt: fromRiyadhInput(field(data, 'startsAt')),
+      points: Number(field(data, 'points') || 0),
     };
     const current = this.editing();
     this.saving.set(true);
@@ -406,4 +422,21 @@ export class AdminActivitiesComponent implements OnInit {
       if (seq === this.loadSeq) this.loading.set(false);
     }
   }
+}
+
+/** Text value of a form field ('' when missing; file inputs are not used on this page). */
+function field(data: FormData, name: string): string {
+  const value = data.get(name);
+  return typeof value === 'string' ? value : '';
+}
+
+/** Arabic explanation for a failed staff check-in, based on the server's ProblemDetail text. */
+function checkInErrorMessage(e: unknown): string {
+  const detail = e instanceof HttpErrorResponse ? String((e.error as { detail?: string } | null)?.detail ?? '') : '';
+  if (detail.startsWith('Unknown membership number')) return 'رقم العضوية غير مسجّل. تحقق من الرقم.';
+  if (detail.startsWith('No active member')) {
+    return 'العضوية غير نشطة (منتهية أو موقوفة أو بانتظار السداد). وجّه العضو لمكتب العضويات.';
+  }
+  if (detail.startsWith('Expected a membership number')) return 'هذا ليس رقم عضوية بصيغة ATH-00000000.';
+  return errorMessage(e);
 }

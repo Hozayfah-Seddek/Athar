@@ -147,3 +147,16 @@ export interface BylawSummary {
   title: string;
   articles: number;
 }
+
+/** Rotating attendance code for the activity QR (GET /api/admin/activities/{id}/checkin-code). */
+export interface CheckInCode {
+  activityId: number;
+  token: string;
+  expiresAt: string;
+  /** Milliseconds until the next code, measured on the server (immune to a wrong device clock). */
+  refreshInMillis: number;
+  /** Members can check themselves in only between opensAt and closesAt. */
+  open: boolean;
+  opensAt: string;
+  closesAt: string;
+}

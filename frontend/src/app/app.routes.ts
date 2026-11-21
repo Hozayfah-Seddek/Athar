@@ -20,6 +20,16 @@ export const routes: Routes = [
     title: 'لوحة العضو | أثر',
   },
   {
+    path: 'checkin',
+    loadComponent: () =>
+      import('./features/member/checkin/member-checkin.component').then(
+        (m) => m.MemberCheckInComponent,
+      ),
+    canActivate: [authGuard],
+    title: 'تسجيل الحضور | أثر',
+  },
+
+  {
     path: 'admin',
     canActivate: [roleGuard('ROLE_STAFF')],
     canActivateChild: [roleGuard('ROLE_STAFF')],

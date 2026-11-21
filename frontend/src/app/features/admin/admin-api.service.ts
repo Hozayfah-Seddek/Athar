@@ -9,6 +9,7 @@ import {
   ApplicationRow,
   Attendee,
   BylawSummary,
+  CheckInCode,
   CheckInResult,
   Department,
   MemberStatus,
@@ -71,6 +72,10 @@ export class AdminApiService {
 
   attendees(activityId: number): Promise<Attendee[]> {
     return firstValueFrom(this.http.get<Attendee[]>(`/api/admin/activities/${activityId}/attendance`));
+  }
+
+  checkInCode(activityId: number): Promise<CheckInCode> {
+    return firstValueFrom(this.http.get<CheckInCode>(`/api/admin/activities/${activityId}/checkin-code`));
   }
 
   checkIn(activityId: number, membershipNumber: string): Promise<CheckInResult> {

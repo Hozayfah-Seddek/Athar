@@ -1,15 +1,19 @@
 package sa.cx.athar.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import sa.cx.athar.dto.ActivityCountDTO;
 import sa.cx.athar.dto.ActivityDTO;
 import sa.cx.athar.dto.AdminActivityDTO;
 import sa.cx.athar.dto.AttendeeDTO;
+import sa.cx.athar.dto.CheckInCodeDTO;
 import sa.cx.athar.dto.CheckInResultDTO;
 import sa.cx.athar.model.Activity;
 import sa.cx.athar.model.Member;
@@ -17,15 +21,21 @@ import sa.cx.athar.repository.ActivityAttendanceRepository;
 import sa.cx.athar.repository.ActivityRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.service.ActivityService;
+import sa.cx.athar.service.CheckInCodeService;
 import sa.cx.athar.service.KpiService;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/** Activities for members, plus staff CRUD and QR attendance check-in (/api/admin/** is ROLE_STAFF). */
+/**
+ * Activities for members, staff CRUD, and attendance. Staff show a rotating QR for the activity and
+ * members scan it with their own phone ({@code POST /api/activities/{id}/check-in}); staff can still
+ * type a membership number for a member without a phone (/api/admin/** is ROLE_STAFF).
+ */
 @RestController
 @RequiredArgsConstructor
 public class ActivityController {
@@ -41,6 +51,7 @@ public class ActivityController {
     private final MemberRepository members;
     private final ActivityService service;
     private final KpiService kpis;
+    private final CheckInCodeService codes;
 
     @GetMapping("/api/activities")
     public List<ActivityDTO> list() {
@@ -100,9 +111,46 @@ public class ActivityController {
         return attendance.findByActivityIdOrderByAttendedAtDesc(id).stream().map(AttendeeDTO::of).toList();
     }
 
+    /** The rotating code for the attendance QR on the staff screen (refetch at {@code expiresAt}). */
+    @GetMapping("/api/admin/activities/{id}/checkin-code")
+    public CheckInCodeDTO checkInCode(@PathVariable Long id) {
+        Activity activity = activities.findById(id).orElseThrow();
+        Instant now = Instant.now();
+        CheckInCodeService.Code code = codes.current(id, now);
+        return new CheckInCodeDTO(id, code.token(), code.expiresAt(),
+                java.time.Duration.between(now, code.expiresAt()).toMillis(),
+                CheckInCodeService.isOpen(activity.getStartsAt(), now),
+                activity.getStartsAt().minus(CheckInCodeService.OPENS_BEFORE),
+                activity.getStartsAt().plus(CheckInCodeService.CLOSES_AFTER));
+    }
+
     /**
-     * Idempotent check-in by scanned QR or typed number. Scanning twice awards points once;
-     * the response tells staff who was checked in and whether it was a repeat scan.
+     * A member checks themselves in by scanning the activity QR with their phone. The member comes
+     * from the session, never from the request, and the code must be the one on screen right now.
+     */
+    @PostMapping("/api/activities/{id}/check-in")
+    public CheckInResultDTO selfCheckIn(@PathVariable Long id, @Valid @RequestBody SelfCheckInRequest req,
+                                        Authentication auth) {
+        Activity activity = activities.findById(id).orElseThrow();
+        Instant now = Instant.now();
+        if (!codes.isValid(id, req.token(), now)) {
+            throw new IllegalArgumentException("Check-in code expired or invalid");
+        }
+        if (!CheckInCodeService.isOpen(activity.getStartsAt(), now)) {
+            throw new IllegalStateException("Check-in is closed for this activity");
+        }
+        Member member = members.findByEmailIgnoreCase(auth.getName()).orElseThrow();
+        if (member.getRole() != Member.Role.MEMBER || member.getMembershipNumber() == null) {
+            throw new IllegalArgumentException("Only members can check in to activities");
+        }
+        return record(activity, members.findByMembershipNumber(member.getMembershipNumber()).orElseThrow());
+    }
+
+    public record SelfCheckInRequest(@NotBlank @Size(max = 64) String token) {}
+
+    /**
+     * Staff fallback for a member without a phone: check in by typed membership number. Idempotent;
+     * the response tells staff who was checked in and whether it was a repeat.
      */
     @PostMapping("/api/admin/activities/{id}/attendance")
     public CheckInResultDTO checkIn(@PathVariable Long id, @Valid @RequestBody ActivityDTO.AttendanceRequest req) {
@@ -110,17 +158,25 @@ public class ActivityController {
         Activity activity = activities.findById(id).orElseThrow();
         Member member = members.findByMembershipNumber(number)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown membership number " + number));
+        return record(activity, member);
+    }
+
+    /** Records attendance once; a second scan (or a race between two) is reported as a repeat. */
+    private CheckInResultDTO record(Activity activity, Member member) {
+        Long id = activity.getId();
+        String number = member.getMembershipNumber();
         boolean already = attendance.existsByActivityIdAndMemberId(id, member.getId());
 
         try {
             service.recordAttendance(id, number); // idempotent; rejects non-ACTIVE members with 400
         } catch (DataIntegrityViolationException raced) {
-            // Two scanners hit the same badge at once: the unique (activity, member) row was written
-            // by the other request, so this scan is a repeat, not a server error. Points go out once.
+            // Two requests for the same member at once: the unique (activity, member) row was written
+            // by the other request, so this one is a repeat, not a server error. Points go out once.
             already = true;
         }
 
         int awarded = already ? 0 : activity.getPoints();
+        if (!already) kpis.refreshAfterCommit(); // attendance feeds the 30-day attendance KPI
         return new CheckInResultDTO(member.getMembershipNumber(), member.getFullNameAr(),
                 member.getTier().getNameAr(), already, awarded, member.getPoints() + awarded,
                 attendance.countByActivityId(id));
