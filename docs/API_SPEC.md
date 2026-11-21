@@ -33,12 +33,14 @@ All endpoints share the single origin on port `8080`. Mutating requests (`POST`,
 | Method | Path | Auth | Request / Response |
 |---|---|---|---|
 | `GET` | `/api/activities` | Authenticated | `200`: `ActivityDTO[]` |
+| `POST` | `/api/activities/{id}/check-in` | Authenticated member | `{ token }` from the activity QR (the phone camera opens `/checkin?a={id}&t={token}`) -> `200`: `CheckInResultDTO` for the signed-in member; `400` expired/invalid code, non-member account or non-ACTIVE member; `409` outside the window (2 h before to 12 h after the start) |
 | `GET` | `/api/admin/activities` | `ROLE_STAFF` | `200`: `AdminActivityDTO[]` (adds `attendeeCount`) |
 | `POST` | `/api/admin/activities` | `ROLE_STAFF` | `ActivityDTO` -> `201`: Created `ActivityDTO` |
 | `PUT` | `/api/admin/activities/{id}` | `ROLE_STAFF` | `ActivityDTO` -> `200`: Updated `ActivityDTO` |
 | `DELETE` | `/api/admin/activities/{id}` | `ROLE_STAFF` | `204`; `409` if the activity already has attendance |
+| `GET` | `/api/admin/activities/{id}/checkin-code` | `ROLE_STAFF` | `200`: `CheckInCodeDTO` (`token`, `expiresAt`, `refreshInMillis`, `open`, `opensAt`, `closesAt`). The token rotates every 30 s and is accepted for ~2 min; set `ATHAR_CHECKIN_KEY` (base64, >= 32 bytes) only when running more than one instance |
 | `GET` | `/api/admin/activities/{id}/attendance` | `ROLE_STAFF` | `200`: `AttendeeDTO[]` (`membershipNumber, fullNameAr, tierNameAr, attendedAt`) |
-| `POST` | `/api/admin/activities/{id}/attendance` | `ROLE_STAFF` | `{ membershipNumber }` (typed or scanned QR; case/spacing tolerant) -> `200`: `CheckInResultDTO` (`alreadyCheckedIn=true` on repeat scans, points awarded once); `400` unknown or non-ACTIVE member |
+| `POST` | `/api/admin/activities/{id}/attendance` | `ROLE_STAFF` | `{ membershipNumber }` (staff fallback for a member without a phone; case/spacing tolerant) -> `200`: `CheckInResultDTO` (`alreadyCheckedIn=true` on repeat scans, points awarded once); `400` unknown or non-ACTIVE member |
 | `GET` | `/api/admin/kpis?fresh=false` | `ROLE_STAFF` | `200`: `KpiSnapshotDTO` (adds `suspendedMembers`, `annualRevenueHalalas`, `attendance30d`, `upcomingActivities`, `highPriorityTickets`, `activeByTier[]`, `unresolvedByDepartment[]`). `fresh=true` recomputes now |
 | `GET` | `/api/admin/applications?page=0&size=20&status=&q=` | `ROLE_STAFF` | `200`: `PagedModel<ApplicationRowDTO>`; optional `status` filter and `q` search (name, email, membership number) |
 | `POST` | `/api/admin/applications/{id}/suspend` | `ROLE_STAFF` | `200`: `ApplicationRowDTO` (login blocked while `SUSPENDED`) |
@@ -48,7 +50,7 @@ All endpoints share the single origin on port `8080`. Mutating requests (`POST`,
 | `GET` | `/api/admin/tiers/{id}` | `ROLE_STAFF` | `200`: `TierDTO` |
 | `PUT` | `/api/admin/tiers/{id}` | `ROLE_STAFF` | `TierUpdate` -> `200`: Updated `TierDTO` |
 | `GET` | `/api/admin/tickets?status=&department=` | `ROLE_STAFF` | `200`: `TicketRowDTO[]` newest first; both filters optional |
-| `PATCH` | `/api/admin/tickets/{id}` | `ROLE_STAFF` | `{ status?, staffNote? }` -> `200`: `TicketRowDTO` |
+| `PATCH` | `/api/admin/tickets/{id}` | `ROLE_STAFF` | `{ status?, staffNote? }` (omitted = unchanged; `""` clears the note; phone, email, national ID and IBAN in `staffNote` are masked before saving) -> `200`: `TicketRowDTO` |
 
 ### AI handoff ticket (`TicketDraftDTO` -> `support_ticket`)
 
