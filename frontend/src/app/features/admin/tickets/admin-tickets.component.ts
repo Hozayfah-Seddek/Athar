@@ -77,7 +77,7 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
                 @if (t.status !== 'CLOSED') {
                   <button type="button" (click)="quick(t, 'CLOSED')" [disabled]="isBusy(t.id)" class="rounded-lg disabled:opacity-50 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-50">إغلاق</button>
                 }
-                <button type="button" (click)="open(t)" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800">التفاصيل</button>
+                <button type="button" (click)="open(t)" [disabled]="isBusy(t.id)" class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">التفاصيل</button>
               </div>
             </div>
           </article>
@@ -216,6 +216,9 @@ export class AdminTicketsComponent implements OnInit {
   }
 
   protected open(t: TicketRow): void {
+    // While a save for this ticket is running its row is about to change: opening now would show
+    // the old note, and a later save would send it back and undo the new one.
+    if (this.isBusy(t.id)) return;
     this.dialogSession++;
     this.dialogError.set(null);
     this.active.set(t);
@@ -237,14 +240,23 @@ export class AdminTicketsComponent implements OnInit {
     event.preventDefault();
     const session = this.dialogSession;
     const data = new FormData(event.target as HTMLFormElement);
+    const chosen = data.get('status') as TicketStatus;
+    const note = String(data.get('staffNote') ?? '');
+    if (chosen === t.status && note === (t.staffNote ?? '')) {
+      this.dialog().nativeElement.close(); // nothing changed: no request needed
+      return;
+    }
     this.saving.set(true);
     this.dialogError.set(null);
-    const chosen = data.get('status') as TicketStatus;
     // Send the status only if staff changed it in this dialog: otherwise a note-only save could undo
     // a quick action (e.g. "close") that finished while the dialog was open.
     const failure = await this.apply(
       t,
-      { status: chosen !== t.status ? chosen : undefined, staffNote: String(data.get('staffNote') ?? '') },
+      {
+        status: chosen !== t.status ? chosen : undefined,
+        // Likewise send the note only if it was edited here, so it never overwrites a newer one.
+        staffNote: note !== (t.staffNote ?? '') ? note : undefined,
+      },
       `تم تحديث التذكرة #${t.id}`,
     );
     this.saving.set(false);

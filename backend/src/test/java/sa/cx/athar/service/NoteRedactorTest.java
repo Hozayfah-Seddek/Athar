@@ -17,6 +17,11 @@ class NoteRedactorTest {
         assertThat(NoteRedactor.redact("جواله 055 123 4567")).isEqualTo("جواله [PHONE]");
         assertThat(NoteRedactor.redact("+966 55-123-4567")).isEqualTo("[PHONE]");
         assertThat(NoteRedactor.redact("055.123.4567")).isEqualTo("[PHONE]");
+        // Fixed lines (area codes 11-17), local and international, ASCII and Arabic digits.
+        assertThat(NoteRedactor.redact("اتصل على 0113456789")).isEqualTo("اتصل على [PHONE]");
+        assertThat(NoteRedactor.redact("اتصل على ٠١١٣٤٥٦٧٨٩")).isEqualTo("اتصل على [PHONE]");
+        assertThat(NoteRedactor.redact("+966 12 345 6789")).isEqualTo("[PHONE]");
+        assertThat(NoteRedactor.redact("0096613-345-6789")).isEqualTo("[PHONE]");
         assertThat(NoteRedactor.redact("SA0380000000608010167519")).isEqualTo("[IBAN]");
     }
 
