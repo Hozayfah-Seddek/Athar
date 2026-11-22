@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
-import { AdminDashboardComponent } from './features/admin/admin-dashboard/admin-dashboard.component';
 import { MemberDashboardComponent } from './features/member/member-dashboard/member-dashboard.component';
 import { LoginComponent } from './features/public/login/login.component';
 import { RegistrationWizardComponent } from './features/public/registration-wizard/registration-wizard.component';
@@ -21,16 +20,20 @@ export const routes: Routes = [
     title: 'لوحة العضو | أثر',
   },
   {
-    path: 'admin',
-    component: AdminDashboardComponent,
-    canActivate: [roleGuard('ROLE_STAFF')],
-    title: 'لوحة العمليات | أثر',
+    path: 'checkin',
+    loadComponent: () =>
+      import('./features/member/checkin/member-checkin.component').then(
+        (m) => m.MemberCheckInComponent,
+      ),
+    canActivate: [authGuard],
+    title: 'تسجيل الحضور | أثر',
   },
+
   {
-    path: 'admin/tiers/:id',
-    component: AdminDashboardComponent,
+    path: 'admin',
     canActivate: [roleGuard('ROLE_STAFF')],
-    title: 'تحرير الفئة | أثر',
+    canActivateChild: [roleGuard('ROLE_STAFF')],
+    loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   { path: '**', redirectTo: 'tiers' },
 ];

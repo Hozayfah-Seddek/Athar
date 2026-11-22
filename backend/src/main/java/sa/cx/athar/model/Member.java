@@ -91,12 +91,26 @@ public class Member {
         status = Status.EXPIRED;
     }
 
-    /** Staff action: any status may be suspended once. */
+    /** Staff action: blocks login (SecurityConfig disables SUSPENDED accounts). Any status may be suspended once. */
     public void suspend() {
         if (status == Status.SUSPENDED) {
             throw new IllegalStateException("Cannot suspend member in status " + status);
         }
         status = Status.SUSPENDED;
+    }
+
+    /** Staff action: lifts a suspension back to whatever state the dates say the member is in. */
+    public void reinstate(Instant now) {
+        if (status != Status.SUSPENDED) {
+            throw new IllegalStateException("Cannot reinstate member in status " + status);
+        }
+        if (joinedAt == null) {
+            status = Status.PENDING_PAYMENT;
+        } else if (expiresAt != null && expiresAt.isAfter(now)) {
+            status = Status.ACTIVE;
+        } else {
+            status = Status.EXPIRED;
+        }
     }
 
     public void addPoints(int delta) {

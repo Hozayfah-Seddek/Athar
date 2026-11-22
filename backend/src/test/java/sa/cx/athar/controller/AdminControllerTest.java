@@ -21,17 +21,21 @@ import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
+import sa.cx.athar.service.MembershipService;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -62,6 +66,8 @@ class AdminControllerTest {
     private MembershipTierRepository tiers;
     @MockitoBean
     private SupportTicketRepository tickets;
+    @MockitoBean
+    private MembershipService membership;
 
     private static MembershipTier sampleTier() {
         MembershipTier tier = new MembershipTier();
@@ -123,7 +129,8 @@ class AdminControllerTest {
         m.setStatus(Member.Status.ACTIVE);
         m.setTier(sampleTier());
 
-        when(members.findByRole(eq(Member.Role.MEMBER), any(Pageable.class)))
+        // The registry is a search: no q means the "%" pattern, no status means every status.
+        when(members.search(eq(Member.Role.MEMBER), anyCollection(), eq("%"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(m), PageRequest.of(0, 20), 1));
 
         mvc.perform(get("/api/admin/applications"))
@@ -255,15 +262,50 @@ class AdminControllerTest {
         ticket.setQuestionRedacted("سؤال [REDACTED_PHONE]");
         ticket.setStatus(SupportTicket.Status.OPEN);
 
-        when(tickets.findByStatusOrderByCreatedAtDesc(SupportTicket.Status.OPEN))
+        // The triage page filters by status (and optionally department); the old OPEN-only list is ?status=OPEN.
+        when(tickets.findByStatusInAndDepartmentInOrderByCreatedAtDesc(
+                eq(java.util.EnumSet.of(SupportTicket.Status.OPEN)), anyCollection()))
                 .thenReturn(List.of(ticket));
 
-        mvc.perform(get("/api/admin/tickets"))
+        mvc.perform(get("/api/admin/tickets").param("status", "OPEN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(5))
                 .andExpect(jsonPath("$[0].department").value("FINANCE"))
                 .andExpect(jsonPath("$[0].intent").value("PAYMENT"))
                 .andExpect(jsonPath("$[0].questionRedacted").value("سؤال [REDACTED_PHONE]"))
                 .andExpect(jsonPath("$[0].status").value("OPEN"));
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void updateTicket_staffNoteWithPhone_isStoredMasked() throws Exception {
+        SupportTicket ticket = new SupportTicket();
+        ticket.setId(5L);
+        ticket.setDepartment(SupportTicket.Department.FINANCE);
+        ticket.setIntent("PAYMENT");
+        ticket.setStatus(SupportTicket.Status.OPEN);
+        when(tickets.findByIdForUpdate(5L)).thenReturn(Optional.of(ticket));
+
+        mvc.perform(patch("/api/admin/tickets/5")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"IN_PROGRESS\",\"staffNote\":\"اتصل على 0551234567\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.staffNote").value("اتصل على [PHONE]"));
+
+        assertThat(ticket.getStaffNote()).isEqualTo("اتصل على [PHONE]");
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void updateTicket_memberRole_returns403() throws Exception {
+        mvc.perform(patch("/api/admin/tickets/5")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CLOSED\"}"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(tickets);
     }
 }

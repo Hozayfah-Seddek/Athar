@@ -1,0 +1,49 @@
+import { Routes } from '@angular/router';
+import { AdminShellComponent } from './shell/admin-shell.component';
+
+/** Lazy-loaded staff area. The parent route in app.routes.ts applies roleGuard('ROLE_STAFF'). */
+export const ADMIN_ROUTES: Routes = [
+  {
+    path: '',
+    component: AdminShellComponent,
+    children: [
+      {
+        path: '',
+        title: 'لوحة العمليات | أثر',
+        loadComponent: () => import('./overview/admin-overview.component').then((m) => m.AdminOverviewComponent),
+      },
+      {
+        path: 'applications',
+        title: 'سجل العضويات | أثر',
+        loadComponent: () =>
+          import('./applications/admin-applications.component').then((m) => m.AdminApplicationsComponent),
+      },
+      {
+        path: 'tiers',
+        title: 'فئات العضوية | أثر',
+        loadComponent: () => import('./tiers/admin-tiers.component').then((m) => m.AdminTiersComponent),
+      },
+      {
+        path: 'tiers/:id',
+        title: 'تحرير الفئة | أثر',
+        loadComponent: () => import('./tiers/admin-tiers.component').then((m) => m.AdminTiersComponent),
+      },
+      {
+        path: 'activities',
+        title: 'الفعاليات والتطوع | أثر',
+        loadComponent: () =>
+          import('./activities/admin-activities.component').then((m) => m.AdminActivitiesComponent),
+      },
+      {
+        path: 'tickets',
+        title: 'تذاكر الدعم | أثر',
+        loadComponent: () => import('./tickets/admin-tickets.component').then((m) => m.AdminTicketsComponent),
+      },
+      {
+        path: 'bylaws',
+        title: 'فهرس اللوائح | أثر',
+        loadComponent: () => import('./bylaws/admin-bylaws.component').then((m) => m.AdminBylawsComponent),
+      },
+    ],
+  },
+];

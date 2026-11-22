@@ -5,10 +5,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sa.cx.athar.ai.config.ConditionalOnAiEnabled;
 import sa.cx.athar.ai.dto.IntentClassificationDTO;
+import sa.cx.athar.ai.dto.TicketDraftDTO;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.repository.SupportTicketRepository;
 
-/** Fallback triage: logs a ticket for the detected department with the redacted question only. */
+/**
+ * Fallback triage: turns the classifier output into a {@link TicketDraftDTO} and stores it.
+ * Only redacted text ever reaches the ticket (see TicketDraftFactory).
+ */
 @Service
 @ConditionalOnAiEnabled
 @RequiredArgsConstructor
@@ -18,10 +22,18 @@ public class HandoffTicketService {
 
     @Transactional
     public Long open(IntentClassificationDTO c) {
+        return save(TicketDraftFactory.from(c));
+    }
+
+    /** Private on purpose: every ticket must go through TicketDraftFactory, which only sees redacted text. */
+    private Long save(TicketDraftDTO draft) {
         SupportTicket t = new SupportTicket();
-        t.setDepartment(c.department());
-        t.setIntent(c.intent().name());
-        t.setQuestionRedacted(c.redactedText());
+        t.setDepartment(draft.department());
+        t.setIntent(draft.intent());
+        t.setPriority(draft.priority());
+        t.setSummaryAr(draft.summaryAr());
+        t.setQuestionRedacted(draft.questionRedacted());
+        t.setMembershipNumber(draft.membershipNumber());
         return tickets.save(t).getId();
     }
 }

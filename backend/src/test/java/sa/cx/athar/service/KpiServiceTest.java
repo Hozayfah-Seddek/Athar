@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import sa.cx.athar.dto.KpiSnapshotDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.SupportTicket;
+import sa.cx.athar.repository.ActivityAttendanceRepository;
+import sa.cx.athar.repository.ActivityRepository;
 import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
@@ -30,7 +32,8 @@ class KpiServiceTest {
         members = mock(MemberRepository.class);
         ces = mock(CESEvaluationRepository.class);
         tickets = mock(SupportTicketRepository.class);
-        service = new KpiService(members, ces, tickets);
+                service = new KpiService(members, ces, tickets,
+                mock(ActivityRepository.class), mock(ActivityAttendanceRepository.class));
 
         when(members.countByStatus(Member.Status.PENDING_PAYMENT)).thenReturn(0L);
         when(members.countByStatus(Member.Status.EXPIRED)).thenReturn(0L);

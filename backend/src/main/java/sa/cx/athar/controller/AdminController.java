@@ -6,10 +6,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import sa.cx.athar.dto.ApplicationRowDTO;
 import sa.cx.athar.dto.KpiSnapshotDTO;
+import sa.cx.athar.dto.TicketRowDTO;
 import sa.cx.athar.dto.TierDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
@@ -18,35 +20,71 @@ import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
+import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.NoteRedactor;
 
+import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 
-/** Staff & operations portal (ROLE_STAFF enforced in SecurityConfig). */
+/** Staff & operations portal (ROLE_STAFF enforced in SecurityConfig for /api/admin/**). */
 @RestController
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
 public class AdminController {
 
-    public record TierUpdate(@NotBlank String nameAr, @NotBlank String nameEn, @Min(0) int annualFeeHalalas,
-                             String benefitsAr, @NotNull MembershipTier.Status status,
-                             @NotNull MembershipTier.Visibility visibility) {}
+    public record TierUpdate(@NotBlank @Size(max = 120) String nameAr, @NotBlank @Size(max = 120) String nameEn,
+                             @Min(0) int annualFeeHalalas, String benefitsAr,
+                             @NotNull MembershipTier.Status status, @NotNull MembershipTier.Visibility visibility) {}
+
+    /** New tiers always start as DRAFT + PRIVATE so they can be reviewed before publishing. */
+    public record TierCreate(@NotBlank @Pattern(regexp = "^[A-Z][A-Z0-9_]{1,39}$") String code,
+                             @NotBlank @Size(max = 120) String nameAr, @NotBlank @Size(max = 120) String nameEn,
+                             @Min(0) int annualFeeHalalas) {}
 
     private final KpiService kpis;
+    private final MembershipService membership;
     private final MemberRepository members;
     private final MembershipTierRepository tiers;
     private final SupportTicketRepository tickets;
 
+    // ---------------------------------------------------------------- KPIs
+
     @GetMapping("/kpis")
-    public KpiSnapshotDTO kpis() {
-        return kpis.current();
+    public KpiSnapshotDTO kpis(@RequestParam(defaultValue = "false") boolean fresh) {
+        return fresh ? kpis.refresh() : kpis.current();
     }
+
+    // ---------------------------------------------------------------- Applications / members
 
     @GetMapping("/applications")
     public PagedModel<ApplicationRowDTO> applications(@RequestParam(defaultValue = "0") @Min(0) int page,
-                                                      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return new PagedModel<>(members.findByRole(Member.Role.MEMBER,
+                                                      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+                                                      @RequestParam(required = false) Member.Status status,
+                                                      @RequestParam(required = false) @Size(max = 100) String q) {
+        var statuses = status == null ? EnumSet.allOf(Member.Status.class) : EnumSet.of(status);
+        return new PagedModel<>(members.search(Member.Role.MEMBER, statuses, likePattern(q),
                 PageRequest.of(page, size, Sort.by("createdAt").descending())).map(ApplicationRowDTO::of));
     }
+
+    @PostMapping("/applications/{id}/suspend")
+    @Transactional
+    public ApplicationRowDTO suspend(@PathVariable Long id) {
+        Member m = member(id);
+        m.suspend();
+        return afterMemberChange(m);
+    }
+
+    @PostMapping("/applications/{id}/reinstate")
+    @Transactional
+    public ApplicationRowDTO reinstate(@PathVariable Long id) {
+        Member m = member(id);
+        m.reinstate(Instant.now());
+        return afterMemberChange(m);
+    }
+
+    // ---------------------------------------------------------------- Tiers
 
     @GetMapping("/tiers")
     public List<TierDTO> tiers() {
@@ -58,21 +96,74 @@ public class AdminController {
         return TierDTO.of(tiers.findById(id).orElseThrow());
     }
 
+    @PostMapping("/tiers")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TierDTO createTier(@Valid @RequestBody TierCreate c) {
+        return TierDTO.of(membership.createDraftTier(c.code(), c.nameAr().strip(), c.nameEn().strip(),
+                c.annualFeeHalalas()));
+    }
+
     @PutMapping("/tiers/{id}")
     @Transactional
     public TierDTO updateTier(@PathVariable Long id, @Valid @RequestBody TierUpdate u) {
         MembershipTier t = tiers.findById(id).orElseThrow();
-        t.setNameAr(u.nameAr());
-        t.setNameEn(u.nameEn());
+        t.setNameAr(u.nameAr().strip());
+        t.setNameEn(u.nameEn().strip());
         t.setAnnualFeeHalalas(u.annualFeeHalalas());
-        t.setBenefitsAr(u.benefitsAr());
+        t.setBenefitsAr(u.benefitsAr() == null || u.benefitsAr().isBlank() ? null : u.benefitsAr().strip());
         t.setStatus(u.status());
         t.setVisibility(u.visibility());
+        kpis.refreshAfterCommit(); // tier names and fees feed the revenue and per-tier KPIs
         return TierDTO.of(t);
     }
 
+    // ---------------------------------------------------------------- AI support tickets
+
+    /** Optional filters; with none, returns every ticket newest first. */
     @GetMapping("/tickets")
-    public List<SupportTicket> openTickets() {
-        return tickets.findByStatusOrderByCreatedAtDesc(SupportTicket.Status.OPEN);
+    public List<TicketRowDTO> tickets(@RequestParam(required = false) SupportTicket.Status status,
+                                      @RequestParam(required = false) SupportTicket.Department department) {
+        var statuses = status == null ? EnumSet.allOf(SupportTicket.Status.class) : EnumSet.of(status);
+        var departments = department == null ? EnumSet.allOf(SupportTicket.Department.class) : EnumSet.of(department);
+        return tickets.findByStatusInAndDepartmentInOrderByCreatedAtDesc(statuses, departments).stream()
+                .map(TicketRowDTO::of).toList();
+    }
+
+    @PatchMapping("/tickets/{id}")
+    @Transactional
+    public TicketRowDTO updateTicket(@PathVariable Long id, @RequestBody TicketRowDTO.Update u) {
+        if (u.staffNote() != null && u.staffNote().length() > 2000) {
+            throw new IllegalArgumentException("staffNote must be at most 2000 characters");
+        }
+        SupportTicket t = tickets.findByIdForUpdate(id).orElseThrow();
+        t.triage(u.status(), NoteRedactor.redact(u.staffNote()), Instant.now());
+        kpis.refreshAfterCommit();
+        return TicketRowDTO.of(t);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private Member member(Long id) {
+        Member m = members.findByIdForUpdate(id).orElseThrow();
+        if (m.getRole() != Member.Role.MEMBER) {
+            throw new IllegalArgumentException("Staff accounts are managed outside the applications registry");
+        }
+        return m;
+    }
+
+    private ApplicationRowDTO afterMemberChange(Member m) {
+        kpis.refreshAfterCommit();
+        return ApplicationRowDTO.of(m);
+    }
+
+    /**
+     * Case-insensitive "contains" pattern; blank search matches everything. {@code ! % _} typed by
+     * staff are escaped so they match literally (the queries declare {@code escape '!'}).
+     */
+    static String likePattern(String q) {
+        if (q == null || q.isBlank()) return "%";
+        String literal = q.strip().toLowerCase(Locale.ROOT)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return "%" + literal + "%";
     }
 }

@@ -18,6 +18,8 @@ public class SupportTicket {
 
     public enum Status { OPEN, IN_PROGRESS, CLOSED }
 
+    public enum Priority { LOW, NORMAL, HIGH }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -33,6 +35,27 @@ public class SupportTicket {
     @Enumerated(EnumType.STRING)
     private Status status = Status.OPEN;
 
+    @Enumerated(EnumType.STRING)
+    private Priority priority = Priority.NORMAL;
+
+    /** Short Arabic title derived from the redacted question (Zero-PII). */
+    private String summaryAr;
+
+    /** Public certificate id (ATH-########) if the user mentioned one; never email/phone/name. */
+    private String membershipNumber;
+
+    /** Internal staff note written while handling the ticket. */
+    private String staffNote;
+
+    private Instant updatedAt;
+
     @Column(insertable = false, updatable = false)
     private Instant createdAt;
+
+    /** Staff triage transition; any status may move to any other (reopen is allowed). */
+    public void triage(Status newStatus, String note, Instant now) {
+        if (newStatus != null) status = newStatus;
+        if (note != null) staffNote = note.isBlank() ? null : note.strip();
+        updatedAt = now;
+    }
 }

@@ -3,6 +3,7 @@
 Schema is managed exclusively by **Flyway** (`backend/src/main/resources/db/migration/`). Hibernate runs with `spring.jpa.hibernate.ddl-auto: validate` and never alters tables.
 
 ## Money & Time Conventions
+
 - **Currency**: Integer **halalas** (`annual_fee_halalas`, `1 SAR = 100 halalas`). Divide by `100` only at UI presentation.
 - **Timestamps**: `TIMESTAMPTZ` everywhere (`Instant` in Java). Membership validity is displayed in `Asia/Riyadh` when formatted as a date.
 
@@ -97,11 +98,17 @@ erDiagram
         varchar intent
         text question_redacted "Zero-PII enforced"
         varchar status "OPEN|IN_PROGRESS|CLOSED"
+        varchar priority "LOW|NORMAL|HIGH (V5)"
+        varchar summary_ar "derived, Zero-PII (V5)"
+        varchar membership_number "ATH-######## if mentioned (V5)"
+        text staff_note "(V5)"
+        timestamptz updated_at "(V5)"
         timestamptz created_at
     }
 ```
 
 ## Migration Strategy
+
 1. Never edit `V1__init_schema.sql` or `V2__seed_tiers.sql` after another developer or environment has applied them.
 2. Create a new file `backend/src/main/resources/db/migration/V3__<short_snake_case>.sql` for any new table, column, index, or reference seed.
 3. Update the corresponding JPA entity (`sa.cx.athar.model`) and run `cd backend && mvn -o test` plus a boot against PostgreSQL so `ddl-auto: validate` confirms the mapping.
