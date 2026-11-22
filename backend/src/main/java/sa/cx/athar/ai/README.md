@@ -47,7 +47,7 @@ User Message (POST /api/ai/chat)
 
 ## 2. Guide for Teammates
 
-### Person 2: Lamya (Public & Member Frontend Experience)
+### Frontend Integration (Public & Member Experience)
 - **Chat Endpoint**: `POST /api/ai/chat` (publicly accessible, uses session cookie & CSRF).
 - **Request Body**:
   ```json

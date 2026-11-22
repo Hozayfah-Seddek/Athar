@@ -1,8 +1,8 @@
 # Athar (أثر) Team Tasks
 
-Task split and directory ownership across the 4 teammates. For detailed subtasks, touched files, and verification commands, see [ROADMAP.md](../ROADMAP.md).
+Task split and directory ownership across the 3 teammates. For detailed subtasks, touched files, and verification commands, see [ROADMAP.md](../ROADMAP.md).
 
-> **AI Workflow Rule**: Whenever you prompt your AI coding assistant (Antigravity, Cursor, Claude Code, etc.), tell it which person you are (`Person 1: Hozayfah`, `Person 2: Lamya`, `Person 3: Salma`, or `Person 4: Modi`). The repo's `AGENTS.md` instructs the AI to stay inside your owned directories.
+> **AI Workflow Rule**: Whenever you prompt your AI coding assistant (Antigravity, Cursor, Claude Code, etc.), tell it which person you are (`Person 1: Hozayfah`, `Person 3: Salma`, or `Person 4: Modi`). The repo's `AGENTS.md` instructs the AI to stay inside your owned directories.
 
 ---
 
@@ -11,59 +11,49 @@ Task split and directory ownership across the 4 teammates. For detailed subtasks
 **Owned Directories**:
 - `backend/src/main/java/sa/cx/athar/{config,service,event,model,repository}/`
 - `backend/src/main/resources/db/migration/`
+- `frontend/src/app/core/` (`models`, `services`, `guards`, `interceptors`)
+- `frontend/src/app/features/public/{registration-wizard,login}/`
 - `frontend/src/app/shared/components/linkedin-card-studio/`
 - `scripts/`, `Dockerfile`, `docker-compose.yml`, `.replit`, `replit.nix`, `AGENTS.md`
 
 ### Tasks
 - [x] Implement and verify the Tap payment gateway & webhook security
 - [x] Set up and maintain the core AI backend & RAG pipeline for the team to use
-- [ ] Build and polish the LinkedIn membership card studio (SVG to PNG export)
-- [ ] Handle the membership state machine, event bus, and scheduled expiry
-- [~] Write backend & integration tests *(41 tests passing, ArchitectureIsolationTest verified)*
+- [x] Build and polish the LinkedIn membership card studio (SVG to PNG export)
+- [x] Handle the membership state machine, event bus, and scheduled expiry
+- [ ] Build the registration onboarding wizard (`/register`) and session login (`/login`)
+- [x] Write backend & integration tests *(304 tests passing, ArchitectureIsolationTest verified)*
 
 **Copy-Paste AI Prompt (Person 1)**:
 > "I am Person 1 (Hozayfah). Following `AGENTS.md` and `backend/AGENTS.md`, help me implement/verify [task above] inside my owned directories and verify with `./mvnw test`."
 
 ---
 
-## Section 2 — Person 2: Lamya
+## Section 2 — Person 3: Salma
 
 **Owned Directories**:
-- `frontend/src/app/features/public/` (`tier-comparison`, `registration-wizard`, `login`)
-- `frontend/src/app/features/member/` (`member-dashboard`)
-- `frontend/src/app/core/` (`models`, `services`, `guards`, `interceptors`)
-
-### Tasks
-- [ ] Design and build the public landing & tier comparison page
-- [ ] Design and build the registration wizard and login pages
-- [ ] Design and build the member profile dashboard, QR badge, and CES 1–7 survey popup
-
-**Copy-Paste AI Prompt (Person 2)**:
-> "I am Person 2 (Lamya). Read `frontend/AGENTS.md` first, then help me build/update [task above] inside my owned frontend directories using Angular 22 signals and Tailwind logical classes."
-
----
-
-## Section 3 — Person 3: Salma
-
-**Owned Directories**:
-- `frontend/src/app/features/admin/` (`admin-dashboard`)
+- `frontend/src/app/features/admin/` (`overview`, `applications`, `tiers`, `activities`, `tickets`, `bylaws`)
+- `frontend/src/app/features/public/tier-comparison/`
+- `frontend/src/app/features/member/` (`member-dashboard`, `checkin`)
 - `frontend/src/app/shared/components/ai-widget/`
 - `backend/src/main/java/sa/cx/athar/ai/`
 - `backend/src/main/java/sa/cx/athar/controller/{AdminController,ActivityController}.java`
 
 ### Tasks
-- [ ] Build the staff/admin operations dashboard (KPIs, applications table, tier editor)
-- [ ] Build event & volunteer activity management and QR attendance check-in
-- [~] Build the AI support ticket triage view and bylaw reindex controls *(Backend `/api/ai/admin/bylaws`, reindex, and ticket triage ready; frontend view pending)*
-- [~] Wire frontend services and route guards with backend admin & AI endpoints *(AI backend endpoints ready and secured)*
-- [~] Build and polish the floating AI chatbot widget UI and chat experience *(Backend chat API with Zero-PII, rate limiter, and semantic router ready)*
+- [ ] Build the public landing & membership tier comparison page (`/tiers`)
+- [ ] Build the member profile dashboard, digital QR badge, and CES 1–7 pulse popup (`/member`)
+- [x] Build the staff/admin operations dashboard (KPIs, applications table, tier editor)
+- [x] Build event & volunteer activity management and QR attendance check-in
+- [x] Build the AI support ticket triage view and bylaw reindex controls
+- [x] Wire frontend services and route guards with backend admin & AI endpoints
+- [x] Build and polish the floating AI chatbot widget UI and chat experience
 
 **Copy-Paste AI Prompt (Person 3)**:
 > "I am Person 3 (Salma). Following `AGENTS.md` and `frontend/AGENTS.md`, help me implement [task above] inside my owned admin/AI directories and keep `@ConditionalOnAiEnabled` intact."
 
 ---
 
-## Section 4 — Person 4: Modi
+## Section 3 — Person 4: Modi
 
 **Owned Directories**:
 - `backend/src/main/resources/ai/bylaws/`

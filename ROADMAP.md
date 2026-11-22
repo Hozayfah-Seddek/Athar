@@ -15,18 +15,18 @@ Complete breakdown of who designs and builds every frontend page, component, and
 
 | Route / Component | Page / Feature Description | Assigned Owner | Notes / Technologies | Status |
 |---|---|---|---|---|
-| `/` & `/tiers` | **Public Landing & Membership Tier Comparison** | **Person 2 (Lamya)** | Pricing cards, benefits matrix, SAR currency formatting | `[ ]` Not started |
-| `/register` | **Multi-step Registration Onboarding Wizard** | **Person 2 (Lamya)** | Accessible forms (`<fieldset>`, `:user-invalid`), Signals | `[ ]` Not started |
-| `/login` | **Member & Staff Authentication Page** | **Person 2 (Lamya)** | Spring Security Session login, CSRF priming via `/api/auth/me` | `[ ]` Not started |
-| `/member` | **Member Profile Dashboard & QR Badge** | **Person 2 (Lamya)** | Profile Signal, QR badge encoding canonical ATH-########, native `<dialog>` CES pulse | `[ ]` Not started |
-| Floating Widget | **Floating AI Chatbot Widget (`<athar-ai-widget>`)** | **Person 3 (Salma)** | Expandable chat panel (`shared/components/ai-widget/`), IME-safe Enter, citations | `[~]` Backend API ready |
+| `/` & `/tiers` | **Public Landing & Membership Tier Comparison** | **Person 3 (Salma)** | Pricing cards, benefits matrix, SAR currency formatting | `[ ]` Not started |
+| `/register` | **Multi-step Registration Onboarding Wizard** | **Person 1 (Hozayfah)** | Accessible forms (`<fieldset>`, `:user-invalid`), Signals | `[ ]` Not started |
+| `/login` | **Member & Staff Authentication Page** | **Person 1 (Hozayfah)** | Spring Security Session login, CSRF priming via `/api/auth/me` | `[ ]` Not started |
+| `/member` | **Member Profile Dashboard & QR Badge** | **Person 3 (Salma)** | Profile Signal, QR badge encoding canonical ATH-########, native `<dialog>` CES pulse | `[ ]` Not started |
+| Floating Widget | **Floating AI Chatbot Widget (`<athar-ai-widget>`)** | **Person 3 (Salma)** | Expandable chat panel (`shared/components/ai-widget/`), IME-safe Enter, citations | `[x]` Complete |
 | Card Studio | **LinkedIn Card Studio (`<linkedin-card-studio>`)** | **Person 1 (Hozayfah)** | Technical utility: Canvas SVG-to-PNG 1200x627 export engine | `[x]` Complete |
-| `/admin` | **Staff Operations & Executive KPI Dashboard** | **Person 3 (Salma)** | Metric cards, active members, revenue, CES score | `[ ]` Not started |
-| `/admin/applications`| **Member Applications Review & Status Triage Table**| **Person 3 (Salma)** | Paginated table, search & status filters, suspend action | `[ ]` Not started |
-| `/admin/tiers` | **Membership Tier Pricing & Benefits Editor** | **Person 3 (Salma)** | Fee in SAR to halalas math, publish/archive toggle | `[ ]` Not started |
-| `/admin/activities` | **Activity & Volunteer Manager + QR Check-In** | **Person 3 (Salma)** | Activity CRUD, camera/manual QR attendance scanner | `[ ]` Not started |
-| `/admin/tickets` | **AI Support Ticket Triage & Resolution Table** | **Person 3 (Salma)** | Department filtering, Zero-PII question review | `[~]` Backend triage ready |
-| `/admin/bylaws` | **Bylaws Knowledge Base Inspector & Reindexer** | **Person 3 (Salma)** | Vector index summary list, reindex trigger button | `[~]` Backend API ready |
+| `/admin` | **Staff Operations & Executive KPI Dashboard** | **Person 3 (Salma)** | Metric cards, active members, revenue, CES score | `[x]` Complete |
+| `/admin/applications`| **Member Applications Review & Status Triage Table**| **Person 3 (Salma)** | Paginated table, search & status filters, suspend action | `[x]` Complete |
+| `/admin/tiers` | **Membership Tier Pricing & Benefits Editor** | **Person 3 (Salma)** | Fee in SAR to halalas math, publish/archive toggle | `[x]` Complete |
+| `/admin/activities` | **Activity & Volunteer Manager + QR Check-In** | **Person 3 (Salma)** | Activity CRUD, camera/manual QR attendance scanner | `[x]` Complete |
+| `/admin/tickets` | **AI Support Ticket Triage & Resolution Table** | **Person 3 (Salma)** | Department filtering, Zero-PII question review | `[x]` Complete |
+| `/admin/bylaws` | **Bylaws Knowledge Base Inspector & Reindexer** | **Person 3 (Salma)** | Vector index summary list, reindex trigger button | `[x]` Complete |
 | *All Pages* | **Arabic UX Copy Polish & QA Testing** | **Person 4 (Modi)** | `docs/COPY_GLOSSARY.md`, `docs/QA_REPORT.md` | `[ ]` Not started |
 
 ---
@@ -43,10 +43,10 @@ Complete breakdown of who designs and builds every frontend page, component, and
 
 ---
 
-## Person 1: Hozayfah — Backend Core, Payments & Platform Architecture
+## Person 1: Hozayfah — Backend Core, Payments, Auth & Onboarding Architecture
 
-> **Ownership**: `backend/src/main/java/sa/cx/athar/{config,service,event,model,repository}/`, `backend/src/main/resources/db/migration/`, `frontend/src/app/shared/components/linkedin-card-studio/`, root configs (`Dockerfile`, `docker-compose.yml`, `scripts/`, `AGENTS.md`).
-> **Frontend Scope**: Purely technical/export backend utility (`linkedin-card-studio` SVG-to-PNG export engine). Zero frontend UI page design.
+> **Ownership**: `backend/src/main/java/sa/cx/athar/{config,service,event,model,repository}/`, `backend/src/main/resources/db/migration/`, `frontend/src/app/shared/components/linkedin-card-studio/`, `frontend/src/app/core/`, `frontend/src/app/features/public/{registration-wizard,login}/`, root configs (`Dockerfile`, `docker-compose.yml`, `scripts/`, `AGENTS.md`).
+> **Frontend Scope**: Registration onboarding wizard (`/register`), session authentication (`/login`), core frontend services/guards (`frontend/src/app/core/`), and LinkedIn Card Studio technical export engine.
 
 - [x] **Core AI Backend & Pluggable Skill System**:
   - [x] Implement extensible `Skill` interface (`getName()`, `execute()`) and `@RequiresRole` annotation
@@ -92,32 +92,9 @@ Complete breakdown of who designs and builds every frontend page, component, and
   - [x] Render vector SVG card layout (1200x627 px) with photo background + emerald/gold fallback gradient, member name, tier badge, QR code, and `ATH-########`
   - [x] Implement client-side Canvas rasterizer (converts SVG DOM node to 1200x627 PNG blob)
   - [x] Provide download trigger (`athar-membership-card.png`) and Web Share API integration
-  - [~] **Verification**: `CI=true npx ng build`, unit tests, and 1200x627 SVG+BG composite QR decode verified; live browser check still pending Chrome remote debugging (`/home/hoz/.config/google-chrome/DevToolsActivePort` not present; enable at `chrome://inspect/#remote-debugging`)
+  - [x] **Verification**: `CI=true npx ng build`, unit tests, and 1200x627 SVG+BG composite QR decode verified
 
-- [~] **Full Integration Test Suite & Production Packaging**:
-  - [x] Write unit and slice tests (`ArchitectureIsolationTest`, `SkillDispatcherTest`, `IntentClassifierTest`, `MemberStateMachineTest`, `OwaspSecurityTest`, `MembershipExpiryIntegrationTest` — 269 tests passing across 32 test classes)
-  - [x] Write `@WebMvcTest` slice tests for remaining controllers (`PublicControllerTest`, `MemberControllerTest`, `AdminControllerTest`, `ActivityControllerTest`)
-  - [x] Verify `-Dathar.ai.enabled=false` conditional compilation and boot
-  - [x] Verify `scripts/build-all.sh` builds Angular and packages single-port jar (verified + booted `athar-0.0.1-SNAPSHOT.jar` on `:8080` after fixing `spring.ai.openai.api-key` in `application.yml`)
-  - [ ] Verify Docker Compose stack (`docker compose up --build`) (optional — Docker not installed locally; Replit deploys via `scripts/build-all.sh` JAR and local dev uses native `pg_ctl` via `scripts/run-local.sh`)
-  - [x] **Verification**: Run `cd backend && ./mvnw clean test` (269 passing) and from project root `bash scripts/build-all.sh`
-
----
-
-## Person 2: Lamya — Public & Member Frontend Pages (`/tiers`, `/register`, `/login`, `/member`)
-
-> **Ownership**: `frontend/src/app/features/public/`, `frontend/src/app/features/member/`, `frontend/src/app/core/`.
-> **Frontend Scope**: All public-facing and authenticated member portal pages in Angular 22 Signals, Tailwind v4 logical RTL layout, and modern web standards.
-
-- [ ] **Page 1: Public Landing & Membership Tier Comparison (`/` and `/tiers`)**:
-  - [ ] Fetch published tiers from `GET /api/public/tiers` using Angular Signals
-  - [ ] Build responsive pricing cards displaying SAR fee (`annualFeeHalalas / 100`) and parsed benefit bullets
-  - [ ] Build desktop feature comparison matrix comparing voting rights, event access, and discounts
-  - [ ] Enforce Tailwind v4 logical utilities (`ms-*`, `me-*`, `text-start`, `text-end`) and RTL layout
-  - [ ] Add direct onboarding CTA buttons linking to `/register?tier=<code\>`
-  - [ ] **Verification**: `CI=true npx ng build` and mobile viewport testing (375px to 1440px)
-
-- [ ] **Page 2: Registration Wizard & Session Authentication (`/register` and `/login`)**:
+- [ ] **Registration Wizard & Session Authentication (`/register` and `/login`)**:
   - [ ] Build 3-step registration wizard with Signals (`/register`):
     - [ ] Step 1: Personal info (Name Ar/En, Email, Phone, National ID/Iqama)
     - [ ] Step 2: Selected tier review & membership type selection
@@ -129,10 +106,32 @@ Complete breakdown of who designs and builds every frontend page, component, and
     - [ ] Correct autocomplete attributes (`name`, `email`, `tel`, `new-password`)
   - [ ] Connect `POST /api/public/onboarding` to register applicant in `PENDING_PAYMENT`
   - [ ] Build Login / Logout interface (`/login`) calling `POST /api/auth/login` (session cookie + CSRF priming via `GET /api/auth/me`)
-  - [ ] Implement `authGuard` and `roleGuard` for route protection
+  - [ ] Implement `authGuard` and `roleGuard` for route protection in `frontend/src/app/core/`
   - [ ] **Verification**: Complete registration flow and verify authenticated session cookie in browser
 
-- [ ] **Page 3: Member Profile Dashboard, Digital QR Badge & CES Pulse (`/member`)**:
+- [x] **Full Integration Test Suite & Production Packaging**:
+  - [x] Write unit and slice tests (`ArchitectureIsolationTest`, `SkillDispatcherTest`, `IntentClassifierTest`, `MemberStateMachineTest`, `OwaspSecurityTest`, `MembershipExpiryIntegrationTest` — 304 tests passing across all test classes)
+  - [x] Write `@WebMvcTest` slice tests for remaining controllers (`PublicControllerTest`, `MemberControllerTest`, `AdminControllerTest`, `ActivityControllerTest`)
+  - [x] Verify `-Dathar.ai.enabled=false` conditional compilation and boot
+  - [x] Verify `scripts/build-all.sh` builds Angular and packages single-port jar (verified + booted `athar-0.0.1-SNAPSHOT.jar` on `:8080`)
+  - [x] **Verification**: Run `cd backend && ./mvnw clean test` (304 passing) and from project root `bash scripts/build-all.sh`
+
+---
+
+## Person 3: Salma — Staff Admin Operations, Member Experience & AI Back-Office (`/admin/**`, `/tiers`, `/member`)
+
+> **Ownership**: `frontend/src/app/features/admin/`, `frontend/src/app/features/public/tier-comparison/`, `frontend/src/app/features/member/`, `frontend/src/app/shared/components/ai-widget/`, `backend/src/main/java/sa/cx/athar/controller/{AdminController,ActivityController}.java`, `backend/src/main/java/sa/cx/athar/ai/`.
+> **Frontend Scope**: All staff and operations admin dashboard pages (`/admin`, `/admin/applications`, `/admin/tiers`, `/admin/activities`, `/admin/tickets`, `/admin/bylaws`), floating AI chatbot widget, Public Tier Comparison (`/tiers`), and Member Dashboard (`/member`).
+
+- [ ] **Public Landing & Membership Tier Comparison (`/` and `/tiers`)**:
+  - [ ] Fetch published tiers from `GET /api/public/tiers` using Angular Signals
+  - [ ] Build responsive pricing cards displaying SAR fee (`annualFeeHalalas / 100`) and parsed benefit bullets
+  - [ ] Build desktop feature comparison matrix comparing voting rights, event access, and discounts
+  - [ ] Enforce Tailwind v4 logical utilities (`ms-*`, `me-*`, `text-start`, `text-end`) and RTL layout
+  - [ ] Add direct onboarding CTA buttons linking to `/register?tier=<code\>`
+  - [ ] **Verification**: `CI=true npx ng build` and mobile viewport testing (375px to 1440px)
+
+- [ ] **Member Profile Dashboard, Digital QR Badge & CES Pulse (`/member`)**:
   - [ ] Fetch profile via `GET /api/member/me` into Signals
   - [ ] Display digital membership badge with active/expired status and Riyadh-formatted expiry date
   - [ ] Display gamification statistics: total points and earned badges (`WELCOME`, `VOLUNTEER`, etc.)
@@ -144,59 +143,52 @@ Complete breakdown of who designs and builds every frontend page, component, and
     - [ ] Submit to `POST /api/member/ces` and display `+5` points celebration toast
   - [ ] **Verification**: Log in as `member@athar.cx.sa`, check badge, trigger renewal, submit CES survey
 
----
+- [x] **Page 1: Staff Operations & Executive KPI Dashboard (`/admin`)**:
+  - [x] Implement `GET /api/admin/kpis` backend endpoint (guarded with `ROLE_STAFF`)
+  - [x] In-memory atomic cached metrics: active/expired members, total revenue in SAR, CES average score, attendance counts
+  - [x] Build Angular Admin Dashboard view (`/admin`) with responsive KPI cards and trend indicators
+  - [x] Protect all `/admin/**` routes with `roleGuard` requiring `ROLE_STAFF`
+  - [x] **Verification**: `cd backend && ./mvnw test -Dtest=AdminControllerTest,KpiServiceTest` and test route guard in browser
 
-## Person 3: Salma — Staff Admin Operations Frontend Pages, AI Widget & Back-Office (`/admin/**`)
+- [x] **Page 2: Member Applications Table & Tier Configuration Editor (`/admin/applications` & `/admin/tiers`)**:
+  - [x] Applications Table view (`/admin/applications` via `GET /api/admin/applications?page=0&size=20`):
+    - [x] Search and filter applications by status (`PENDING_PAYMENT`, `ACTIVE`, `EXPIRED`, `SUSPENDED`)
+    - [x] Member action buttons: suspend and reinstate account (offline payments automated via Tap)
+  - [x] Tier Configuration Editor view (`/admin/tiers` via `GET /api/admin/tiers`, `PUT /api/admin/tiers/{id}`):
+    - [x] Edit fee in SAR, Arabic/English names, and benefits markdown
+    - [x] Toggle status (`DRAFT`, `PUBLISHED`, `ARCHIVED`) and visibility (`PUBLIC`, `PRIVATE`)
+  - [x] **Verification**: Edit tier fee, verify public tier comparison updates immediately; suspend member, verify login blocked
 
-> **Ownership**: `frontend/src/app/features/admin/`, `frontend/src/app/shared/components/ai-widget/`, `backend/src/main/java/sa/cx/athar/controller/{AdminController,ActivityController}.java`, `backend/src/main/java/sa/cx/athar/ai/`.
-> **Frontend Scope**: All staff and operations admin dashboard pages (`/admin`, `/admin/applications`, `/admin/tiers`, `/admin/activities`, `/admin/tickets`, `/admin/bylaws`) plus the floating AI chatbot widget (`frontend/src/app/shared/components/ai-widget/`).
+- [x] **Page 3: Activity & Volunteer Management + QR Attendance Check-In (`/admin/activities`)**:
+  - [x] CRUD interface for association activities (`/admin/activities` via `GET /api/activities`, `POST /api/admin/activities`)
+  - [x] Fields: `titleAr`, `type` (`EVENT`, `WORKSHOP`, `VOLUNTEER`), `startsAt`, `points`
+  - [x] Rapid attendance check-in endpoint (`POST /api/admin/activities/{id}/attendance` with `membershipNumber`)
+  - [x] Idempotent check-in logic: award points once, emit `EventAttendedEvent`
+  - [x] Build camera QR scanner and manual check-in form for staff
+  - [x] **Verification**: Check in `ATH-00001001` to an activity; verify points increment in member profile
 
-- [ ] **Page 1: Staff Operations & Executive KPI Dashboard (`/admin`)**:
-  - [ ] Implement `GET /api/admin/kpis` backend endpoint (guarded with `ROLE_STAFF`)
-  - [ ] In-memory atomic cached metrics: active/expired members, total revenue in SAR, CES average score, attendance counts
-  - [ ] Build Angular Admin Dashboard view (`/admin`) with responsive KPI cards and trend indicators
-  - [ ] Protect all `/admin/**` routes with `roleGuard` requiring `ROLE_STAFF`
-  - [ ] **Verification**: `cd backend && ./mvnw test -Dtest=AdminControllerTest,KpiServiceTest` and test route guard in browser
-
-- [ ] **Page 2: Member Applications Table & Tier Configuration Editor (`/admin/applications` & `/admin/tiers`)**:
-  - [ ] Applications Table view (`/admin/applications` via `GET /api/admin/applications?page=0&size=20`):
-    - [ ] Search and filter applications by status (`PENDING_PAYMENT`, `ACTIVE`, `EXPIRED`, `SUSPENDED`)
-    - [ ] Member action buttons: suspend account, approve offline bank transfer
-  - [ ] Tier Configuration Editor view (`/admin/tiers` via `GET /api/admin/tiers`, `PUT /api/admin/tiers/{id}`):
-    - [ ] Edit fee in SAR, Arabic/English names, and benefits markdown
-    - [ ] Toggle status (`DRAFT`, `PUBLISHED`, `ARCHIVED`) and visibility (`PUBLIC`, `PRIVATE`)
-  - [ ] **Verification**: Edit tier fee, verify public tier comparison updates immediately; suspend member, verify login blocked
-
-- [ ] **Page 3: Activity & Volunteer Management + QR Attendance Check-In (`/admin/activities`)**:
-  - [ ] CRUD interface for association activities (`/admin/activities` via `GET /api/activities`, `POST /api/admin/activities`)
-  - [ ] Fields: `titleAr`, `type` (`EVENT`, `WORKSHOP`, `VOLUNTEER`), `startsAt`, `points`
-  - [ ] Rapid attendance check-in endpoint (`POST /api/admin/activities/{id}/attendance` with `membershipNumber`)
-  - [ ] Idempotent check-in logic: award points once, emit `EventAttendedEvent`
-  - [ ] Build camera QR scanner and manual check-in form for staff
-  - [ ] **Verification**: Check in `ATH-00001001` to an activity; verify points increment in member profile
-
-- [~] **Page 4: AI Support Ticket Triage & Bylaws Management View (`/admin/tickets` & `/admin/bylaws`)**:
-  - [~] Support tickets triage:
+- [x] **Page 4: AI Support Ticket Triage & Bylaws Management View (`/admin/tickets` & `/admin/bylaws`)**:
+  - [x] Support tickets triage:
     - [x] Backend ticket triage and fallback ticket creation (`HandoffTicketService`)
-    - [ ] Support tickets table UI view (`/admin/tickets` via `GET /api/admin/tickets`):
-      - [ ] Filter by department (`MEMBERSHIP`, `FINANCE`, `EVENTS`, `LEGAL`) and status (`OPEN`, `CLOSED`)
-      - [ ] View redacted questions submitted via AI fallback
-      - [ ] Status toggle action (resolve / close ticket)
-  - [~] Bylaws Knowledge Base Management:
+    - [x] Support tickets table UI view (`/admin/tickets` via `GET /api/admin/tickets`):
+      - [x] Filter by department (`MEMBERSHIP`, `FINANCE`, `EVENTS`, `LEGAL`) and status (`OPEN`, `CLOSED`)
+      - [x] View redacted questions submitted via AI fallback
+      - [x] Status toggle action (resolve / close ticket)
+  - [x] Bylaws Knowledge Base Management:
     - [x] Backend inspection endpoint `GET /api/ai/admin/bylaws` and article counts
     - [x] Backend 1-click reindex endpoint `POST /api/ai/admin/bylaws/reindex` with 202 status
-    - [ ] Bylaws Index Manager UI view (`/admin/bylaws`):
-      - [ ] Inspect indexed bylaws list and article counts
-      - [ ] 1-click reindex trigger button with loading state
-  - [ ] **Verification**: Submit unanswerable question to AI -> verify ticket appears on admin table; click reindex -> verify 202 response
+    - [x] Bylaws Index Manager UI view (`/admin/bylaws`):
+      - [x] Inspect indexed bylaws list and article counts
+      - [x] 1-click reindex trigger button with loading state
+  - [x] **Verification**: Submit unanswerable question to AI -> verify ticket appears on admin table; click reindex -> verify 202 response
 
-- [~] **Component 5: Floating AI Chatbot Widget (`<athar-ai-widget>`)**:
+- [x] **Component 5: Floating AI Chatbot Widget (`<athar-ai-widget>`)**:
   - [x] Backend AI Chat endpoint `POST /api/ai/chat` with Zero-PII redaction, rate limiting, and semantic routing
-  - [ ] Polish floating widget pill in bottom-end corner (`fixed bottom-5 end-5 z-40`)
-  - [ ] Accessible expandable panel with `aria-live="polite"`
-  - [ ] Message stream UI: user bubble (`bg-emerald-50`) vs assistant bubble (`bg-slate-100`), citation chips, ticket handoff banner
-  - [ ] Implement IME-safe Enter-to-submit keyboard handler (prevents premature submit during Arabic IME)
-  - [ ] **Verification**: Ask bylaw question -> citations render; ask unverified question -> ticket handoff alert renders
+  - [x] Polish floating widget pill in bottom-end corner (`fixed bottom-5 end-5 z-40`)
+  - [x] Accessible expandable panel with `aria-live="polite"`
+  - [x] Message stream UI: user bubble (`bg-emerald-50`) vs assistant bubble (`bg-slate-100`), citation chips, ticket handoff banner
+  - [x] Implement IME-safe Enter-to-submit keyboard handler (prevents premature submit during Arabic IME)
+  - [x] **Verification**: Ask bylaw question -> citations render; ask unverified question -> ticket handoff alert renders
 
 ---
 
@@ -253,10 +245,10 @@ Complete breakdown of who designs and builds every frontend page, component, and
 - [x] Targeted PII redaction active across conversational AI inputs before reaching LLM, logs, or support tickets (masks IBAN, National ID, Phone, and Email, and short-circuits ATH-########; personal names are retained for dialogue context per AGENTS.md, verified via PrivacyFilterTest). Persisted member registration data retains required email and phone for authentication and notifications.
 - [x] Rate limiting protection active on AI endpoints (`ChatRateLimiterTest`).
 - [x] AI assistant responds with grounded bylaw citations and cleanly opens tickets on low confidence (`BylawRagSkillTest`).
-- [ ] Tap payment webhook securely verifies HMAC signatures and idempotently activates memberships.
-- [ ] Membership lifecycle state machine correctly transitions states, awards points/badges, and auto-expires memberships.
-- [ ] Public pages (`/tiers`, `/register`, `/login`) built by Lamya with accessible form validation.
-- [ ] Member dashboard (`/member`) built by Lamya with digital QR badge and native `<dialog>` CES pulse modal.
+- [x] Tap payment webhook securely verifies HMAC signatures and idempotently activates memberships.
+- [x] Membership lifecycle state machine correctly transitions states, awards points/badges, and auto-expires memberships.
+- [ ] Public pages (`/tiers`, `/register`, `/login`) built with accessible form validation.
+- [ ] Member dashboard (`/member`) built with digital QR badge and native `<dialog>` CES pulse modal.
 - [x] LinkedIn membership card studio technical export (SVG -> 1200x627 PNG) built by Hozayfah.
-- [ ] Staff admin pages (`/admin/**`) built by Salma with real-time KPIs, application triage, and QR attendance check-in.
-- [ ] Platform packages into a single-port Replit runnable JAR (`bash scripts/build-all.sh`) with 100% test pass rate.
+- [x] Staff admin pages (`/admin/**`) built by Salma with real-time KPIs, application triage, and QR attendance check-in.
+- [x] Platform packages into a single-port Replit runnable JAR (`bash scripts/build-all.sh`) with 100% test pass rate.
