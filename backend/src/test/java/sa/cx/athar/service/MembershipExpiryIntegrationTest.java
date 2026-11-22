@@ -17,9 +17,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import sa.cx.athar.dto.MemberDashboardDTO;
+import sa.cx.athar.dto.OnboardingDTO;
+import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.event.AtharEventBus;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.model.Payment;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 
@@ -32,12 +36,16 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @DataJpaTest(properties = {
         "spring.flyway.enabled=false",
@@ -281,5 +289,52 @@ class MembershipExpiryIntegrationTest {
         assertThat(reloaded.getStatus()).isEqualTo(Member.Status.ACTIVE);
         assertThat(reloaded.getExpiresAt()).isEqualTo(initialExpiry.plus(Duration.ofDays(365)));
         assertThat(reloaded.getFullNameAr()).isEqualTo("عضو اختبار");
+    }
+
+    @Test
+    void onboard_rollsBackMemberOnPaymentGatewayFailure_allowingRetryWithSameEmail() {
+        when(passwordEncoder.encode("StrongPass2026!")).thenReturn("{bcrypt}hashed");
+        AtomicInteger attempts = new AtomicInteger();
+        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN))).thenAnswer(inv -> {
+            Member persisted = inv.getArgument(0);
+            assertThat(persisted.getId()).isNotNull();
+            if (attempts.incrementAndGet() == 1) {
+                throw new PaymentGatewayException("Tap returned 502");
+            }
+            return new PaymentCheckoutDTO("ref-retry-1", "INITIATED", "https://checkout.tap.company/pay/retry");
+        });
+
+        OnboardingDTO req = new OnboardingDTO(
+                "سارة العتيبي", "Sara Al-Otaibi", "retry-502@athar.cx.sa", "0512345678", "StrongPass2026!", "GOLD");
+
+        assertThatThrownBy(() -> membershipService.onboard(req))
+                .isInstanceOf(PaymentGatewayException.class);
+        assertThat(members.existsByEmailIgnoreCase("retry-502@athar.cx.sa")).isFalse();
+
+        OnboardingDTO.Result retryResult = membershipService.onboard(req);
+        assertThat(retryResult.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(retryResult.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/retry");
+        assertThat(members.existsByEmailIgnoreCase("retry-502@athar.cx.sa")).isTrue();
+    }
+
+    @Test
+    void pendingPaymentMemberWithoutCheckoutUrl_canLoadDashboardAndStartPaymentViaRenewal() {
+        Member pending = persistMember("ATH-00000099", "pending-recover@athar.cx.sa", Member.Status.PENDING_PAYMENT, null);
+
+        Member found = members.findByEmailIgnoreCase("pending-recover@athar.cx.sa").orElseThrow();
+        MemberDashboardDTO dashboard = MemberDashboardDTO.of(found);
+        assertThat(dashboard.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(dashboard.tierCode()).isEqualTo("GOLD");
+        assertThat(dashboard.badges()).isEmpty();
+
+        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN)))
+                .thenReturn(new PaymentCheckoutDTO("ref-recover-1", "INITIATED", "https://checkout.tap.company/pay/recover"));
+
+        PaymentCheckoutDTO checkout = membershipService.startRenewal(pending.getId());
+        assertThat(checkout.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/recover");
+        assertThat(checkout.reference()).isEqualTo("ref-recover-1");
+
+        Member reloaded = txTemplate.execute(tx -> members.findById(pending.getId()).orElseThrow());
+        assertThat(reloaded.getPaymentReference()).isEqualTo("ref-recover-1");
     }
 }

@@ -18,6 +18,7 @@ import java.util.Optional;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
 
+    @EntityGraph(attributePaths = {"tier", "badges"})
     Optional<Member> findByEmailIgnoreCase(String email);
 
     boolean existsByEmailIgnoreCase(String email);

@@ -21,7 +21,7 @@ Task split and directory ownership across the 3 teammates. For detailed subtasks
 - [x] Set up and maintain the core AI backend & RAG pipeline for the team to use
 - [x] Build and polish the LinkedIn membership card studio (SVG to PNG export)
 - [x] Handle the membership state machine, event bus, and scheduled expiry
-- [ ] Build the registration onboarding wizard (`/register`) and session login (`/login`)
+- [x] Build the registration onboarding wizard (`/register`) and session login (`/login`)
 - [x] Write backend & integration tests *(304 tests passing, ArchitectureIsolationTest verified)*
 
 **Copy-Paste AI Prompt (Person 1)**:
@@ -62,7 +62,7 @@ Task split and directory ownership across the 3 teammates. For detailed subtasks
 - `docs/` (QA test reports & copy glossary)
 
 ### Tasks
-- [~] Write and structure the association bylaws & policies in Markdown for the AI assistant *(Baseline bylaws drafted, markdown loader and parser verified)*
+- [x] Write and structure the association bylaws & policies in Markdown for the AI assistant *(membership-bylaw.md, volunteer-policy.md, and code-of-conduct.md indexed and verified via BylawDocumentLoaderTest)*
 - [~] Tune and test AI system prompts and Arabic UX copy across the platform *(Baseline prompts and citation constraints in place)*
 - [ ] Create and maintain realistic demo seed data (`scripts/seed-data.sh`)
 - [~] Run end-to-end QA testing across all user/staff flows and document bugs *(AI guardrail tests verified)*

@@ -16,8 +16,8 @@ Complete breakdown of who designs and builds every frontend page, component, and
 | Route / Component | Page / Feature Description | Assigned Owner | Notes / Technologies | Status |
 |---|---|---|---|---|
 | `/` & `/tiers` | **Public Landing & Membership Tier Comparison** | **Person 3 (Salma)** | Pricing cards, benefits matrix, SAR currency formatting | `[ ]` Not started |
-| `/register` | **Multi-step Registration Onboarding Wizard** | **Person 1 (Hozayfah)** | Accessible forms (`<fieldset>`, `:user-invalid`), Signals | `[ ]` Not started |
-| `/login` | **Member & Staff Authentication Page** | **Person 1 (Hozayfah)** | Spring Security Session login, CSRF priming via `/api/auth/me` | `[ ]` Not started |
+| `/register` | **Multi-step Registration Onboarding Wizard** | **Person 1 (Hozayfah)** | Accessible forms (`<fieldset>`, `:user-invalid`), Signals | `[x]` Complete |
+| `/login` | **Member & Staff Authentication Page** | **Person 1 (Hozayfah)** | Spring Security Session login, CSRF priming via `/api/auth/me` | `[x]` Complete |
 | `/member` | **Member Profile Dashboard & QR Badge** | **Person 3 (Salma)** | Profile Signal, QR badge encoding canonical ATH-########, native `<dialog>` CES pulse | `[ ]` Not started |
 | Floating Widget | **Floating AI Chatbot Widget (`<athar-ai-widget>`)** | **Person 3 (Salma)** | Expandable chat panel (`shared/components/ai-widget/`), IME-safe Enter, citations | `[x]` Complete |
 | Card Studio | **LinkedIn Card Studio (`<linkedin-card-studio>`)** | **Person 1 (Hozayfah)** | Technical utility: Canvas SVG-to-PNG 1200x627 export engine | `[x]` Complete |
@@ -94,20 +94,20 @@ Complete breakdown of who designs and builds every frontend page, component, and
   - [x] Provide download trigger (`athar-membership-card.png`) and Web Share API integration
   - [x] **Verification**: `CI=true npx ng build`, unit tests, and 1200x627 SVG+BG composite QR decode verified
 
-- [ ] **Registration Wizard & Session Authentication (`/register` and `/login`)**:
-  - [ ] Build 3-step registration wizard with Signals (`/register`):
-    - [ ] Step 1: Personal info (Name Ar/En, Email, Phone, National ID/Iqama)
-    - [ ] Step 2: Selected tier review & membership type selection
-    - [ ] Step 3: Payment confirmation / Tap hosted checkout redirect via `checkoutUrl` (mock auto-confirm if `null`)
-  - [ ] Implement accessible forms:
-    - [ ] Group choices with `<fieldset>` and `<legend>`
-    - [ ] Format hints positioned above inputs
-    - [ ] Style errors via `:is(:user-invalid, .user-invalid-fallback)`
-    - [ ] Correct autocomplete attributes (`name`, `email`, `tel`, `new-password`)
-  - [ ] Connect `POST /api/public/onboarding` to register applicant in `PENDING_PAYMENT`
-  - [ ] Build Login / Logout interface (`/login`) calling `POST /api/auth/login` (session cookie + CSRF priming via `GET /api/auth/me`)
-  - [ ] Implement `authGuard` and `roleGuard` for route protection in `frontend/src/app/core/`
-  - [ ] **Verification**: Complete registration flow and verify authenticated session cookie in browser
+- [x] **Registration Wizard & Session Authentication (`/register` and `/login`)**:
+  - [x] Build 3-step registration wizard with Signals (`/register`):
+    - [x] Step 1: Personal info (Name Ar/En, Email, Phone, National ID/Iqama)
+    - [x] Step 2: Selected tier review & membership type selection
+    - [x] Step 3: Payment confirmation / Tap hosted checkout redirect via `checkoutUrl` (mock auto-confirm if `null`)
+  - [x] Implement accessible forms:
+    - [x] Group choices with `<fieldset>` and `<legend>`
+    - [x] Format hints positioned above inputs
+    - [x] Style errors via `:is(:user-invalid, .user-invalid-fallback)`
+    - [x] Correct autocomplete attributes (`name`, `email`, `tel`, `new-password`)
+  - [x] Connect `POST /api/public/onboarding` to register applicant in `PENDING_PAYMENT`
+  - [x] Build Login / Logout interface (`/login`) calling `POST /api/auth/login` (session cookie + CSRF priming via `GET /api/auth/me`)
+  - [x] Implement `authGuard` and `roleGuard` for route protection in `frontend/src/app/core/`
+  - [ ] **Verification**: Complete registration flow and verify authenticated session cookie in browser *(Frontend Vitest unit tests + Angular build + backend controller slice tests verified; live browser cookie check pending manual verification)*
 
 - [x] **Full Integration Test Suite & Production Packaging**:
   - [x] Write unit and slice tests (`ArchitectureIsolationTest`, `SkillDispatcherTest`, `IntentClassifierTest`, `MemberStateMachineTest`, `OwaspSecurityTest`, `MembershipExpiryIntegrationTest` — 304 tests passing across all test classes)
@@ -197,11 +197,11 @@ Complete breakdown of who designs and builds every frontend page, component, and
 > **Ownership**: `backend/src/main/resources/ai/{bylaws,prompts}/`, `scripts/seed-data.sh`, `docs/`.
 > **Frontend Scope**: Zero code writing. Review Arabic copy, typography, and tone across all frontend views, maintain seed demo data, and run end-to-end QA.
 
-- [~] **Association Bylaws & Policy Markdown Authoring**:
+- [x] **Association Bylaws & Policy Markdown Authoring**:
   - [x] Bylaw document loader & article parser with markdown heading conventions (`# <Title>` and `## المادة N: <العنوان>`)
-  - [~] Baseline `membership-bylaw.md` (articles drafted, ready for expansion with 30-day grace period and termination)
-  - [~] Baseline `volunteer-policy.md` (volunteer hours, badge thresholds drafted)
-  - [ ] Author `code-of-conduct.md`: professional ethics, disciplinary actions, and complaint escalations
+  - [x] Baseline `membership-bylaw.md` (articles drafted, ready for expansion with 30-day grace period and termination)
+  - [x] Baseline `volunteer-policy.md` (volunteer hours, badge thresholds drafted)
+  - [x] Author `code-of-conduct.md`: professional ethics, disciplinary actions, and complaint escalations
   - [x] **Verification**: Run `cd backend && ./mvnw test -Dtest=BylawDocumentLoaderTest` (Passes)
 
 - [~] **AI System Prompt Tuning & Arabic UX Copy Glossary**:

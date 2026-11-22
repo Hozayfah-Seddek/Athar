@@ -105,6 +105,49 @@ class PublicControllerTest {
     }
 
     @Test
+    void onboard_acceptsBothSaudiPhoneFormatsWithSeparateEmails() throws Exception {
+        when(membership.onboard(any(OnboardingDTO.class)))
+                .thenReturn(new OnboardingDTO.Result("ATH-00001002", "ACTIVE", "pay_ref_local", null))
+                .thenReturn(new OnboardingDTO.Result("ATH-00001003", "ACTIVE", "pay_ref_intl", null));
+
+        mvc.perform(post("/api/public/onboarding")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullNameAr": "أحمد الحربي",
+                                  "email": "local-phone@athar.cx.sa",
+                                  "phone": "0512345678",
+                                  "password": "StrongPassword123",
+                                  "tierCode": "AFFILIATE"
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        mvc.perform(post("/api/public/onboarding")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullNameAr": "محمد القحطاني",
+                                  "email": "intl-phone@athar.cx.sa",
+                                  "phone": "+966512345678",
+                                  "password": "StrongPassword123",
+                                  "tierCode": "AFFILIATE"
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<OnboardingDTO> captor = ArgumentCaptor.forClass(OnboardingDTO.class);
+        verify(membership, org.mockito.Mockito.times(2)).onboard(captor.capture());
+        List<OnboardingDTO> calls = captor.getAllValues();
+        assertThat(calls.get(0).email()).isEqualTo("local-phone@athar.cx.sa");
+        assertThat(calls.get(0).phone()).isEqualTo("0512345678");
+        assertThat(calls.get(1).email()).isEqualTo("intl-phone@athar.cx.sa");
+        assertThat(calls.get(1).phone()).isEqualTo("+966512345678");
+    }
+
+    @Test
     void onboard_invalidPayload_returns400() throws Exception {
         mvc.perform(post("/api/public/onboarding")
                         .with(csrf())
