@@ -20,7 +20,11 @@ public final class NoteRedactor {
     private static final Pattern PHONE = Pattern.compile(PREFIX + "5(?:\\d\\)|\\)?[\\s.-]?\\d)(?:[\\s.-]?\\d){7}(?!\\d)");
     /** Fixed line: area code 11-17 and seven digits, e.g. 011 345 6789, (011) 297-8750, +966 (0) 13-8742222. */
     private static final Pattern LANDLINE = Pattern.compile(PREFIX + "1[1-7]\\)?(?:[\\s.-]?\\d){7}(?!\\d)");
-    private static final Pattern NATIONAL_ID = Pattern.compile("(?<!\\d)[12]\\d{9}(?!\\d)");
+    /**
+     * Saudi national ID / iqama: 1 or 2 then nine digits, also when grouped with spaces ("1023 456 781").
+     * Dashes are not accepted on purpose: "2026-11-22 10:00" would otherwise look like an ID.
+     */
+    private static final Pattern NATIONAL_ID = Pattern.compile("(?<!\\d)[12](?:\\s?\\d){9}(?!\\d)");
 
     private NoteRedactor() {}
 

@@ -182,6 +182,8 @@ export class AdminTiersComponent implements OnInit {
 
   /** Bumped whenever a dialog opens or closes, so a late response only touches the session that sent it. */
   private editSession = 0;
+  /** Bumped on every list request, so only the newest answer is shown. */
+  private loadSeq = 0;
   private createSession = 0;
 
   async ngOnInit(): Promise<void> {
@@ -280,14 +282,17 @@ export class AdminTiersComponent implements OnInit {
   }
 
   private async load(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set(null);
     try {
-      this.tiers.set(await this.api.tiers());
+      const list = await this.api.tiers();
+      if (seq === this.loadSeq) this.tiers.set(list); // an older request must not replace a newer list
     } catch (e) {
-      this.error.set(errorMessage(e));
+      if (seq === this.loadSeq) this.error.set(errorMessage(e));
     } finally {
-      this.loading.set(false);
+      if (seq === this.loadSeq) this.loading.set(false);
     }
   }
+
 }
