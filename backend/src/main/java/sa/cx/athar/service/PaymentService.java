@@ -159,7 +159,9 @@ public class PaymentService {
             log.warn("Tap charge {} captured for suspended member", chargeId);
             return;
         }
-        if (m.getStatus() == Member.Status.PENDING_PAYMENT || (p.getPurpose() == Payment.Purpose.JOIN && m.getStatus() == Member.Status.EXPIRED)) {
+        if (m.getStatus() == Member.Status.PENDING_PAYMENT
+                || (p.getPurpose() == Payment.Purpose.JOIN
+                    && (m.getStatus() == Member.Status.EXPIRED || m.getStatus() == Member.Status.GRACE_PERIOD))) {
             m.activate(now);
             bus.publish(new MemberJoinedEvent(m.getId(), m.getTier().getCode(), now));
         } else {

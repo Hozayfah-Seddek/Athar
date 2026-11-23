@@ -95,4 +95,29 @@ class MemberStateMachineTest {
         assertThatThrownBy(() -> m.renew(now)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(m::expire).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void gracePeriodMemberCanRenewOrActivate() {
+        Member m = new Member();
+        m.activate(now);
+        m.setStatus(Member.Status.GRACE_PERIOD);
+        m.renew(now.plus(Member.TERM).plusSeconds(60));
+        assertThat(m.getStatus()).isEqualTo(Member.Status.ACTIVE);
+
+        Member lapsed = new Member();
+        lapsed.setStatus(Member.Status.GRACE_PERIOD);
+        lapsed.activate(now);
+        assertThat(lapsed.getStatus()).isEqualTo(Member.Status.ACTIVE);
+    }
+
+    @Test
+    void expireMovesGracePeriodToExpired() {
+        Member m = new Member();
+        m.activate(now);
+        m.setStatus(Member.Status.GRACE_PERIOD);
+        Instant previousExpiry = m.getExpiresAt();
+        m.expire();
+        assertThat(m.getStatus()).isEqualTo(Member.Status.EXPIRED);
+        assertThat(m.getExpiresAt()).isEqualTo(previousExpiry);
+    }
 }

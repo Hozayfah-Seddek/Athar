@@ -3,9 +3,10 @@ package sa.cx.athar.dto;
 import sa.cx.athar.model.Member;
 
 import java.time.Instant;
+import java.util.UUID;
 
-/** Row in the staff applications registry. */
-public record ApplicationRowDTO(Long id, String membershipNumber, String fullNameAr, String email,
+/** Row in the staff applications registry (Zero-PII: never exposes nationalId or birthDate). */
+public record ApplicationRowDTO(UUID id, String membershipNumber, String fullNameAr, String email,
                                 String tierCode, String status, Instant createdAt,
                                 String tierNameAr, int points, Instant expiresAt) {
 

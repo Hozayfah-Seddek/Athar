@@ -17,17 +17,21 @@ import sa.cx.athar.event.AtharEvent.MemberRenewedEvent;
 import sa.cx.athar.event.AtharEventBus;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.model.Organization;
 import sa.cx.athar.model.Payment;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.OrganizationRepository;
 
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -37,6 +41,7 @@ public class MembershipService {
 
     private final MemberRepository members;
     private final MembershipTierRepository tiers;
+    private final OrganizationRepository organizations;
     private final PasswordEncoder passwordEncoder;
     private final AtharEventBus bus;
     private final PaymentService payments;
@@ -48,10 +53,12 @@ public class MembershipService {
 
     @Autowired
     public MembershipService(MemberRepository members, MembershipTierRepository tiers,
-                             PasswordEncoder passwordEncoder, AtharEventBus bus,
-                             PaymentService payments, @Lazy MembershipService self, KpiService kpis) {
+                             OrganizationRepository organizations, PasswordEncoder passwordEncoder,
+                             AtharEventBus bus, PaymentService payments,
+                             @Lazy MembershipService self, KpiService kpis) {
         this.members = members;
         this.tiers = tiers;
+        this.organizations = organizations;
         this.passwordEncoder = passwordEncoder;
         this.bus = bus;
         this.payments = payments;
@@ -60,9 +67,9 @@ public class MembershipService {
     }
 
     public MembershipService(MemberRepository members, MembershipTierRepository tiers,
-                             PasswordEncoder passwordEncoder, AtharEventBus bus,
-                             PaymentService payments, KpiService kpis) {
-        this(members, tiers, passwordEncoder, bus, payments, null, kpis);
+                             OrganizationRepository organizations, PasswordEncoder passwordEncoder,
+                             AtharEventBus bus, PaymentService payments, KpiService kpis) {
+        this(members, tiers, organizations, passwordEncoder, bus, payments, null, kpis);
     }
 
     @Transactional
@@ -74,16 +81,52 @@ public class MembershipService {
         if (members.existsByEmailIgnoreCase(req.email())) {
             throw new IllegalStateException("Email already registered");
         }
+        String nationalId = req.nationalId().strip();
+        if (members.existsByNationalId(nationalId)) {
+            throw new IllegalStateException("National ID already registered");
+        }
+
+        Member.AccountType accountType = req.resolvedAccountType();
+        Organization org = null;
+        if (accountType == Member.AccountType.COMPANY) {
+            OnboardingDTO.CompanyInfo c = req.company();
+            if (c == null) {
+                throw new IllegalArgumentException("Company details are required for company accounts");
+            }
+            String unified = c.unifiedNumber().strip();
+            if (organizations.existsByUnifiedNumber(unified)) {
+                throw new IllegalStateException("Organization unified number already registered");
+            }
+            org = new Organization();
+            org.setCompanyName(c.companyName().strip());
+            org.setUnifiedNumber(unified);
+            org.setRepresentativeName(c.representativeName().strip());
+            org.setRepresentativeMobile(OnboardingDTO.normalizeSaudiPhone(c.representativeMobile()));
+            org = organizations.save(org);
+        }
 
         Member m = new Member();
         // ponytail: random 8-digit number, unique constraint catches the rare collision; switch to a DB sequence if volume grows.
         m.setMembershipNumber(String.format(Locale.ROOT, "ATH-%08d", RANDOM.nextInt(100_000_000)));
-        m.setFullNameAr(req.fullNameAr());
-        m.setFullNameEn(req.fullNameEn());
-        m.setEmail(req.email().toLowerCase(Locale.ROOT));
-        m.setPhone(req.phone());
+        m.setFirstNameAr(req.firstNameAr().strip());
+        m.setLastNameAr(req.lastNameAr().strip());
+        m.setFullNameAr(req.resolvedFullNameAr());
+        m.setFirstNameEn(blankToNull(req.firstNameEn()));
+        m.setLastNameEn(blankToNull(req.lastNameEn()));
+        m.setFullNameEn(req.resolvedFullNameEn());
+        m.setNationalId(nationalId);
+        m.setBirthDate(req.birthDate());
+        m.setGender(req.gender());
+        m.setEmail(req.email().strip().toLowerCase(Locale.ROOT));
+        m.setPhone(OnboardingDTO.normalizeSaudiPhone(req.phone()));
         m.setPasswordHash(passwordEncoder.encode(req.password()));
         m.setTier(tier);
+        m.setAccountType(accountType);
+        m.setOrganization(org);
+        m.setAgreedPrivacy(Boolean.TRUE.equals(req.agreedPrivacy()));
+        m.setAgreedTerms(Boolean.TRUE.equals(req.agreedTerms()));
+        m.setNewsletterOptIn(req.resolvedNewsletterOptIn());
+        m.setQrToken(UUID.randomUUID().toString());
 
         if (tier.getAnnualFeeHalalas() == 0) {
             String ref = UUID.randomUUID().toString();
@@ -96,7 +139,7 @@ public class MembershipService {
         }
 
         members.save(m);
-        // ponytail: Tap call runs inside the onboarding tx so a gateway failure rolls back the member
+        // ponytail: Tap call runs inside the onboarding tx so a gateway failure rolls back member + organization
         // (user can simply retry). Holds one DB connection ~1-2s; move to outbox/after-commit if volume grows.
         PaymentCheckoutDTO checkout = payments.start(m, Payment.Purpose.JOIN);
         m.setPaymentReference(checkout.reference());
@@ -104,8 +147,12 @@ public class MembershipService {
                 checkout.reference(), checkout.checkoutUrl());
     }
 
+    private static String blankToNull(String raw) {
+        return (raw == null || raw.isBlank()) ? null : raw.strip();
+    }
+
     @Transactional
-    public PaymentCheckoutDTO startRenewal(Long memberId) {
+    public PaymentCheckoutDTO startRenewal(UUID memberId) {
         Member m = lockAndRefresh(memberId);
         if (m.getStatus() == Member.Status.PENDING_PAYMENT) {
             if (m.getTier().getAnnualFeeHalalas() == 0) {
@@ -118,7 +165,9 @@ public class MembershipService {
             m.setPaymentReference(checkout.reference());
             return checkout;
         }
-        if (m.getStatus() != Member.Status.ACTIVE && m.getStatus() != Member.Status.EXPIRED) {
+        if (m.getStatus() != Member.Status.ACTIVE
+                && m.getStatus() != Member.Status.EXPIRED
+                && m.getStatus() != Member.Status.GRACE_PERIOD) {
             throw new IllegalStateException("Cannot renew member in status " + m.getStatus());
         }
         if (m.getTier().getAnnualFeeHalalas() == 0) {
@@ -129,14 +178,14 @@ public class MembershipService {
     }
 
     @Transactional
-    public void renew(Long memberId) {
+    public void renew(UUID memberId) {
         Member m = lockAndRefresh(memberId);
         Instant now = Instant.now();
         m.renew(now);
         bus.publish(new MemberRenewedEvent(m.getId(), m.getExpiresAt(), now));
     }
 
-    private Member lockAndRefresh(Long memberId) {
+    private Member lockAndRefresh(UUID memberId) {
         if (entityManager != null) {
             entityManager.flush();
         }
@@ -169,25 +218,33 @@ public class MembershipService {
 
     @Transactional
     void expireOverdue(Instant now) {
-        List<Member> candidates = members.findByStatusAndExpiresAtBefore(Member.Status.ACTIVE, now);
-        if (candidates.isEmpty()) return;
+        Instant graceCutoff = now.minus(Member.GRACE_WINDOW);
+        List<Member> activeCandidates = members.findByStatusAndExpiresAtBefore(Member.Status.ACTIVE, now);
+        List<Member> graceCandidates = members.findByStatusAndExpiresAtBefore(Member.Status.GRACE_PERIOD, graceCutoff);
+        if (activeCandidates.isEmpty() && graceCandidates.isEmpty()) return;
 
-        List<Long> ids = new ArrayList<>(candidates.size());
-        for (Member m : candidates) {
-            ids.add(m.getId());
+        Set<UUID> uniqueIds = new HashSet<>(activeCandidates.size() + graceCandidates.size());
+        for (Member m : activeCandidates) {
+            uniqueIds.add(m.getId());
             if (entityManager != null) {
                 entityManager.detach(m);
             }
         }
+        for (Member m : graceCandidates) {
+            uniqueIds.add(m.getId());
+            if (entityManager != null) {
+                entityManager.detach(m);
+            }
+        }
+        List<UUID> ids = new ArrayList<>(uniqueIds);
         ids.sort(Comparator.nullsLast(Comparator.naturalOrder()));
 
         boolean expiredAny = false;
-        for (Long id : ids) {
+        for (UUID id : ids) {
             Member locked = (id == null ? Optional.<Member>empty() : members.findByIdForUpdate(id)).orElse(null);
-            if (locked != null
-                    && locked.getStatus() == Member.Status.ACTIVE
-                    && locked.getExpiresAt() != null
-                    && locked.getExpiresAt().isBefore(now)) {
+            if (locked != null && locked.getExpiresAt() != null
+                    && ((locked.getStatus() == Member.Status.ACTIVE && locked.getExpiresAt().isBefore(now))
+                        || (locked.getStatus() == Member.Status.GRACE_PERIOD && locked.getExpiresAt().isBefore(graceCutoff)))) {
                 locked.expire();
                 expiredAny = true;
             }

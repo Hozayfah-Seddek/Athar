@@ -17,6 +17,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import sa.cx.athar.dto.ApplicationRowDTO;
 import sa.cx.athar.dto.MemberDashboardDTO;
 import sa.cx.athar.dto.OnboardingDTO;
 import sa.cx.athar.dto.PaymentCheckoutDTO;
@@ -26,13 +27,16 @@ import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.Payment;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.OrganizationRepository;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -108,6 +112,9 @@ class MembershipExpiryIntegrationTest {
     private MembershipTierRepository tiers;
 
     @Autowired
+    private OrganizationRepository organizations;
+
+    @Autowired
     private MembershipService membershipService;
 
     @Autowired
@@ -140,6 +147,7 @@ class MembershipExpiryIntegrationTest {
     private void cleanDb() {
         txTemplate.executeWithoutResult(status -> {
             members.deleteAllInBatch();
+            organizations.deleteAllInBatch();
             tiers.deleteAllInBatch();
         });
     }
@@ -175,7 +183,7 @@ class MembershipExpiryIntegrationTest {
     void expireOverdue_preservesConcurrentRenewalCommittedBetweenSelectionAndExpiry() {
         Instant now = Instant.parse("2026-06-01T00:00:00Z");
         Member overdue = persistMember("ATH-00000011", "renew-race@athar.cx.sa", Member.Status.ACTIVE, now.minus(Duration.ofHours(1)));
-        Long id = overdue.getId();
+        UUID id = overdue.getId();
 
         AFTER_SELECT_OVERDUE.set(() -> {
             try {
@@ -196,7 +204,7 @@ class MembershipExpiryIntegrationTest {
     void expireOverdue_evictsKpisAfterCommit() {
         Instant now = Instant.parse("2026-06-01T00:00:00Z");
         Member overdue = persistMember("ATH-00000021", "post-commit@athar.cx.sa", Member.Status.ACTIVE, now.minus(Duration.ofHours(1)));
-        Long id = overdue.getId();
+        UUID id = overdue.getId();
 
         doAnswer(inv -> {
             Member committed = CompletableFuture.supplyAsync(
@@ -211,10 +219,27 @@ class MembershipExpiryIntegrationTest {
     }
 
     @Test
+    void expireOverdue_expiresGracePeriodOnlyAfterGraceWindow() {
+        Instant now = Instant.parse("2026-06-01T00:00:00Z");
+        Member withinGrace = persistMember("ATH-00000022", "within-grace@athar.cx.sa", Member.Status.GRACE_PERIOD,
+                now.minus(Duration.ofDays(10)));
+        Member pastGrace = persistMember("ATH-00000023", "past-grace@athar.cx.sa", Member.Status.GRACE_PERIOD,
+                now.minus(Duration.ofDays(31)));
+
+        membershipService.expireOverdue(now);
+
+        Member reloadedWithin = txTemplate.execute(tx -> members.findById(withinGrace.getId()).orElseThrow());
+        Member reloadedPast = txTemplate.execute(tx -> members.findById(pastGrace.getId()).orElseThrow());
+        assertThat(reloadedWithin.getStatus()).isEqualTo(Member.Status.GRACE_PERIOD);
+        assertThat(reloadedPast.getStatus()).isEqualTo(Member.Status.EXPIRED);
+        verify(kpis).evict();
+    }
+
+    @Test
     void renew_concurrentRenewalsBothExtendExpiry() throws Exception {
         Instant initialExpiry = Instant.now().plus(Duration.ofDays(30)).truncatedTo(ChronoUnit.MICROS);
         Member m = persistMember("ATH-00000031", "concurrent-renew@athar.cx.sa", Member.Status.ACTIVE, initialExpiry);
-        Long id = m.getId();
+        UUID id = m.getId();
 
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -246,7 +271,7 @@ class MembershipExpiryIntegrationTest {
     void renew_staleMemberInEnclosingTransactionThrowsVersionConflict() {
         Instant initialExpiry = Instant.now().plus(Duration.ofDays(30)).truncatedTo(ChronoUnit.MICROS);
         Member m = persistMember("ATH-00000041", "stale-renew@athar.cx.sa", Member.Status.ACTIVE, initialExpiry);
-        Long id = m.getId();
+        UUID id = m.getId();
 
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(tx -> {
             Member stale = members.findById(id).orElseThrow();
@@ -270,7 +295,7 @@ class MembershipExpiryIntegrationTest {
     void renew_dirtyStaleMemberVersionConflictPreventsOverwritingConcurrentRenewal() {
         Instant initialExpiry = Instant.now().plus(Duration.ofDays(30)).truncatedTo(ChronoUnit.MICROS);
         Member m = persistMember("ATH-00000051", "dirty-stale-renew@athar.cx.sa", Member.Status.ACTIVE, initialExpiry);
-        Long id = m.getId();
+        UUID id = m.getId();
 
         assertThatThrownBy(() -> txTemplate.executeWithoutResult(tx -> {
             Member stale = members.findById(id).orElseThrow();
@@ -305,16 +330,55 @@ class MembershipExpiryIntegrationTest {
         });
 
         OnboardingDTO req = new OnboardingDTO(
-                "سارة العتيبي", "Sara Al-Otaibi", "retry-502@athar.cx.sa", "0512345678", "StrongPass2026!", "GOLD");
+                "سارة", "العتيبي", "Sara", "Al-Otaibi",
+                "1012345678", "0512345678", LocalDate.of(1994, 5, 20), Member.Gender.FEMALE,
+                "retry-502@athar.cx.sa", "StrongPass2026!", true, true, false,
+                Member.AccountType.INDIVIDUAL, null, "GOLD");
 
         assertThatThrownBy(() -> membershipService.onboard(req))
                 .isInstanceOf(PaymentGatewayException.class);
         assertThat(members.existsByEmailIgnoreCase("retry-502@athar.cx.sa")).isFalse();
+        assertThat(members.existsByNationalId("1012345678")).isFalse();
 
         OnboardingDTO.Result retryResult = membershipService.onboard(req);
         assertThat(retryResult.status()).isEqualTo("PENDING_PAYMENT");
         assertThat(retryResult.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/retry");
         assertThat(members.existsByEmailIgnoreCase("retry-502@athar.cx.sa")).isTrue();
+    }
+
+    @Test
+    void onboard_companyAccount_rollsBackMemberAndOrganizationOnGatewayFailure_thenSucceeds() {
+        when(passwordEncoder.encode("StrongPass2026!")).thenReturn("{bcrypt}hashed");
+        AtomicInteger attempts = new AtomicInteger();
+        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN))).thenAnswer(inv -> {
+            if (attempts.incrementAndGet() == 1) {
+                throw new PaymentGatewayException("Tap returned 502");
+            }
+            return new PaymentCheckoutDTO("ref-co-1", "INITIATED", "https://checkout.tap.company/pay/co");
+        });
+
+        OnboardingDTO req = new OnboardingDTO(
+                "خالد", "الحربي", "Khalid", "Alharbi",
+                "1099887766", "0551234567", LocalDate.of(1989, 11, 2), Member.Gender.MALE,
+                "co-502@athar.cx.sa", "StrongPass2026!", true, true, true,
+                Member.AccountType.COMPANY,
+                new OnboardingDTO.CompanyInfo("شركة أثر", "7009988776", "خالد الحربي", "0551234567"),
+                "GOLD");
+
+        assertThatThrownBy(() -> membershipService.onboard(req))
+                .isInstanceOf(PaymentGatewayException.class);
+        assertThat(members.existsByEmailIgnoreCase("co-502@athar.cx.sa")).isFalse();
+        assertThat(organizations.existsByUnifiedNumber("7009988776")).isFalse();
+
+        OnboardingDTO.Result res = membershipService.onboard(req);
+        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(organizations.existsByUnifiedNumber("7009988776")).isTrue();
+
+        Member persisted = members.findByEmailIgnoreCase("co-502@athar.cx.sa").orElseThrow();
+        MemberDashboardDTO dash = MemberDashboardDTO.of(persisted);
+        ApplicationRowDTO row = ApplicationRowDTO.of(persisted);
+        assertThat(dash.fullNameAr()).isEqualTo("خالد الحربي");
+        assertThat(row.fullNameAr()).isEqualTo("خالد الحربي");
     }
 
     @Test

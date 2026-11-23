@@ -3,9 +3,10 @@ package sa.cx.athar.dto;
 import sa.cx.athar.model.SupportTicket;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /** Row in the staff ticket triage table. Every text field is Zero-PII (redacted question, derived summary). */
-public record TicketRowDTO(Long id, String department, String intent, String priority, String summaryAr,
+public record TicketRowDTO(UUID id, String department, String intent, String priority, String summaryAr,
                            String questionRedacted, String membershipNumber, String status, String staffNote,
                            Instant createdAt, Instant updatedAt) {
 

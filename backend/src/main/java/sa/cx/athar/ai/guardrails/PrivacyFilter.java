@@ -3,6 +3,9 @@ package sa.cx.athar.ai.guardrails;
 import org.springframework.stereotype.Component;
 import sa.cx.athar.ai.config.ConditionalOnAiEnabled;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -17,7 +20,11 @@ public class PrivacyFilter {
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
     private static final Pattern IBAN = Pattern.compile("(?i)\\bSA\\d{2}(?:\\s?\\d){20}\\b");
     private static final Pattern PHONE = Pattern.compile("(?<!\\d)(?:\\+?966|00966|0)5\\d{8}(?!\\d)");
-    private static final Pattern NATIONAL_ID = Pattern.compile("(?<!\\d)[12]\\d{9}(?!\\d)");
+    private static final Pattern NATIONAL_ID = Pattern.compile("(?<!\\d)[1234578](?:\\s*\\d){9}(?!\\d)");
+    private static final Pattern COMPLETE_DATE_TIME = Pattern.compile(
+            "(?<!\\d)(?:(?:19|20)\\d{2}[\\s./-]+(?:0?[1-9]|1[0-2])[\\s./-]+(?:0?[1-9]|[12]\\d|3[01])"
+            + "|(?:0?[1-9]|[12]\\d|3[01])[\\s./-]+(?:0?[1-9]|1[0-2])[\\s./-]+(?:19|20)\\d{2})"
+            + "\\s+(?:[01]?\\d|2[0-3])\\s*:\\s*[0-5]\\d(?:\\s*:\\s*[0-5]\\d)?(?!\\d)");
 
     public String redact(String text) {
         if (text == null) return "";
@@ -25,8 +32,28 @@ public class PrivacyFilter {
         s = EMAIL.matcher(s).replaceAll("[EMAIL]");
         s = IBAN.matcher(s).replaceAll("[IBAN]");
         s = PHONE.matcher(s).replaceAll("[PHONE]");
-        s = NATIONAL_ID.matcher(s).replaceAll("[NATIONAL_ID]");
-        return s;
+        return redactNationalIds(s);
+    }
+
+    private static String redactNationalIds(String s) {
+        Matcher dtMatcher = COMPLETE_DATE_TIME.matcher(s);
+        List<int[]> dateSpans = new ArrayList<>();
+        while (dtMatcher.find()) {
+            dateSpans.add(new int[]{dtMatcher.start(), dtMatcher.end()});
+        }
+        if (dateSpans.isEmpty()) {
+            return NATIONAL_ID.matcher(s).replaceAll("[NATIONAL_ID]");
+        }
+        return NATIONAL_ID.matcher(s).replaceAll(mr -> {
+            int start = mr.start();
+            int end = mr.end();
+            for (int[] span : dateSpans) {
+                if (start < span[1] && end > span[0]) {
+                    return mr.group();
+                }
+            }
+            return "[NATIONAL_ID]";
+        });
     }
 
     static String normaliseDigits(String s) {

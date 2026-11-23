@@ -13,7 +13,15 @@ class NoteRedactorTest {
         assertThat(NoteRedactor.redact("+966551234567 / sara@example.com"))
                 .isEqualTo("[PHONE] / [EMAIL]");
         assertThat(NoteRedactor.redact("هوية 1012345678")).isEqualTo("هوية [NATIONAL_ID]");
+        assertThat(NoteRedactor.redact("هوية 5000000009")).isEqualTo("هوية [NATIONAL_ID]");
         assertThat(NoteRedactor.redact("هوية 1023 456 781")).isEqualTo("هوية [NATIONAL_ID]");
+        assertThat(NoteRedactor.redact("هوية 1023   456   781")).isEqualTo("هوية [NATIONAL_ID]");
+        assertThat(NoteRedactor.redact("هوية 1012345678: 2026")).isEqualTo("هوية [NATIONAL_ID]: 2026");
+        assertThat(NoteRedactor.redact("هوية 1012345678 : 2026")).isEqualTo("هوية [NATIONAL_ID] : 2026");
+        assertThat(NoteRedactor.redact("هوية 1012345678 : 01")).isEqualTo("هوية [NATIONAL_ID] : 01");
+        assertThat(NoteRedactor.redact("هوية 1012345678: 05")).isEqualTo("هوية [NATIONAL_ID]: 05");
+        assertThat(NoteRedactor.redact("هوية 1023 456 781: 2026")).isEqualTo("هوية [NATIONAL_ID]: 2026");
+        assertThat(NoteRedactor.redact("هوية 1023 456 781 : 12")).isEqualTo("هوية [NATIONAL_ID] : 12");
         assertThat(NoteRedactor.redact("إقامة 2123 456 789 شكرا")).isEqualTo("إقامة [NATIONAL_ID] شكرا");
         // Numbers typed with spaces, dashes or dots are still phone numbers.
         assertThat(NoteRedactor.redact("جواله 055 123 4567")).isEqualTo("جواله [PHONE]");
@@ -43,5 +51,8 @@ class NoteRedactorTest {
         assertThat(NoteRedactor.redact("")).isEmpty();
         // Dates and times are not national IDs.
         assertThat(NoteRedactor.redact("الموعد 2026-11-22 10:00")).isEqualTo("الموعد 2026-11-22 10:00");
+        assertThat(NoteRedactor.redact("الموعد 2026 11 22 10:00")).isEqualTo("الموعد 2026 11 22 10:00");
+        assertThat(NoteRedactor.redact("الموعد 2026 11 22 10: 00")).isEqualTo("الموعد 2026 11 22 10: 00");
+        assertThat(NoteRedactor.redact("الموعد 2026 11 22 10 : 00")).isEqualTo("الموعد 2026 11 22 10 : 00");
     }
 }

@@ -3,42 +3,73 @@ import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } fr
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { OnboardingRequest, OnboardingResult, Tier } from '../../../core/models/athar.models';
+import {
+  AccountType,
+  Gender,
+  OnboardingRequest,
+  OnboardingResult,
+  Tier,
+} from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 
 const DEFAULT_TIERS: Tier[] = [
   {
-    id: 1,
+    id: '00000000-0000-0000-0000-000000000001',
     code: 'AFFILIATE',
     nameAr: 'منتسب',
     nameEn: 'Affiliate',
-    annualFeeHalalas: 0,
-    benefitsAr: 'نشرة شهرية، حضور الفعاليات العامة',
+    annualFeeHalalas: 25000,
+    benefitsAr:
+      'بطاقة عضوية المنتسب، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
   },
   {
-    id: 2,
+    id: '00000000-0000-0000-0000-000000000002',
     code: 'AMBASSADOR',
     nameAr: 'سفير',
     nameEn: 'Ambassador',
-    annualFeeHalalas: 30000,
-    benefitsAr: 'أولوية التسجيل في الورش، شارة سفير، فرص تطوع',
+    annualFeeHalalas: 75000,
+    benefitsAr:
+      'بطاقة عضوية السفير، الانضمام إلى أنشطة الجمعية وفعالياتها الحصرية، خصومات وعروض من شركاء الجمعية، ترحيب شخصي على وسائل التواصل الاجتماعي والبريد الإلكتروني وبوابة الجمعية',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
   },
   {
-    id: 3,
+    id: '00000000-0000-0000-0000-000000000003',
     code: 'SUPPORTER',
     nameAr: 'داعم',
     nameEn: 'Supporter',
-    annualFeeHalalas: 100000,
-    benefitsAr: 'جميع مزايا السفير، ظهور في تقرير الأثر السنوي، مقعد في اللقاء السنوي',
+    annualFeeHalalas: 10000000,
+    benefitsAr:
+      'بطاقة عضوية الداعم، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية، الحق في حضور الجمعية العمومية والتصويت فيها',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
   },
 ];
+
+const COMPLEX_PASSWORD_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,72}$/;
+const SAUDI_NATIONAL_ID_RE = /^[1234578]\d{9}$/;
+
+export function isValidSaudiNationalId(raw: string): boolean {
+  const id = raw.trim();
+  if (!SAUDI_NATIONAL_ID_RE.test(id)) {
+    return false;
+  }
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    const digit = id.charCodeAt(i) - 48;
+    if (i % 2 === 0) {
+      const doubled = digit * 2;
+      sum += doubled > 9 ? doubled - 9 : doubled;
+    } else {
+      sum += digit;
+    }
+  }
+  const expectedCheckDigit = (10 - (sum % 10)) % 10;
+  return id.charCodeAt(9) - 48 === expectedCheckDigit;
+}
 
 @Component({
   selector: 'athar-registration-wizard',
@@ -56,7 +87,7 @@ const DEFAULT_TIERS: Tier[] = [
         </p>
       </div>
 
-      <!-- Qistas-inspired Wizard Progress Stepper -->
+      <!-- Wizard Progress Stepper -->
       <nav aria-label="مراحل التسجيل" class="mt-6">
         <ol class="grid grid-cols-3 gap-2 text-center text-xs font-semibold">
           <li>
@@ -118,7 +149,7 @@ const DEFAULT_TIERS: Tier[] = [
         </ol>
       </nav>
 
-      <!-- Step 1: Personal Info -->
+      <!-- Step 1: Personal & Organization Info -->
       @if (step() === 1) {
         <form
           #step1Form
@@ -141,52 +172,179 @@ const DEFAULT_TIERS: Tier[] = [
             </div>
           }
 
-          <div>
-            <label for="reg-name-ar" class="block text-sm font-semibold text-slate-800">
-              الاسم الكامل بالعربية <span aria-hidden="true">*</span>
-            </label>
-            <span id="reg-name-ar-hint" class="mb-1 block text-xs text-slate-500">
-              يظهر هذا الاسم في الشهادة وبطاقة العضوية الرقمية.
-            </span>
-            <input
-              id="reg-name-ar"
-              name="fullNameAr"
-              type="text"
-              required
-              maxlength="160"
-              autocomplete="name"
-              aria-describedby="reg-name-ar-hint"
-              [ngModel]="fullNameAr()"
-              (ngModelChange)="fullNameAr.set($event)"
-              (input)="onFieldInput($event)"
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-            />
-            <div class="error-msg">
-              <span aria-hidden="true">✕</span> يرجى إدخال الاسم الكامل بالعربية.
+          <!-- Account Type -->
+          <fieldset class="space-y-2">
+            <legend class="text-sm font-semibold text-slate-800">
+              نوع التسجيل <span aria-hidden="true">*</span>
+            </legend>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label
+                class="flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-sm font-semibold transition"
+                [class.border-emerald-700]="accountType() === 'INDIVIDUAL'"
+                [class.bg-emerald-50]="accountType() === 'INDIVIDUAL'"
+                [class.border-slate-300]="accountType() !== 'INDIVIDUAL'"
+              >
+                <input
+                  type="radio"
+                  name="accountType"
+                  value="INDIVIDUAL"
+                  [checked]="accountType() === 'INDIVIDUAL'"
+                  (change)="accountType.set('INDIVIDUAL')"
+                  class="accent-emerald-700"
+                />
+                <span>فرد (عضوية شخصية)</span>
+              </label>
+              <label
+                class="flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-sm font-semibold transition"
+                [class.border-emerald-700]="accountType() === 'COMPANY'"
+                [class.bg-emerald-50]="accountType() === 'COMPANY'"
+                [class.border-slate-300]="accountType() !== 'COMPANY'"
+              >
+                <input
+                  type="radio"
+                  name="accountType"
+                  value="COMPANY"
+                  [checked]="accountType() === 'COMPANY'"
+                  (change)="accountType.set('COMPANY')"
+                  class="accent-emerald-700"
+                />
+                <span>شركة أو جهة</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- Arabic First & Last Name -->
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label for="reg-first-name-ar" class="block text-sm font-semibold text-slate-800">
+                الاسم الأول (بالعربية) <span aria-hidden="true">*</span>
+              </label>
+              <span id="reg-first-name-ar-hint" class="mb-1 block text-xs text-slate-500">
+                مثال: خالد
+              </span>
+              <input
+                id="reg-first-name-ar"
+                name="firstNameAr"
+                type="text"
+                required
+                maxlength="80"
+                autocomplete="given-name"
+                aria-describedby="reg-first-name-ar-hint"
+                [ngModel]="firstNameAr()"
+                (ngModelChange)="firstNameAr.set($event)"
+                (input)="onFieldInput($event)"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+              <div class="error-msg">
+                <span aria-hidden="true">✕</span> يرجى إدخال الاسم الأول بالعربية.
+              </div>
+            </div>
+
+            <div>
+              <label for="reg-last-name-ar" class="block text-sm font-semibold text-slate-800">
+                اسم العائلة (بالعربية) <span aria-hidden="true">*</span>
+              </label>
+              <span id="reg-last-name-ar-hint" class="mb-1 block text-xs text-slate-500">
+                مثال: الحربي — يظهر مع الاسم الأول في الشهادة.
+              </span>
+              <input
+                id="reg-last-name-ar"
+                name="lastNameAr"
+                type="text"
+                required
+                maxlength="80"
+                autocomplete="family-name"
+                aria-describedby="reg-last-name-ar-hint"
+                [ngModel]="lastNameAr()"
+                (ngModelChange)="lastNameAr.set($event)"
+                (input)="onFieldInput($event)"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+              <div class="error-msg">
+                <span aria-hidden="true">✕</span> يرجى إدخال اسم العائلة بالعربية.
+              </div>
             </div>
           </div>
 
-          <div>
-            <label for="reg-name-en" class="block text-sm font-semibold text-slate-800">
-              الاسم بالإنجليزية (اختياري)
-            </label>
-            <span id="reg-name-en-hint" class="mb-1 block text-xs text-slate-500">
-              مثال: Khalid Alharbi — يُستخدم اختيارياً في بطاقة لينكدإن.
-            </span>
-            <input
-              id="reg-name-en"
-              name="fullNameEn"
-              type="text"
-              dir="ltr"
-              maxlength="160"
-              autocomplete="name"
-              aria-describedby="reg-name-en-hint"
-              [ngModel]="fullNameEn()"
-              (ngModelChange)="fullNameEn.set($event)"
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-            />
+          <!-- English First & Last Name (Optional) -->
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label for="reg-first-name-en" class="block text-sm font-semibold text-slate-800">
+                الاسم الأول بالإنجليزية (اختياري)
+              </label>
+              <span id="reg-first-name-en-hint" class="mb-1 block text-xs text-slate-500">
+                مثال: Khalid — لبطاقة لينكدإن
+              </span>
+              <input
+                id="reg-first-name-en"
+                name="firstNameEn"
+                type="text"
+                dir="ltr"
+                maxlength="80"
+                autocomplete="given-name"
+                aria-describedby="reg-first-name-en-hint"
+                [ngModel]="firstNameEn()"
+                (ngModelChange)="firstNameEn.set($event)"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label for="reg-last-name-en" class="block text-sm font-semibold text-slate-800">
+                اسم العائلة بالإنجليزية (اختياري)
+              </label>
+              <span id="reg-last-name-en-hint" class="mb-1 block text-xs text-slate-500">
+                مثال: Alharbi
+              </span>
+              <input
+                id="reg-last-name-en"
+                name="lastNameEn"
+                type="text"
+                dir="ltr"
+                maxlength="80"
+                autocomplete="family-name"
+                aria-describedby="reg-last-name-en-hint"
+                [ngModel]="lastNameEn()"
+                (ngModelChange)="lastNameEn.set($event)"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+            </div>
           </div>
 
+          <!-- National ID (Mandatory) -->
+          <div>
+            <label for="reg-national-id" class="block text-sm font-semibold text-slate-800">
+              رقم الهوية الوطنية أو الإقامة <span aria-hidden="true">*</span>
+            </label>
+            <span id="reg-national-id-hint" class="mb-1 block text-xs text-slate-500">
+              10 أرقام تبدأ بـ 1–5 أو 7 أو 8 — مطلوب لتوثيق العضوية لدى الجمعية ولا يظهر للعامة.
+            </span>
+            <input
+              id="reg-national-id"
+              name="nationalId"
+              type="text"
+              dir="ltr"
+              required
+              inputmode="numeric"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              pattern="^[1234578]\\d{9}$"
+              maxlength="10"
+              aria-describedby="reg-national-id-hint reg-national-id-error"
+              [ngModel]="nationalId()"
+              (ngModelChange)="nationalId.set($event)"
+              (input)="onFieldInput($event)"
+              (blur)="onFieldBlur($event)"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+            />
+            <div id="reg-national-id-error" class="error-msg" aria-live="polite">
+              <span aria-hidden="true">✕</span> {{ nationalIdErrorMsg() }}
+            </div>
+          </div>
+
+          <!-- Email & Phone -->
           <div class="grid gap-5 sm:grid-cols-2">
             <div>
               <label for="reg-email" class="block text-sm font-semibold text-slate-800">
@@ -220,7 +378,7 @@ const DEFAULT_TIERS: Tier[] = [
 
             <div>
               <label for="reg-phone" class="block text-sm font-semibold text-slate-800">
-                رقم الجوال السعودي <span aria-hidden="true">*</span>
+                رقم الجوال (+966) <span aria-hidden="true">*</span>
               </label>
               <span id="reg-phone-hint" class="mb-1 block text-xs text-slate-500">
                 الصيغة: 05XXXXXXXX أو +9665XXXXXXXX
@@ -249,71 +407,280 @@ const DEFAULT_TIERS: Tier[] = [
             </div>
           </div>
 
-          <div>
-            <label for="reg-national-id" class="block text-sm font-semibold text-slate-800">
-              رقم الهوية الوطنية أو الإقامة (اختياري)
-            </label>
-            <span id="reg-national-id-hint" class="mb-1 block text-xs text-slate-500">
-              اختياري — 10 أرقام تبدأ بـ 1 أو 2 (يُفحص التنسيق فقط ولا يُرسل أو يُخزّن).
-            </span>
-            <input
-              id="reg-national-id"
-              name="nationalId"
-              type="text"
-              dir="ltr"
-              inputmode="numeric"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="none"
-              spellcheck="false"
-              pattern="^[12]\\d{9}$"
-              maxlength="10"
-              aria-describedby="reg-national-id-hint"
-              [ngModel]="nationalId()"
-              (ngModelChange)="nationalId.set($event)"
-              (input)="onFieldInput($event)"
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-            />
-            <div class="error-msg">
-              <span aria-hidden="true">✕</span> أدخل رقم هوية وطنية أو إقامة صحيحاً (10 أرقام تبدأ بـ 1 أو 2).
+          <!-- Birth Date & Gender -->
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label for="reg-birth-date" class="block text-sm font-semibold text-slate-800">
+                تاريخ الميلاد <span aria-hidden="true">*</span>
+              </label>
+              <span id="reg-birth-date-hint" class="mb-1 block text-xs text-slate-500">
+                بالتقويم الميلادي
+              </span>
+              <input
+                id="reg-birth-date"
+                name="birthDate"
+                type="date"
+                dir="ltr"
+                required
+                [max]="maxBirthDate"
+                autocomplete="bday"
+                aria-describedby="reg-birth-date-hint"
+                [ngModel]="birthDate()"
+                (ngModelChange)="birthDate.set($event)"
+                (input)="onFieldInput($event)"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+              <div class="error-msg">
+                <span aria-hidden="true">✕</span> يرجى إدخال تاريخ ميلاد صحيح.
+              </div>
+            </div>
+
+            <div>
+              <label for="reg-gender" class="block text-sm font-semibold text-slate-800">
+                الجنس (اختياري)
+              </label>
+              <span id="reg-gender-hint" class="mb-1 block text-xs text-slate-500">
+                يساعد الجمعية في تخصيص المبادرات
+              </span>
+              <select
+                id="reg-gender"
+                name="gender"
+                aria-describedby="reg-gender-hint"
+                [ngModel]="gender()"
+                (ngModelChange)="gender.set($event)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+              >
+                <option value="">غير محدد</option>
+                <option value="MALE">ذكر</option>
+                <option value="FEMALE">أنثى</option>
+              </select>
             </div>
           </div>
 
-          <div>
-            <div class="flex items-center justify-between">
-              <label for="reg-password" class="block text-sm font-semibold text-slate-800">
-                كلمة المرور <span aria-hidden="true">*</span>
-              </label>
-              <button
-                type="button"
-                [attr.aria-pressed]="showPassword()"
-                (click)="showPassword.set(!showPassword())"
-                class="text-xs font-semibold text-emerald-700 hover:underline"
-              >
-                {{ showPassword() ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور' }}
-              </button>
+          <!-- Conditional Company Details -->
+          @if (accountType() === 'COMPANY') {
+            <fieldset class="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+              <legend class="px-1 text-sm font-bold text-emerald-950">بيانات الشركة أو الجهة</legend>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label for="reg-company-name" class="block text-sm font-semibold text-slate-800">
+                    اسم الشركة / الجهة <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="reg-company-name"
+                    name="companyName"
+                    type="text"
+                    required
+                    maxlength="200"
+                    autocomplete="organization"
+                    [ngModel]="companyName()"
+                    (ngModelChange)="companyName.set($event)"
+                    (input)="onFieldInput($event)"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                  />
+                  <div class="error-msg">
+                    <span aria-hidden="true">✕</span> يرجى إدخال اسم الشركة أو الجهة.
+                  </div>
+                </div>
+
+                <div>
+                  <label for="reg-unified-number" class="block text-sm font-semibold text-slate-800">
+                    الرقم الموحد (10 أرقام) <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="reg-unified-number"
+                    name="unifiedNumber"
+                    type="text"
+                    dir="ltr"
+                    required
+                    inputmode="numeric"
+                    pattern="^\\d{10}$"
+                    maxlength="10"
+                    [ngModel]="unifiedNumber()"
+                    (ngModelChange)="unifiedNumber.set($event)"
+                    (input)="onFieldInput($event)"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                  />
+                  <div class="error-msg">
+                    <span aria-hidden="true">✕</span> أدخل الرقم الموحد المكون من 10 أرقام.
+                  </div>
+                </div>
+
+                <div>
+                  <label for="reg-rep-name" class="block text-sm font-semibold text-slate-800">
+                    اسم الممثل <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="reg-rep-name"
+                    name="representativeName"
+                    type="text"
+                    required
+                    maxlength="160"
+                    [ngModel]="representativeName()"
+                    (ngModelChange)="representativeName.set($event)"
+                    (input)="onFieldInput($event)"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                  />
+                  <div class="error-msg">
+                    <span aria-hidden="true">✕</span> يرجى إدخال اسم ممثل الجهة.
+                  </div>
+                </div>
+
+                <div>
+                  <label for="reg-rep-mobile" class="block text-sm font-semibold text-slate-800">
+                    رقم جوال الممثل (+966) <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="reg-rep-mobile"
+                    name="representativeMobile"
+                    type="tel"
+                    dir="ltr"
+                    required
+                    inputmode="tel"
+                    pattern="^(\\+9665|05)\\d{8}$"
+                    [ngModel]="representativeMobile()"
+                    (ngModelChange)="representativeMobile.set($event)"
+                    (input)="onFieldInput($event)"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                  />
+                  <div class="error-msg">
+                    <span aria-hidden="true">✕</span> أدخل رقم جوال سعودي صحيحاً للممثل.
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+          }
+
+          <!-- Password & Confirm Password -->
+          <div class="space-y-4">
+            <div>
+              <div class="flex items-center justify-between">
+                <label for="reg-password" class="block text-sm font-semibold text-slate-800">
+                  كلمة المرور <span aria-hidden="true">*</span>
+                </label>
+                <button
+                  type="button"
+                  [attr.aria-pressed]="showPassword()"
+                  (click)="showPassword.set(!showPassword())"
+                  class="text-xs font-semibold text-emerald-700 hover:underline"
+                >
+                  {{ showPassword() ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور' }}
+                </button>
+              </div>
+              <ul id="reg-password-rules" class="mb-1.5 mt-1 grid gap-1 text-xs sm:grid-cols-2">
+                <li [class]="pwMinLen() ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
+                  {{ pwMinLen() ? '✓' : '•' }} 8 أحرف على الأقل
+                </li>
+                <li [class]="pwHasUpper() ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
+                  {{ pwHasUpper() ? '✓' : '•' }} حرف إنجليزي كبير (A-Z)
+                </li>
+                <li [class]="pwHasLower() ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
+                  {{ pwHasLower() ? '✓' : '•' }} حرف إنجليزي صغير (a-z)
+                </li>
+                <li [class]="pwHasDigitAndSymbol() ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
+                  {{ pwHasDigitAndSymbol() ? '✓' : '•' }} رقم (0-9) ورمز خاص (!&#64;#$)
+                </li>
+              </ul>
+              <input
+                id="reg-password"
+                name="password"
+                [type]="showPassword() ? 'text' : 'password'"
+                required
+                minlength="8"
+                maxlength="72"
+                autocomplete="new-password"
+                aria-describedby="reg-password-rules"
+                [ngModel]="password()"
+                (ngModelChange)="password.set($event)"
+                (input)="onFieldInput($event)"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+              <div class="error-msg">
+                <span aria-hidden="true">✕</span> كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف كبير وصغير ورقم ورمز خاص.
+              </div>
             </div>
-            <ul id="reg-password-rules" class="mb-1.5 list-disc ps-5 text-xs text-slate-500">
-              <li>10 أحرف على الأقل (حتى 72 حرفاً)</li>
-            </ul>
-            <input
-              id="reg-password"
-              name="password"
-              [type]="showPassword() ? 'text' : 'password'"
-              required
-              minlength="10"
-              maxlength="72"
-              autocomplete="new-password"
-              aria-describedby="reg-password-rules"
-              [ngModel]="password()"
-              (ngModelChange)="password.set($event)"
-              (input)="onFieldInput($event)"
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-            />
-            <div class="error-msg">
-              <span aria-hidden="true">✕</span> يجب أن تكون كلمة المرور 10 أحرف على الأقل.
+
+            <div>
+              <label for="reg-confirm-password" class="block text-sm font-semibold text-slate-800">
+                تأكيد كلمة المرور <span aria-hidden="true">*</span>
+              </label>
+              <input
+                id="reg-confirm-password"
+                name="confirmPassword"
+                [type]="showPassword() ? 'text' : 'password'"
+                required
+                maxlength="72"
+                autocomplete="new-password"
+                [ngModel]="confirmPassword()"
+                (ngModelChange)="confirmPassword.set($event)"
+                (input)="onFieldInput($event)"
+                class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+              />
+              <div class="error-msg">
+                <span aria-hidden="true">✕</span> كلمتا المرور غير متطابقتين.
+              </div>
             </div>
           </div>
+
+          <!-- Privacy, Terms & Newsletter Checkboxes -->
+          <fieldset class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <legend class="px-1 text-sm font-bold text-slate-900">الموافقات والتواصل</legend>
+            <div>
+              <label class="flex cursor-pointer items-start gap-2.5 text-sm text-slate-800">
+                <input
+                  id="reg-agree-privacy"
+                  name="agreedPrivacy"
+                  type="checkbox"
+                  required
+                  [ngModel]="agreedPrivacy()"
+                  (ngModelChange)="agreedPrivacy.set($event)"
+                  (change)="onFieldInput($event)"
+                  class="mt-1 h-4 w-4 accent-emerald-700"
+                />
+                <span>أوافق على سياسة الأمان والخصوصية وحماية البيانات <span aria-hidden="true">*</span></span>
+              </label>
+              @if (step1Submitted() && !agreedPrivacy()) {
+                <p class="mt-1 text-xs font-medium text-red-700">
+                  <span aria-hidden="true">✕</span> يجب الموافقة على سياسة الأمان والخصوصية للمتابعة.
+                </p>
+              }
+            </div>
+
+            <div>
+              <label class="flex cursor-pointer items-start gap-2.5 text-sm text-slate-800">
+                <input
+                  id="reg-agree-terms"
+                  name="agreedTerms"
+                  type="checkbox"
+                  required
+                  [ngModel]="agreedTerms()"
+                  (ngModelChange)="agreedTerms.set($event)"
+                  (change)="onFieldInput($event)"
+                  class="mt-1 h-4 w-4 accent-emerald-700"
+                />
+                <span>أوافق على الشروط والأحكام ولوائح جمعية تجربة العميل السعودية <span aria-hidden="true">*</span></span>
+              </label>
+              @if (step1Submitted() && !agreedTerms()) {
+                <p class="mt-1 text-xs font-medium text-red-700">
+                  <span aria-hidden="true">✕</span> يجب الموافقة على الشروط والأحكام للمتابعة.
+                </p>
+              }
+            </div>
+
+            <div>
+              <label class="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
+                <input
+                  id="reg-newsletter"
+                  name="newsletterOptIn"
+                  type="checkbox"
+                  [ngModel]="newsletterOptIn()"
+                  (ngModelChange)="newsletterOptIn.set($event)"
+                  class="mt-1 h-4 w-4 accent-emerald-700"
+                />
+                <span>أرغب بالاشتراك في النشرة الإخبارية وفعاليات الجمعية (اختياري)</span>
+              </label>
+            </div>
+          </fieldset>
 
           <button
             type="submit"
@@ -324,7 +691,7 @@ const DEFAULT_TIERS: Tier[] = [
         </form>
       }
 
-      <!-- Step 2: Qistas-inspired Tier Selection Cards & Review Summary -->
+      <!-- Step 2: Tier Selection Cards & Review Summary -->
       @if (step() === 2) {
         <form
           (submit)="submitRegistration($event)"
@@ -402,7 +769,7 @@ const DEFAULT_TIERS: Tier[] = [
             }
           </fieldset>
 
-          <!-- Qistas-style Applicant & Order Review Summary -->
+          <!-- Applicant & Order Review Summary -->
           <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div class="flex items-center justify-between border-b border-slate-200 pb-2">
               <h3 class="text-sm font-bold text-slate-900">ملخص الطلب</h3>
@@ -418,7 +785,17 @@ const DEFAULT_TIERS: Tier[] = [
             <dl class="mt-3 grid gap-2 text-xs sm:grid-cols-2">
               <div>
                 <dt class="text-slate-500">المتقدم</dt>
-                <dd class="font-semibold text-slate-900">{{ fullNameAr() }}</dd>
+                <dd class="font-semibold text-slate-900">{{ fullNameArDisplay() }}</dd>
+              </div>
+              <div>
+                <dt class="text-slate-500">نوع العضوية</dt>
+                <dd class="font-semibold text-slate-900">
+                  @if (accountType() === 'COMPANY') {
+                    شركة: {{ companyName() }} ({{ unifiedNumber() }})
+                  } @else {
+                    فردية
+                  }
+                </dd>
               </div>
               <div>
                 <dt class="text-slate-500">البريد الإلكتروني</dt>
@@ -428,7 +805,7 @@ const DEFAULT_TIERS: Tier[] = [
                 <dt class="text-slate-500">رقم الجوال</dt>
                 <dd class="font-mono text-slate-900" dir="ltr">{{ phone() }}</dd>
               </div>
-              <div>
+              <div class="sm:col-span-2">
                 <dt class="text-slate-500">الرسوم السنوية</dt>
                 <dd class="font-bold text-emerald-800">
                   @if (selectedTierObj(); as tier) {
@@ -587,22 +964,64 @@ export class RegistrationWizardComponent implements OnInit {
   private readonly step2Heading = viewChild<ElementRef<HTMLElement>>('step2Heading');
   private readonly step3Heading = viewChild<ElementRef<HTMLElement>>('step3Heading');
 
+  protected readonly maxBirthDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
   protected readonly step = signal<1 | 2 | 3>(1);
   protected readonly tiers = signal<Tier[]>(DEFAULT_TIERS);
   protected readonly selectedTier = signal('AMBASSADOR');
   protected readonly submittedTier = signal<Tier | null>(null);
   protected readonly submitting = signal(false);
+  protected readonly step1Submitted = signal(false);
   protected readonly errorMsg = signal<string | null>(null);
   protected readonly result = signal<OnboardingResult | null>(null);
   private tierTouched = false;
 
-  protected readonly fullNameAr = signal('');
-  protected readonly fullNameEn = signal('');
+  protected readonly accountType = signal<AccountType>('INDIVIDUAL');
+  protected readonly firstNameAr = signal('');
+  protected readonly lastNameAr = signal('');
+  protected readonly firstNameEn = signal('');
+  protected readonly lastNameEn = signal('');
+  protected readonly nationalId = signal('');
   protected readonly email = signal('');
   protected readonly phone = signal('');
-  protected readonly nationalId = signal('');
+  protected readonly birthDate = signal('');
+  protected readonly gender = signal<Gender | ''>('');
   protected readonly password = signal('');
+  protected readonly confirmPassword = signal('');
   protected readonly showPassword = signal(false);
+  protected readonly agreedPrivacy = signal(false);
+  protected readonly agreedTerms = signal(false);
+  protected readonly newsletterOptIn = signal(false);
+
+  protected readonly companyName = signal('');
+  protected readonly unifiedNumber = signal('');
+  protected readonly representativeName = signal('');
+  protected readonly representativeMobile = signal('');
+
+  protected readonly pwMinLen = computed(() => this.password().length >= 8);
+  protected readonly pwHasUpper = computed(() => /[A-Z]/.test(this.password()));
+  protected readonly pwHasLower = computed(() => /[a-z]/.test(this.password()));
+  protected readonly pwHasDigitAndSymbol = computed(
+    () => /\d/.test(this.password()) && /[^A-Za-z0-9\s]/.test(this.password()),
+  );
+
+  protected readonly nationalIdErrorMsg = computed(() => {
+    const val = this.nationalId().trim();
+    if (val.length === 0) {
+      return 'يرجى إدخال رقم الهوية الوطنية أو الإقامة (10 أرقام تبدأ بـ 1–5 أو 7 أو 8).';
+    }
+    if (!/^[1234578]/.test(val)) {
+      return 'رقم الهوية غير صالح؛ يجب أن يبدأ بـ 1–5 أو 7 أو 8. يرجى مراجعة الرقم والتأكد من صحته.';
+    }
+    if (SAUDI_NATIONAL_ID_RE.test(val) && !isValidSaudiNationalId(val)) {
+      return 'رقم الهوية غير صحيح وفق معادلة التحقق. يرجى مراجعة الرقم والتأكد من إدخاله بشكل صحيح.';
+    }
+    return 'رقم الهوية غير صالح (10 أرقام تبدأ بـ 1–5 أو 7 أو 8). يرجى مراجعة الرقم والتأكد من صحته.';
+  });
+
+  protected readonly fullNameArDisplay = computed(() =>
+    `${this.firstNameAr().trim()} ${this.lastNameAr().trim()}`.trim(),
+  );
 
   protected readonly selectedTierObj = computed<Tier | undefined>(
     () => this.tiers().find((t) => t.code === this.selectedTier()),
@@ -669,8 +1088,37 @@ export class RegistrationWizardComponent implements OnInit {
   private syncPasswordValidity(el: HTMLInputElement): void {
     if (el.value.length === 0) {
       el.setCustomValidity('');
-    } else if (el.value.trim().length === 0 || el.value.length < 10 || el.value.length > 72) {
-      el.setCustomValidity('يجب أن تكون كلمة المرور بين 10 و72 حرفاً.');
+    } else if (!COMPLEX_PASSWORD_RE.test(el.value)) {
+      el.setCustomValidity(
+        'كلمة المرور يجب أن تكون 8–72 حرفاً وتحتوي على حرف كبير وصغير ورقم ورمز خاص.',
+      );
+    } else {
+      el.setCustomValidity('');
+    }
+  }
+
+  private syncConfirmPasswordValidity(el: HTMLInputElement): void {
+    if (el.value.length === 0) {
+      el.setCustomValidity('');
+    } else if (el.value !== this.password()) {
+      el.setCustomValidity('كلمتا المرور غير متطابقتين.');
+    } else {
+      el.setCustomValidity('');
+    }
+  }
+
+  private syncNationalIdValidity(el: HTMLInputElement): void {
+    const val = el.value.trim();
+    if (val.length === 0) {
+      el.setCustomValidity('');
+    } else if (!/^[1234578]/.test(val)) {
+      el.setCustomValidity(
+        'رقم الهوية غير صالح؛ يجب أن يبدأ بـ 1–5 أو 7 أو 8. يرجى مراجعة الرقم والتأكد من صحته.',
+      );
+    } else if (SAUDI_NATIONAL_ID_RE.test(val) && !isValidSaudiNationalId(val)) {
+      el.setCustomValidity(
+        'رقم الهوية غير صحيح وفق معادلة التحقق. يرجى مراجعة الرقم والتأكد من إدخاله بشكل صحيح.',
+      );
     } else {
       el.setCustomValidity('');
     }
@@ -678,24 +1126,73 @@ export class RegistrationWizardComponent implements OnInit {
 
   protected onFieldInput(event: Event): void {
     const el = event.target as HTMLInputElement;
+    if (el.name === 'nationalId') {
+      this.syncNationalIdValidity(el);
+      const val = el.value.trim();
+      const immediateInvalid =
+        (val.length > 0 && !/^[1234578]/.test(val)) || (val.length === 10 && !el.validity.valid);
+      if (immediateInvalid) {
+        el.classList.add('user-invalid-fallback');
+        el.setAttribute('aria-invalid', 'true');
+      } else if (
+        el.validity.valid ||
+        (!this.step1Submitted() && val.length < 10 && /^[1234578]\d*$/.test(val))
+      ) {
+        el.classList.remove('user-invalid-fallback');
+        el.removeAttribute('aria-invalid');
+      }
+      return;
+    }
     if (el.name === 'password') {
       this.syncPasswordValidity(el);
+      const confirmEl = el.form?.querySelector<HTMLInputElement>('#reg-confirm-password');
+      if (confirmEl) {
+        this.syncConfirmPasswordValidity(confirmEl);
+        if (confirmEl.value.length > 0) {
+          confirmEl.classList.toggle('user-invalid-fallback', !confirmEl.validity.valid);
+        }
+      }
+    } else if (el.name === 'confirmPassword') {
+      this.syncConfirmPasswordValidity(el);
     }
     if (el.validity.valid) {
       el.classList.remove('user-invalid-fallback');
+      el.removeAttribute('aria-invalid');
+    }
+  }
+
+  protected onFieldBlur(event: Event): void {
+    const el = event.target as HTMLInputElement;
+    if (el.name === 'nationalId') {
+      this.syncNationalIdValidity(el);
+      if (el.value.trim().length > 0 && !el.validity.valid) {
+        el.classList.add('user-invalid-fallback');
+        el.setAttribute('aria-invalid', 'true');
+      }
     }
   }
 
   protected continueToTierStep(event: Event, formEl: HTMLFormElement): void {
     event.preventDefault();
     this.errorMsg.set(null);
+    this.step1Submitted.set(true);
 
     const controls = Array.from(formEl.querySelectorAll<HTMLInputElement>('input'));
     for (const el of controls) {
-      if (el.name === 'password') {
+      if (el.name === 'nationalId') {
+        this.syncNationalIdValidity(el);
+      } else if (el.name === 'password') {
         this.syncPasswordValidity(el);
+      } else if (el.name === 'confirmPassword') {
+        this.syncConfirmPasswordValidity(el);
       }
-      el.classList.toggle('user-invalid-fallback', !el.validity.valid);
+      const invalid = !el.validity.valid;
+      el.classList.toggle('user-invalid-fallback', invalid);
+      if (invalid) {
+        el.setAttribute('aria-invalid', 'true');
+      } else {
+        el.removeAttribute('aria-invalid');
+      }
     }
     const firstInvalid = controls.find((el) => !el.validity.valid);
     if (firstInvalid) {
@@ -727,12 +1224,31 @@ export class RegistrationWizardComponent implements OnInit {
       return;
     }
 
+    const type = this.accountType();
     const payload: OnboardingRequest = {
-      fullNameAr: this.fullNameAr().trim(),
-      fullNameEn: this.fullNameEn().trim() || undefined,
-      email: this.email().trim(),
+      firstNameAr: this.firstNameAr().trim(),
+      lastNameAr: this.lastNameAr().trim(),
+      firstNameEn: this.firstNameEn().trim() || undefined,
+      lastNameEn: this.lastNameEn().trim() || undefined,
+      nationalId: this.nationalId().trim(),
       phone: this.phone().trim(),
+      birthDate: this.birthDate(),
+      gender: this.gender() || null,
+      email: this.email().trim(),
       password: this.password(),
+      agreedPrivacy: this.agreedPrivacy(),
+      agreedTerms: this.agreedTerms(),
+      newsletterOptIn: this.newsletterOptIn(),
+      accountType: type,
+      company:
+        type === 'COMPANY'
+          ? {
+              companyName: this.companyName().trim(),
+              unifiedNumber: this.unifiedNumber().trim(),
+              representativeName: this.representativeName().trim(),
+              representativeMobile: this.representativeMobile().trim(),
+            }
+          : undefined,
       tierCode: tierSnapshot.code,
     };
 
@@ -801,16 +1317,23 @@ export class RegistrationWizardComponent implements OnInit {
 
   private mapError(err: unknown): string {
     if (err instanceof HttpErrorResponse) {
+      const detail = String((err.error as { detail?: string } | null)?.detail ?? '');
       if (err.status === 409) {
+        if (detail.includes('National ID')) {
+          return 'رقم الهوية الوطنية أو الإقامة مسجل مسبقاً في النظام.';
+        }
+        if (detail.includes('unified number')) {
+          return 'الرقم الموحد للمنشأة مسجل مسبقاً في النظام.';
+        }
         return 'البريد الإلكتروني مسجل مسبقاً. يمكنك تسجيل الدخول أو استخدام بريد آخر.';
       }
       if (err.status === 502) {
         return 'بوابة الدفع غير متاحة حالياً. يرجى المحاولة مرة أخرى لاحقاً.';
       }
       if (err.status === 400) {
-        return 'يرجى التحقق من صحة البيانات المدخلة (الاسم، البريد، الجوال، الفئة).';
+        return 'يرجى التحقق من صحة البيانات المدخلة (الاسم، الهوية، البريد، الجوال، كلمة المرور، الموافقات).';
       }
     }
-    return 'تعذر إتمام التسجيل. تحقق من عدم تكرار البريد الإلكتروني وصحة البيانات.';
+    return 'تعذر إتمام التسجيل. تحقق من عدم تكرار البريد الإلكتروني أو رقم الهوية وصحة البيانات.';
   }
 }

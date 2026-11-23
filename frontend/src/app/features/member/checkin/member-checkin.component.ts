@@ -82,9 +82,9 @@ export class MemberCheckInComponent implements OnInit {
 
   private async checkIn(): Promise<void> {
     const params = this.route.snapshot.queryParamMap;
-    const activityId = Number(params.get('a'));
+    const activityId = params.get('a')?.trim() ?? '';
     const token = params.get('t') ?? '';
-    if (!Number.isInteger(activityId) || activityId <= 0 || !token) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activityId) || !token) {
       this.state.set({ kind: 'error', message: 'الرابط غير مكتمل. امسح رمز الفعالية المعروض على الشاشة مرة أخرى.' });
       return;
     }

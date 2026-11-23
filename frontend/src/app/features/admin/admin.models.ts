@@ -1,6 +1,6 @@
 /** Admin-only API shapes (mirror of the backend DTOs under sa.cx.athar.dto). */
 
-export type MemberStatus = 'PENDING_PAYMENT' | 'ACTIVE' | 'EXPIRED' | 'SUSPENDED';
+export type MemberStatus = 'PENDING_PAYMENT' | 'ACTIVE' | 'GRACE_PERIOD' | 'EXPIRED' | 'SUSPENDED';
 export type TierStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type TierVisibility = 'PUBLIC' | 'PRIVATE';
 export type ActivityType = 'EVENT' | 'WORKSHOP' | 'VOLUNTEER';
@@ -37,7 +37,7 @@ export interface AdminKpis {
 }
 
 export interface ApplicationRow {
-  id: number;
+  id: string;
   membershipNumber: string;
   fullNameAr: string;
   email: string;
@@ -59,7 +59,7 @@ export interface Page<T> {
 }
 
 export interface AdminTier {
-  id: number;
+  id: string;
   code: string;
   nameAr: string;
   nameEn: string;
@@ -86,7 +86,7 @@ export interface TierCreate {
 }
 
 export interface AdminActivity {
-  id: number;
+  id: string;
   titleAr: string;
   type: ActivityType;
   startsAt: string;
@@ -124,7 +124,7 @@ export interface CheckInResult {
  * UI falls back to "غير محدد" / normal priority instead of crashing.
  */
 export interface TicketRow {
-  id: number;
+  id: string;
   department: Department | null;
   intent: string;
   priority: TicketPriority | null;
@@ -150,7 +150,7 @@ export interface BylawSummary {
 
 /** Rotating attendance code for the activity QR (GET /api/admin/activities/{id}/checkin-code). */
 export interface CheckInCode {
-  activityId: number;
+  activityId: string;
   token: string;
   expiresAt: string;
   /** Milliseconds until the next code, measured on the server (immune to a wrong device clock). */

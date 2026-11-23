@@ -175,7 +175,7 @@ export class AdminTicketsComponent implements OnInit {
   protected readonly dialogError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   /** Tickets with an update in flight: one update per ticket at a time, so a later click cannot be overtaken. */
-  private readonly busyIds = signal<ReadonlySet<number>>(new Set());
+  private readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
   /** High priority first, then oldest first inside the same priority (first in, first served). */
   protected readonly sorted = computed(() =>
@@ -201,7 +201,7 @@ export class AdminTicketsComponent implements OnInit {
     void this.load();
   }
 
-  protected isBusy(id: number): boolean {
+  protected isBusy(id: string): boolean {
     return this.busyIds().has(id);
   }
 

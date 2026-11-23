@@ -8,8 +8,9 @@ import sa.cx.athar.model.Payment;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-public interface PaymentRepository extends JpaRepository<Payment, Long> {
+public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Payment> findByTapChargeId(String tapChargeId);

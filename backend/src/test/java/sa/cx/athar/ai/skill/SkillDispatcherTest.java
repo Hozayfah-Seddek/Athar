@@ -17,6 +17,8 @@ import sa.cx.athar.ai.skill.annotation.RequiresRole;
 import sa.cx.athar.model.SupportTicket.Department;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -130,12 +132,13 @@ class SkillDispatcherTest {
 
         IntentClassificationDTO dto = new IntentClassificationDTO(
                 Intent.MEMBER_VERIFICATION, Department.MEMBERSHIP, "تحقق من ATH-00001001");
+        UUID ticketId = UUID.fromString("00000000-0000-0000-0000-000000000042");
         when(classifier.classify(any())).thenReturn(dto);
-        when(handoff.open(dto)).thenReturn(42L);
+        when(handoff.open(dto)).thenReturn(ticketId);
 
         ChatResponseDTO response = faultyDispatcher.dispatch("تحقق من ATH-00001001", null);
 
-        assertThat(response.handoffTicketId()).isEqualTo(42L);
+        assertThat(response.handoffTicketId()).isEqualTo(ticketId);
         assertThat(response.answer()).isEqualTo(BylawRagSkill.HANDOFF_MSG);
     }
 

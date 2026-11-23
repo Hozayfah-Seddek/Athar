@@ -38,7 +38,7 @@ export class AdminApiService {
     return firstValueFrom(this.http.get<Page<ApplicationRow>>('/api/admin/applications', { params }));
   }
 
-  applicationAction(id: number, action: 'suspend' | 'reinstate'): Promise<ApplicationRow> {
+  applicationAction(id: string, action: 'suspend' | 'reinstate'): Promise<ApplicationRow> {
     return firstValueFrom(this.http.post<ApplicationRow>(`/api/admin/applications/${id}/${action}`, {}));
   }
 
@@ -50,7 +50,7 @@ export class AdminApiService {
     return firstValueFrom(this.http.post<AdminTier>('/api/admin/tiers', req));
   }
 
-  updateTier(id: number, req: TierUpdate): Promise<AdminTier> {
+  updateTier(id: string, req: TierUpdate): Promise<AdminTier> {
     return firstValueFrom(this.http.put<AdminTier>(`/api/admin/tiers/${id}`, req));
   }
 
@@ -62,23 +62,23 @@ export class AdminApiService {
     return firstValueFrom(this.http.post('/api/admin/activities', req));
   }
 
-  updateActivity(id: number, req: ActivityInput): Promise<unknown> {
+  updateActivity(id: string, req: ActivityInput): Promise<unknown> {
     return firstValueFrom(this.http.put(`/api/admin/activities/${id}`, req));
   }
 
-  deleteActivity(id: number): Promise<unknown> {
+  deleteActivity(id: string): Promise<unknown> {
     return firstValueFrom(this.http.delete(`/api/admin/activities/${id}`));
   }
 
-  attendees(activityId: number): Promise<Attendee[]> {
+  attendees(activityId: string): Promise<Attendee[]> {
     return firstValueFrom(this.http.get<Attendee[]>(`/api/admin/activities/${activityId}/attendance`));
   }
 
-  checkInCode(activityId: number): Promise<CheckInCode> {
+  checkInCode(activityId: string): Promise<CheckInCode> {
     return firstValueFrom(this.http.get<CheckInCode>(`/api/admin/activities/${activityId}/checkin-code`));
   }
 
-  checkIn(activityId: number, membershipNumber: string): Promise<CheckInResult> {
+  checkIn(activityId: string, membershipNumber: string): Promise<CheckInResult> {
     return firstValueFrom(
       this.http.post<CheckInResult>(`/api/admin/activities/${activityId}/attendance`, { membershipNumber }),
     );
@@ -91,7 +91,7 @@ export class AdminApiService {
     return firstValueFrom(this.http.get<TicketRow[]>('/api/admin/tickets', { params }));
   }
 
-  updateTicket(id: number, req: TicketUpdate): Promise<TicketRow> {
+  updateTicket(id: string, req: TicketUpdate): Promise<TicketRow> {
     return firstValueFrom(this.http.patch<TicketRow>(`/api/admin/tickets/${id}`, req));
   }
 

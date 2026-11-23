@@ -15,13 +15,16 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-public interface MemberRepository extends JpaRepository<Member, Long> {
+public interface MemberRepository extends JpaRepository<Member, UUID> {
 
     @EntityGraph(attributePaths = {"tier", "badges"})
     Optional<Member> findByEmailIgnoreCase(String email);
 
     boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByNationalId(String nationalId);
 
     @EntityGraph(attributePaths = "tier")
     Optional<Member> findByMembershipNumber(String membershipNumber);
@@ -38,7 +41,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "tier")
     @Query("SELECT m FROM Member m WHERE m.id = :id")
-    Optional<Member> findByIdForUpdate(@Param("id") Long id);
+    Optional<Member> findByIdForUpdate(@Param("id") UUID id);
 
     /**
      * Staff registry search. {@code pattern} is a lower-case LIKE pattern ("%" = everything);

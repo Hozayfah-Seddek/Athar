@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.UUID;
 
 /**
  * Rotating attendance codes for the QR that staff show at an activity. Members scan it with their
@@ -59,7 +60,7 @@ public class CheckInCodeService {
     public record Code(String token, Instant expiresAt) {}
 
     /** The code to show right now for this activity. */
-    public Code current(long activityId, Instant now) {
+    public Code current(UUID activityId, Instant now) {
         long slot = slot(now);
         return new Code(token(activityId, slot), Instant.ofEpochSecond((slot + 1) * ROTATION.toSeconds()));
     }
@@ -68,7 +69,7 @@ public class CheckInCodeService {
      * True for the current code and the {@link #GRACE_SLOTS} before it, so a member who scans as the
      * screen changes, or who has to sign in first, is still accepted. Compared in constant time.
      */
-    public boolean isValid(long activityId, String token, Instant now) {
+    public boolean isValid(UUID activityId, String token, Instant now) {
         if (token == null || token.isBlank()) return false;
         byte[] given = token.strip().getBytes(StandardCharsets.US_ASCII);
         long slot = slot(now);
@@ -87,7 +88,7 @@ public class CheckInCodeService {
         return Math.floorDiv(now.getEpochSecond(), ROTATION.toSeconds());
     }
 
-    private String token(long activityId, long slot) {
+    private String token(UUID activityId, long slot) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(key, "HmacSHA256"));

@@ -8,19 +8,20 @@ import sa.cx.athar.model.ActivityAttendance;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
-public interface ActivityAttendanceRepository extends JpaRepository<ActivityAttendance, Long> {
+public interface ActivityAttendanceRepository extends JpaRepository<ActivityAttendance, UUID> {
 
-    boolean existsByActivityIdAndMemberId(Long activityId, Long memberId);
+    boolean existsByActivityIdAndMemberId(UUID activityId, UUID memberId);
 
-    long countByMemberId(Long memberId);
+    long countByMemberId(UUID memberId);
 
-    long countByActivityId(Long activityId);
+    long countByActivityId(UUID activityId);
 
     long countByAttendedAtAfter(Instant since);
 
     @EntityGraph(attributePaths = {"member", "member.tier"})
-    List<ActivityAttendance> findByActivityIdOrderByAttendedAtDesc(Long activityId);
+    List<ActivityAttendance> findByActivityIdOrderByAttendedAtDesc(UUID activityId);
 
     @Query("""
             select new sa.cx.athar.dto.ActivityCountDTO(a.activity.id, count(a))

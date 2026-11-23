@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "activity")
@@ -17,8 +18,8 @@ public class Activity {
     public enum Type { EVENT, WORKSHOP, VOLUNTEER }
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
 
     private String titleAr;
 
@@ -26,6 +27,7 @@ public class Activity {
     private Type type;
 
     private Instant startsAt;
+    private int basePriceHalalas;
     private int points;
 
     @Column(insertable = false, updatable = false)

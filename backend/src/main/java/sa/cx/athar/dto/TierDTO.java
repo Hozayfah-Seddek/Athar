@@ -2,7 +2,9 @@ package sa.cx.athar.dto;
 
 import sa.cx.athar.model.MembershipTier;
 
-public record TierDTO(Long id, String code, String nameAr, String nameEn, int annualFeeHalalas,
+import java.util.UUID;
+
+public record TierDTO(UUID id, String code, String nameAr, String nameEn, int annualFeeHalalas,
                       String benefitsAr, String status, String visibility) {
 
     public static TierDTO of(MembershipTier t) {

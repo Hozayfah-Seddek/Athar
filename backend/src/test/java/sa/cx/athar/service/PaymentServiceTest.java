@@ -91,7 +91,7 @@ class PaymentServiceTest {
         assertThat(p.getStatus()).isEqualTo(Payment.Status.CAPTURED);
         assertThat(p.getGatewayStatus()).isEqualTo("CAPTURED");
         assertThat(events()).hasSize(1).first().isInstanceOfSatisfying(MemberJoinedEvent.class, e -> {
-            assertThat(e.memberId()).isEqualTo(1L);
+            assertThat(e.memberId()).isEqualTo(Fixtures.id(1));
             assertThat(e.tierCode()).isEqualTo("GOLD");
         });
     }
@@ -149,7 +149,7 @@ class PaymentServiceTest {
         assertThat(m.getStatus()).isEqualTo(Member.Status.ACTIVE);
         assertThat(m.getExpiresAt()).isEqualTo(oldExpiry.plus(TERM));
         assertThat(events()).hasSize(1).first().isInstanceOfSatisfying(MemberRenewedEvent.class, e -> {
-            assertThat(e.memberId()).isEqualTo(2L);
+            assertThat(e.memberId()).isEqualTo(Fixtures.id(2));
             assertThat(e.newExpiry()).isEqualTo(oldExpiry.plus(TERM));
         });
     }
@@ -188,6 +188,24 @@ class PaymentServiceTest {
 
         assertThat(m.getStatus()).isEqualTo(Member.Status.ACTIVE);
         assertThat(m.getExpiresAt()).isBetween(before.plus(TERM), Instant.now().plus(TERM));
+    }
+
+    @Test
+    void capturedRenewOnOverdueGracePeriodMember_restoresActiveAndExtendsFromNow() {
+        Member m = Fixtures.member(33, Member.Status.GRACE_PERIOD, Fixtures.tier("GOLD", 15000));
+        m.setExpiresAt(Instant.now().minus(Duration.ofDays(5)));
+        pending(m, Payment.Purpose.RENEW, 15000);
+        Instant before = Instant.now();
+
+        Optional<PaymentService.Outcome> out = service.apply(Fixtures.charge(CHG, "150.00", "SAR", "CAPTURED"));
+
+        assertThat(out).contains(new PaymentService.Outcome(Payment.Purpose.RENEW, Payment.Status.CAPTURED));
+        assertThat(m.getStatus()).isEqualTo(Member.Status.ACTIVE);
+        assertThat(m.getExpiresAt()).isBetween(before.plus(TERM), Instant.now().plus(TERM));
+        assertThat(events()).hasSize(1).first().isInstanceOfSatisfying(MemberRenewedEvent.class, e -> {
+            assertThat(e.memberId()).isEqualTo(Fixtures.id(33));
+            assertThat(e.newExpiry()).isEqualTo(m.getExpiresAt());
+        });
     }
 
     @Test
@@ -387,7 +405,7 @@ class PaymentServiceTest {
         assertThat(p.getStatus()).isEqualTo(Payment.Status.CAPTURED);
         assertThat(m.getExpiresAt()).isEqualTo(expiry.plus(TERM));
         assertThat(events()).hasSize(1).first().isInstanceOfSatisfying(MemberRenewedEvent.class, e -> {
-            assertThat(e.memberId()).isEqualTo(10L);
+            assertThat(e.memberId()).isEqualTo(Fixtures.id(10));
             assertThat(e.newExpiry()).isEqualTo(expiry.plus(TERM));
         });
     }

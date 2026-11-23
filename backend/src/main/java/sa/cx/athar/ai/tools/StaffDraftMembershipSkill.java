@@ -21,6 +21,7 @@ import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.service.MembershipService;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Staff function-calling skill: drafts a new tier as DRAFT/PRIVATE (never published by the model)
@@ -32,7 +33,7 @@ import java.util.List;
 @RequiresRole("ROLE_STAFF")
 public class StaffDraftMembershipSkill implements Skill {
 
-    public record DraftResult(Long tierId, String code, String status, String visibility, String editUrl) {}
+    public record DraftResult(UUID tierId, String code, String status, String visibility, String editUrl) {}
 
     private final MembershipService membership;
     private final ChatClient chatClient;

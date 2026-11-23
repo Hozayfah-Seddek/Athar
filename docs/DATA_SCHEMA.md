@@ -2,15 +2,24 @@
 
 Schema is managed exclusively by **Flyway** (`backend/src/main/resources/db/migration/`). Hibernate runs with `spring.jpa.hibernate.ddl-auto: validate` and never alters tables.
 
-## Money & Time Conventions
+## Money, Identifiers & Time Conventions
 
-- **Currency**: Integer **halalas** (`annual_fee_halalas`, `1 SAR = 100 halalas`). Divide by `100` only at UI presentation.
+- **Primary Keys**: `UUID` everywhere (`DEFAULT gen_random_uuid()` in PostgreSQL 16+).
+- **Currency**: Integer **halalas** (`annual_fee_halalas`, `amount_halalas`, `base_price_halalas`; `1 SAR = 100 halalas`). Divide by `100` only at UI presentation.
 - **Timestamps**: `TIMESTAMPTZ` everywhere (`Instant` in Java). Membership validity is displayed in `Asia/Riyadh` when formatted as a date.
+- **Zero-PII Boundary**: `member.national_id` and `member.birth_date` are stored strictly for official registration and are **never** exposed in public DTOs, logs, `MemberVerificationTool`, or AI `support_ticket` rows.
 
-## Entity Relationship Diagram
+## Flyway Migrations (`V1`–`V3`)
+
+1. `V1__init_schema.sql`: Core UUID tables (`organization`, `membership_tier`, `member`, `member_badge`, `payment`, `activity`, `activity_attendance`, `ces_evaluation`, `support_ticket`).
+2. `V2__seed_tiers.sql`: Official `cxa.sa` public tiers (`AFFILIATE` = 250 SAR, `AMBASSADOR` = 750 SAR, `SUPPORTER` = 100,000 SAR).
+3. `V3__cxa_domain_extensions.sql`: Pre-provisioned Phase 2 tables (`member_profile`, `member_service`, `mentorship_booking`, `impact_activity_log`, `sponsor`) and isolated `athar_ai` schema (`athar_ai.knowledge_base_item`, `athar_ai.agent_audit_log`).
+
+## Entity Relationship Diagram (Core `V1`)
 
 ```mermaid
 erDiagram
+    organization ||--o{ member : "sponsors / employs"
     membership_tier ||--o{ member : "assigned to"
     member ||--o{ member_badge : "earns"
     member ||--o{ payment : "initiates"
@@ -18,8 +27,18 @@ erDiagram
     activity ||--o{ activity_attendance : "records"
     member ||--o{ ces_evaluation : "submits (nullable)"
 
+    organization {
+        uuid id PK
+        varchar company_name
+        varchar unified_number UK
+        varchar representative_name
+        varchar representative_mobile
+        smallint cx_maturity_score
+        timestamptz created_at
+    }
+
     membership_tier {
-        bigserial id PK
+        uuid id PK
         varchar code UK
         varchar name_ar
         varchar name_en
@@ -31,17 +50,33 @@ erDiagram
     }
 
     member {
-        bigserial id PK
+        uuid id PK
+        bigint version
         varchar membership_number UK "ATH-########"
+        varchar first_name_ar
+        varchar last_name_ar
         varchar full_name_ar
+        varchar first_name_en
+        varchar last_name_en
         varchar full_name_en
+        varchar national_id UK "Never exposed to AI/public"
+        date birth_date "Never exposed to AI/public"
+        varchar gender "MALE|FEMALE"
         varchar email UK
-        varchar phone
+        varchar phone "+9665XXXXXXXX"
+        boolean is_mobile_verified
         varchar password_hash
         varchar role "MEMBER|STAFF"
-        bigint tier_id FK
-        varchar status "PENDING_PAYMENT|ACTIVE|EXPIRED|SUSPENDED"
+        uuid tier_id FK
+        varchar status "PENDING_PAYMENT|ACTIVE|GRACE_PERIOD|EXPIRED|SUSPENDED"
+        varchar account_type "INDIVIDUAL|COMPANY"
+        uuid organization_id FK "nullable"
+        boolean agreed_privacy
+        boolean agreed_terms
+        boolean newsletter_opt_in
         varchar payment_reference UK
+        varchar qr_token UK
+        varchar qoyod_customer_id
         integer points
         timestamptz joined_at
         timestamptz expires_at
@@ -49,43 +84,48 @@ erDiagram
     }
 
     member_badge {
-        bigint member_id PK,FK
+        uuid member_id PK,FK
         varchar badge PK
     }
 
     payment {
-        bigserial id PK
-        bigint member_id FK
+        uuid id PK
+        uuid member_id FK
         varchar purpose "JOIN|RENEW"
+        varchar payment_method "TAP_GATEWAY|BANK_TRANSFER"
         integer amount_halalas
         varchar currency "SAR"
         varchar reference UK
         varchar tap_charge_id UK
         varchar status "INITIATED|CAPTURED|FAILED"
         varchar gateway_status
+        varchar qoyod_invoice_id
+        varchar qoyod_receipt_id
         timestamptz created_at
         timestamptz updated_at
     }
 
     activity {
-        bigserial id PK
+        uuid id PK
         varchar title_ar
         varchar type "EVENT|WORKSHOP|VOLUNTEER"
         timestamptz starts_at
+        integer base_price_halalas
         integer points
         timestamptz created_at
     }
 
     activity_attendance {
-        bigserial id PK
-        bigint activity_id FK
-        bigint member_id FK
+        uuid id PK
+        uuid activity_id FK
+        uuid member_id FK
+        varchar certificate_code UK
         timestamptz attended_at
     }
 
     ces_evaluation {
-        bigserial id PK
-        bigint member_id FK "ON DELETE SET NULL"
+        uuid id PK
+        uuid member_id FK "ON DELETE SET NULL"
         varchar touchpoint
         smallint score "1..7"
         text comment
@@ -93,22 +133,23 @@ erDiagram
     }
 
     support_ticket {
-        bigserial id PK
+        uuid id PK
         varchar department "MEMBERSHIP|FINANCE|EVENTS|LEGAL"
+        varchar category "INQUIRY|COMPLAINT|..."
         varchar intent
+        varchar priority "LOW|NORMAL|HIGH"
+        varchar summary_ar "derived, Zero-PII"
         text question_redacted "Zero-PII enforced"
+        varchar membership_number "ATH-######## if mentioned"
+        text staff_note
         varchar status "OPEN|IN_PROGRESS|CLOSED"
-        varchar priority "LOW|NORMAL|HIGH (V5)"
-        varchar summary_ar "derived, Zero-PII (V5)"
-        varchar membership_number "ATH-######## if mentioned (V5)"
-        text staff_note "(V5)"
-        timestamptz updated_at "(V5)"
+        timestamptz updated_at
         timestamptz created_at
     }
 ```
 
 ## Migration Strategy
 
-1. Never edit `V1__init_schema.sql` or `V2__seed_tiers.sql` after another developer or environment has applied them.
-2. Create a new file `backend/src/main/resources/db/migration/V3__<short_snake_case>.sql` for any new table, column, index, or reference seed.
-3. Update the corresponding JPA entity (`sa.cx.athar.model`) and run `cd backend && mvn -o test` plus a boot against PostgreSQL so `ddl-auto: validate` confirms the mapping.
+1. Once deployed to a shared/live environment, never edit already-applied `V1`–`V3` files; add `V4__<short_snake_case>.sql` for new changes.
+2. If upgrading from an older local dev volume created before the UUID migration, run `docker compose down -v && docker compose up -d db` once.
+3. Update the corresponding JPA entity (`sa.cx.athar.model`) and run `cd backend && ./mvnw -o test` plus a boot against PostgreSQL so `ddl-auto: validate` confirms the mapping.

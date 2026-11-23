@@ -1,9 +1,11 @@
 export type TierCode = 'AFFILIATE' | 'AMBASSADOR' | 'SUPPORTER' | string;
 export type TierStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type TierVisibility = 'PUBLIC' | 'PRIVATE';
+export type AccountType = 'INDIVIDUAL' | 'COMPANY';
+export type Gender = 'MALE' | 'FEMALE';
 
 export interface Tier {
-  id: number;
+  id: string;
   code: TierCode;
   nameAr: string;
   nameEn: string;
@@ -22,12 +24,29 @@ export interface TierUpdateRequest {
   visibility: TierVisibility;
 }
 
+export interface CompanyOnboardingInfo {
+  companyName: string;
+  unifiedNumber: string;
+  representativeName: string;
+  representativeMobile: string;
+}
+
 export interface OnboardingRequest {
-  fullNameAr: string;
-  fullNameEn?: string;
+  firstNameAr: string;
+  lastNameAr: string;
+  firstNameEn?: string;
+  lastNameEn?: string;
+  nationalId: string;
+  phone: string;
+  birthDate: string;
+  gender?: Gender | null;
   email: string;
-  phone?: string;
   password: string;
+  agreedPrivacy: boolean;
+  agreedTerms: boolean;
+  newsletterOptIn: boolean;
+  accountType: AccountType;
+  company?: CompanyOnboardingInfo;
   tierCode: string;
 }
 
@@ -66,7 +85,7 @@ export interface CESScoreRequest {
 export type ActivityType = 'EVENT' | 'WORKSHOP' | 'VOLUNTEER';
 
 export interface Activity {
-  id: number;
+  id: string;
   titleAr: string;
   type: ActivityType;
   startsAt: string;
@@ -81,7 +100,7 @@ export interface CreateActivityRequest {
 }
 
 export interface ApplicationRow {
-  id: number;
+  id: string;
   membershipNumber: string;
   fullNameAr: string;
   email: string;
@@ -119,7 +138,7 @@ export interface ChatResponse {
   citations: string[];
   intent: string;
   department: string;
-  handoffTicketId: number | null;
+  handoffTicketId: string | null;
 }
 
 export interface AuthMe {
@@ -129,7 +148,7 @@ export interface AuthMe {
 }
 
 export interface SupportTicket {
-  id: number;
+  id: string;
   department: 'MEMBERSHIP' | 'FINANCE' | 'EVENTS' | 'LEGAL';
   intent: string;
   questionRedacted: string;

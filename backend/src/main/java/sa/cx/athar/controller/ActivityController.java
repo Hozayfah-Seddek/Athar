@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -62,7 +63,7 @@ public class ActivityController {
 
     @GetMapping("/api/admin/activities")
     public List<AdminActivityDTO> adminList() {
-        Map<Long, Long> counts = attendance.countPerActivity().stream()
+        Map<UUID, Long> counts = attendance.countPerActivity().stream()
                 .collect(Collectors.toMap(ActivityCountDTO::activityId, ActivityCountDTO::attendees));
         return activities.findAllByOrderByStartsAtDesc().stream()
                 .map(a -> AdminActivityDTO.of(a, counts.getOrDefault(a.getId(), 0L)))
@@ -79,7 +80,7 @@ public class ActivityController {
 
     @PutMapping("/api/admin/activities/{id}")
     @Transactional
-    public ActivityDTO update(@PathVariable Long id, @Valid @RequestBody ActivityDTO dto) {
+    public ActivityDTO update(@PathVariable UUID id, @Valid @RequestBody ActivityDTO dto) {
         Activity a = activities.findById(id).orElseThrow();
         a.setTitleAr(dto.titleAr().strip());
         a.setType(dto.type());
@@ -93,7 +94,7 @@ public class ActivityController {
     @DeleteMapping("/api/admin/activities/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
-    public void delete(@PathVariable Long id) {
+    public void delete(@PathVariable UUID id) {
         Activity a = activities.findById(id).orElseThrow();
         if (attendance.countByActivityId(id) > 0) {
             throw new IllegalStateException("Activity already has attendance records");
@@ -106,14 +107,14 @@ public class ActivityController {
 
     @GetMapping("/api/admin/activities/{id}/attendance")
     @Transactional(readOnly = true)
-    public List<AttendeeDTO> attendees(@PathVariable Long id) {
+    public List<AttendeeDTO> attendees(@PathVariable UUID id) {
         activities.findById(id).orElseThrow();
         return attendance.findByActivityIdOrderByAttendedAtDesc(id).stream().map(AttendeeDTO::of).toList();
     }
 
     /** The rotating code for the attendance QR on the staff screen (refetch at {@code expiresAt}). */
     @GetMapping("/api/admin/activities/{id}/checkin-code")
-    public CheckInCodeDTO checkInCode(@PathVariable Long id) {
+    public CheckInCodeDTO checkInCode(@PathVariable UUID id) {
         Activity activity = activities.findById(id).orElseThrow();
         Instant now = Instant.now();
         CheckInCodeService.Code code = codes.current(id, now);
@@ -129,7 +130,7 @@ public class ActivityController {
      * from the session, never from the request, and the code must be the one on screen right now.
      */
     @PostMapping("/api/activities/{id}/check-in")
-    public CheckInResultDTO selfCheckIn(@PathVariable Long id, @Valid @RequestBody SelfCheckInRequest req,
+    public CheckInResultDTO selfCheckIn(@PathVariable UUID id, @Valid @RequestBody SelfCheckInRequest req,
                                         Authentication auth) {
         Activity activity = activities.findById(id).orElseThrow();
         Instant now = Instant.now();
@@ -153,7 +154,7 @@ public class ActivityController {
      * the response tells staff who was checked in and whether it was a repeat.
      */
     @PostMapping("/api/admin/activities/{id}/attendance")
-    public CheckInResultDTO checkIn(@PathVariable Long id, @Valid @RequestBody ActivityDTO.AttendanceRequest req) {
+    public CheckInResultDTO checkIn(@PathVariable UUID id, @Valid @RequestBody ActivityDTO.AttendanceRequest req) {
         String number = normalise(req.membershipNumber());
         Activity activity = activities.findById(id).orElseThrow();
         Member member = members.findByMembershipNumber(number)
@@ -163,7 +164,7 @@ public class ActivityController {
 
     /** Records attendance once; a second scan (or a race between two) is reported as a repeat. */
     private CheckInResultDTO record(Activity activity, Member member) {
-        Long id = activity.getId();
+        UUID id = activity.getId();
         String number = member.getMembershipNumber();
         boolean already = attendance.existsByActivityIdAndMemberId(id, member.getId());
 

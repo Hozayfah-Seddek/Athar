@@ -11,9 +11,10 @@ import sa.cx.athar.model.SupportTicket;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /** department is NOT NULL in the schema (V1) and TicketDraftFactory always sets one, so filters never miss a row. */
-public interface SupportTicketRepository extends JpaRepository<SupportTicket, Long> {
+public interface SupportTicketRepository extends JpaRepository<SupportTicket, UUID> {
 
     long countByStatus(SupportTicket.Status status);
 
@@ -28,7 +29,7 @@ public interface SupportTicketRepository extends JpaRepository<SupportTicket, Lo
     /** Row lock so two staff saving the same ticket are applied one after the other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from SupportTicket t where t.id = :id")
-    Optional<SupportTicket> findByIdForUpdate(@Param("id") Long id);
+    Optional<SupportTicket> findByIdForUpdate(@Param("id") UUID id);
 
     @Query("""
             select new sa.cx.athar.dto.DepartmentCountDTO(t.department, count(t))

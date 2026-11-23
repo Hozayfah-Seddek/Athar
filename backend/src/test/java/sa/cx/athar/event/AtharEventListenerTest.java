@@ -11,6 +11,7 @@ import sa.cx.athar.repository.MemberRepository;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -20,6 +21,9 @@ import static org.mockito.Mockito.when;
 class AtharEventListenerTest {
 
     private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
+    private static final UUID MEMBER_ID = UUID.fromString("00000000-0000-0000-0000-000000000007");
+    private static final UUID ACTIVITY_ID = UUID.fromString("00000000-0000-0000-0000-000000000003");
+    private static final UUID EVAL_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
 
     private MemberRepository members;
     private ActivityAttendanceRepository attendance;
@@ -32,20 +36,20 @@ class AtharEventListenerTest {
         attendance = mock(ActivityAttendanceRepository.class);
         listener = new AtharEventListener(members, attendance);
         member = new Member();
-        member.setId(7L);
-        when(members.findById(7L)).thenReturn(Optional.of(member));
+        member.setId(MEMBER_ID);
+        when(members.findById(MEMBER_ID)).thenReturn(Optional.of(member));
     }
 
     @Test
     void onJoin_awardsWelcomeBadge() {
-        listener.onJoin(new MemberJoinedEvent(7L, "GOLD", NOW));
+        listener.onJoin(new MemberJoinedEvent(MEMBER_ID, "GOLD", NOW));
         assertThat(member.getBadges()).containsExactly("WELCOME");
     }
 
     @Test
     void onAttend_awardsPointsAndVolunteerBadge() {
-        when(attendance.countByMemberId(7L)).thenReturn(1L);
-        listener.onAttend(new EventAttendedEvent(7L, 3L, 10, true, NOW));
+        when(attendance.countByMemberId(MEMBER_ID)).thenReturn(1L);
+        listener.onAttend(new EventAttendedEvent(MEMBER_ID, ACTIVITY_ID, 10, true, NOW));
         assertThat(member.getPoints()).isEqualTo(10);
         assertThat(member.getBadges()).containsExactly("VOLUNTEER");
         assertThat(member.getBadges()).doesNotContain("ACTIVE_PARTICIPANT");
@@ -53,29 +57,29 @@ class AtharEventListenerTest {
 
     @Test
     void onAttend_awardsActiveParticipantAtThreshold() {
-        when(attendance.countByMemberId(7L)).thenReturn(5L);
-        listener.onAttend(new EventAttendedEvent(7L, 3L, 2, false, NOW));
+        when(attendance.countByMemberId(MEMBER_ID)).thenReturn(5L);
+        listener.onAttend(new EventAttendedEvent(MEMBER_ID, ACTIVITY_ID, 2, false, NOW));
         assertThat(member.getPoints()).isEqualTo(2);
         assertThat(member.getBadges()).containsExactly("ACTIVE_PARTICIPANT");
     }
 
     @Test
     void onAttend_doesNotAwardActiveParticipantBelowThreshold() {
-        when(attendance.countByMemberId(7L)).thenReturn(4L);
-        listener.onAttend(new EventAttendedEvent(7L, 3L, 2, false, NOW));
+        when(attendance.countByMemberId(MEMBER_ID)).thenReturn(4L);
+        listener.onAttend(new EventAttendedEvent(MEMBER_ID, ACTIVITY_ID, 2, false, NOW));
         assertThat(member.getBadges()).isEmpty();
     }
 
     @Test
     void onCes_awardsVoiceOfCustomerAndFivePoints() {
-        listener.onCes(new CesEvaluatedEvent(99L, 7L, 6, NOW));
+        listener.onCes(new CesEvaluatedEvent(EVAL_ID, MEMBER_ID, 6, NOW));
         assertThat(member.getPoints()).isEqualTo(AtharEventListener.CES_PULSE_POINTS);
         assertThat(member.getBadges()).containsExactly("VOICE_OF_CUSTOMER");
     }
 
     @Test
     void onCes_anonymousSurveyIsNoOp() {
-        listener.onCes(new CesEvaluatedEvent(99L, null, 6, NOW));
+        listener.onCes(new CesEvaluatedEvent(EVAL_ID, null, 6, NOW));
         verifyNoInteractions(members, attendance);
         assertThat(member.getPoints()).isZero();
         assertThat(member.getBadges()).isEmpty();

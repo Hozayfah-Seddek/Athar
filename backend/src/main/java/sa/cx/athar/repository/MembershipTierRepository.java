@@ -5,8 +5,9 @@ import sa.cx.athar.model.MembershipTier;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-public interface MembershipTierRepository extends JpaRepository<MembershipTier, Long> {
+public interface MembershipTierRepository extends JpaRepository<MembershipTier, UUID> {
 
     Optional<MembershipTier> findByCode(String code);
 

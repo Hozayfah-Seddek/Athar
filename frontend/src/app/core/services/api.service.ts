@@ -55,7 +55,7 @@ export class ApiService {
     return this.http.post<Activity>('/api/admin/activities', req);
   }
 
-  recordAttendance(activityId: number, membershipNumber: string): Observable<void> {
+  recordAttendance(activityId: string, membershipNumber: string): Observable<void> {
     return this.http.post<void>(`/api/admin/activities/${activityId}/attendance`, { membershipNumber });
   }
 
@@ -72,11 +72,11 @@ export class ApiService {
     return this.http.get<Tier[]>('/api/admin/tiers');
   }
 
-  getAdminTier(id: number): Observable<Tier> {
+  getAdminTier(id: string): Observable<Tier> {
     return this.http.get<Tier>(`/api/admin/tiers/${id}`);
   }
 
-  updateAdminTier(id: number, req: TierUpdateRequest): Observable<Tier> {
+  updateAdminTier(id: string, req: TierUpdateRequest): Observable<Tier> {
     return this.http.put<Tier>(`/api/admin/tiers/${id}`, req);
   }
 

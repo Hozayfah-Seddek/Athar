@@ -164,6 +164,7 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
     { value: null, label: 'الكل' },
     { value: 'PENDING_PAYMENT', label: MEMBER_STATUS.PENDING_PAYMENT.label },
     { value: 'ACTIVE', label: MEMBER_STATUS.ACTIVE.label },
+    { value: 'GRACE_PERIOD', label: MEMBER_STATUS.GRACE_PERIOD.label },
     { value: 'EXPIRED', label: MEMBER_STATUS.EXPIRED.label },
     { value: 'SUSPENDED', label: MEMBER_STATUS.SUSPENDED.label },
   ];

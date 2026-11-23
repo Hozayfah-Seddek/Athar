@@ -2,7 +2,7 @@
 
 Task split and directory ownership across the 3 teammates. For detailed subtasks, touched files, and verification commands, see [ROADMAP.md](../ROADMAP.md).
 
-> **AI Workflow Rule**: Whenever you prompt your AI coding assistant (Antigravity, Cursor, Claude Code, etc.), tell it which person you are (`Person 1: Hozayfah`, `Person 3: Salma`, or `Person 4: Modi`). The repo's `AGENTS.md` instructs the AI to stay inside your owned directories.
+> **AI Workflow Rule**: Whenever you prompt your AI coding assistant (Antigravity, Cursor, Claude Code, etc.), tell it which person you are (`Person 1: Hozayfah`, `Person 2: Salma`, or `Person 3: Modi`). The repo's `AGENTS.md` instructs the AI to stay inside your owned directories.
 
 ---
 
@@ -29,7 +29,7 @@ Task split and directory ownership across the 3 teammates. For detailed subtasks
 
 ---
 
-## Section 2 — Person 3: Salma
+## Section 2 — Person 2: Salma
 
 **Owned Directories**:
 - `frontend/src/app/features/admin/` (`overview`, `applications`, `tiers`, `activities`, `tickets`, `bylaws`)
@@ -48,12 +48,12 @@ Task split and directory ownership across the 3 teammates. For detailed subtasks
 - [x] Wire frontend services and route guards with backend admin & AI endpoints
 - [x] Build and polish the floating AI chatbot widget UI and chat experience
 
-**Copy-Paste AI Prompt (Person 3)**:
-> "I am Person 3 (Salma). Following `AGENTS.md` and `frontend/AGENTS.md`, help me implement [task above] inside my owned admin/AI directories and keep `@ConditionalOnAiEnabled` intact."
+**Copy-Paste AI Prompt (Person 2)**:
+> "I am Person 2 (Salma). Following `AGENTS.md` and `frontend/AGENTS.md`, help me implement [task above] inside my owned admin/AI directories and keep `@ConditionalOnAiEnabled` intact."
 
 ---
 
-## Section 3 — Person 4: Modi
+## Section 3 — Person 3: Modi
 
 **Owned Directories**:
 - `backend/src/main/resources/ai/bylaws/`
@@ -62,10 +62,10 @@ Task split and directory ownership across the 3 teammates. For detailed subtasks
 - `docs/` (QA test reports & copy glossary)
 
 ### Tasks
-- [x] Write and structure the association bylaws & policies in Markdown for the AI assistant *(membership-bylaw.md, volunteer-policy.md, and code-of-conduct.md indexed and verified via BylawDocumentLoaderTest)*
-- [~] Tune and test AI system prompts and Arabic UX copy across the platform *(Baseline prompts and citation constraints in place)*
+- [x] Write and structure the association bylaws & policies in Markdown for the AI assistant *(membership-bylaw.md, volunteer-policy.md, and updated 8-article CXA draft code-of-conduct.md indexed & verified via BylawDocumentLoaderTest; cxa.sa tier fees synced in V6__sync_cxa_tier_fees.sql)*
+- [~] Tune and test AI system prompts and Arabic UX copy across the platform *(rag-system-ar.st and staff-command-ar.st tuned & verified; COPY_GLOSSARY.md and 20-question chatbot pass remaining)*
 - [ ] Create and maintain realistic demo seed data (`scripts/seed-data.sh`)
 - [~] Run end-to-end QA testing across all user/staff flows and document bugs *(AI guardrail tests verified)*
 
-**Copy-Paste AI Prompt (Person 4)**:
-> "I am Person 4 (Modi). Read `backend/src/main/resources/ai/prompts/README.md` first, then help me update the bylaw Markdown files, prompts, seed data, or QA checklist without editing Java/TypeScript code."
+**Copy-Paste AI Prompt (Person 3)**:
+> "I am Person 3 (Modi). Read `backend/src/main/resources/ai/prompts/README.md` first, then help me update the bylaw Markdown files, prompts, seed data, or QA checklist without editing Java/TypeScript code."

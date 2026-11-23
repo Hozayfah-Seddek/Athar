@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 /** Staff & operations portal (ROLE_STAFF enforced in SecurityConfig for /api/admin/**). */
 @RestController
@@ -70,7 +71,7 @@ public class AdminController {
 
     @PostMapping("/applications/{id}/suspend")
     @Transactional
-    public ApplicationRowDTO suspend(@PathVariable Long id) {
+    public ApplicationRowDTO suspend(@PathVariable UUID id) {
         Member m = member(id);
         m.suspend();
         return afterMemberChange(m);
@@ -78,7 +79,7 @@ public class AdminController {
 
     @PostMapping("/applications/{id}/reinstate")
     @Transactional
-    public ApplicationRowDTO reinstate(@PathVariable Long id) {
+    public ApplicationRowDTO reinstate(@PathVariable UUID id) {
         Member m = member(id);
         m.reinstate(Instant.now());
         return afterMemberChange(m);
@@ -92,7 +93,7 @@ public class AdminController {
     }
 
     @GetMapping("/tiers/{id}")
-    public TierDTO tier(@PathVariable Long id) {
+    public TierDTO tier(@PathVariable UUID id) {
         return TierDTO.of(tiers.findById(id).orElseThrow());
     }
 
@@ -105,7 +106,7 @@ public class AdminController {
 
     @PutMapping("/tiers/{id}")
     @Transactional
-    public TierDTO updateTier(@PathVariable Long id, @Valid @RequestBody TierUpdate u) {
+    public TierDTO updateTier(@PathVariable UUID id, @Valid @RequestBody TierUpdate u) {
         MembershipTier t = tiers.findById(id).orElseThrow();
         t.setNameAr(u.nameAr().strip());
         t.setNameEn(u.nameEn().strip());
@@ -131,7 +132,7 @@ public class AdminController {
 
     @PatchMapping("/tickets/{id}")
     @Transactional
-    public TicketRowDTO updateTicket(@PathVariable Long id, @RequestBody TicketRowDTO.Update u) {
+    public TicketRowDTO updateTicket(@PathVariable UUID id, @RequestBody TicketRowDTO.Update u) {
         if (u.staffNote() != null && u.staffNote().length() > 2000) {
             throw new IllegalArgumentException("staffNote must be at most 2000 characters");
         }
@@ -143,7 +144,7 @@ public class AdminController {
 
     // ---------------------------------------------------------------- helpers
 
-    private Member member(Long id) {
+    private Member member(UUID id) {
         Member m = members.findByIdForUpdate(id).orElseThrow();
         if (m.getRole() != Member.Role.MEMBER) {
             throw new IllegalArgumentException("Staff accounts are managed outside the applications registry");

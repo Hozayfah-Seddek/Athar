@@ -3,6 +3,7 @@ package sa.cx.athar.model;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,7 +15,7 @@ class PaymentTest {
 
     private Payment fresh() {
         Member m = new Member();
-        m.setId(7L);
+        m.setId(UUID.fromString("00000000-0000-0000-0000-000000000007"));
         return Payment.create(m, Payment.Purpose.JOIN, 15000, "ref-1");
     }
 

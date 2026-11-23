@@ -6,32 +6,35 @@ import { ApiService } from '../../../core/services/api.service';
 
 const FALLBACK_TIERS: Tier[] = [
   {
-    id: 1,
+    id: '00000000-0000-0000-0000-000000000001',
     code: 'AFFILIATE',
     nameAr: 'منتسب',
     nameEn: 'Affiliate',
-    annualFeeHalalas: 0,
-    benefitsAr: 'نشرة شهرية، حضور الفعاليات العامة',
+    annualFeeHalalas: 25000,
+    benefitsAr:
+      'بطاقة عضوية المنتسب، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
   },
   {
-    id: 2,
+    id: '00000000-0000-0000-0000-000000000002',
     code: 'AMBASSADOR',
     nameAr: 'سفير',
     nameEn: 'Ambassador',
-    annualFeeHalalas: 30000,
-    benefitsAr: 'أولوية التسجيل في الورش، شارة سفير، فرص تطوع',
+    annualFeeHalalas: 75000,
+    benefitsAr:
+      'بطاقة عضوية السفير، الانضمام إلى أنشطة الجمعية وفعالياتها الحصرية، خصومات وعروض من شركاء الجمعية، ترحيب شخصي على وسائل التواصل الاجتماعي والبريد الإلكتروني وبوابة الجمعية',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
   },
   {
-    id: 3,
+    id: '00000000-0000-0000-0000-000000000003',
     code: 'SUPPORTER',
     nameAr: 'داعم',
     nameEn: 'Supporter',
-    annualFeeHalalas: 100000,
-    benefitsAr: 'جميع مزايا السفير، ظهور في تقرير الأثر السنوي، مقعد في اللقاء السنوي',
+    annualFeeHalalas: 10000000,
+    benefitsAr:
+      'بطاقة عضوية الداعم، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية، الحق في حضور الجمعية العمومية والتصويت فيها',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
   },

@@ -11,6 +11,7 @@ import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberRepository;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -21,7 +22,7 @@ public class CesService {
     private final AtharEventBus bus;
 
     @Transactional
-    public void submit(Long memberId, CESScoreDTO dto) {
+    public void submit(UUID memberId, CESScoreDTO dto) {
         CESEvaluation e = new CESEvaluation();
         if (memberId != null) e.setMember(members.getReferenceById(memberId));
         e.setTouchpoint(dto.touchpoint());

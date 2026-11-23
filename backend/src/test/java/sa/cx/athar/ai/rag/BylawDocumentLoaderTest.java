@@ -40,15 +40,30 @@ class BylawDocumentLoaderTest {
         assertThat(md).doesNotContain("start_span", "end_span", "[حدد الفئات");
 
         List<Document> docs = BylawDocumentLoader.parse("code-of-conduct.md", md);
+        String expectedSource = "لوائح وسياسات جمعية تجربة العميل السعودية (مسودة)";
 
-        assertThat(docs).hasSize(6);
-        for (int i = 0; i < 6; i++) {
+        assertThat(docs).hasSize(8);
+        for (int i = 0; i < 8; i++) {
             assertThat(docs.get(i).getMetadata())
-                    .containsEntry(BylawDocumentLoader.META_SOURCE, "لوائح وسياسات الجمعية وميثاق السلوك")
+                    .containsEntry(BylawDocumentLoader.META_SOURCE, expectedSource)
                     .containsEntry(BylawDocumentLoader.META_ARTICLE, "المادة " + (i + 1))
                     .containsEntry(BylawDocumentLoader.META_FILE, "code-of-conduct.md");
         }
-        assertThat(new CitationFormatter().citations(docs.subList(3, 4)))
-                .containsExactly("[المصدر: لوائح وسياسات الجمعية وميثاق السلوك - المادة 4]");
+        assertThat(new CitationFormatter().citations(docs.subList(1, 2)))
+                .containsExactly("[المصدر: " + expectedSource + " - المادة 2]");
+        assertThat(new CitationFormatter().citations(docs.subList(4, 5)))
+                .containsExactly("[المصدر: " + expectedSource + " - المادة 5]");
+    }
+
+    @Test
+    void promptTemplatesObeyStringTemplateBraceRules() throws IOException {
+        String ragPrompt = new ClassPathResource("ai/prompts/rag-system-ar.st")
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(ragPrompt).contains("{context}");
+        assertThat(ragPrompt.replace("{context}", "")).doesNotContain("{", "}");
+
+        String staffPrompt = new ClassPathResource("ai/prompts/staff-command-ar.st")
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(staffPrompt).doesNotContain("{", "}");
     }
 }

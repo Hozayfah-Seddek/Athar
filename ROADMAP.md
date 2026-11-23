@@ -15,19 +15,19 @@ Complete breakdown of who designs and builds every frontend page, component, and
 
 | Route / Component | Page / Feature Description | Assigned Owner | Notes / Technologies | Status |
 |---|---|---|---|---|
-| `/` & `/tiers` | **Public Landing & Membership Tier Comparison** | **Person 3 (Salma)** | Pricing cards, benefits matrix, SAR currency formatting | `[ ]` Not started |
+| `/` & `/tiers` | **Public Landing & Membership Tier Comparison** | **Person 2 (Salma)** | Pricing cards, benefits matrix, SAR currency formatting | `[ ]` Not started |
 | `/register` | **Multi-step Registration Onboarding Wizard** | **Person 1 (Hozayfah)** | Accessible forms (`<fieldset>`, `:user-invalid`), Signals | `[x]` Complete |
 | `/login` | **Member & Staff Authentication Page** | **Person 1 (Hozayfah)** | Spring Security Session login, CSRF priming via `/api/auth/me` | `[x]` Complete |
-| `/member` | **Member Profile Dashboard & QR Badge** | **Person 3 (Salma)** | Profile Signal, QR badge encoding canonical ATH-########, native `<dialog>` CES pulse | `[ ]` Not started |
-| Floating Widget | **Floating AI Chatbot Widget (`<athar-ai-widget>`)** | **Person 3 (Salma)** | Expandable chat panel (`shared/components/ai-widget/`), IME-safe Enter, citations | `[x]` Complete |
+| `/member` | **Member Profile Dashboard & QR Badge** | **Person 2 (Salma)** | Profile Signal, QR badge encoding canonical ATH-########, native `<dialog>` CES pulse | `[ ]` Not started |
+| Floating Widget | **Floating AI Chatbot Widget (`<athar-ai-widget>`)** | **Person 2 (Salma)** | Expandable chat panel (`shared/components/ai-widget/`), IME-safe Enter, citations | `[x]` Complete |
 | Card Studio | **LinkedIn Card Studio (`<linkedin-card-studio>`)** | **Person 1 (Hozayfah)** | Technical utility: Canvas SVG-to-PNG 1200x627 export engine | `[x]` Complete |
-| `/admin` | **Staff Operations & Executive KPI Dashboard** | **Person 3 (Salma)** | Metric cards, active members, revenue, CES score | `[x]` Complete |
-| `/admin/applications`| **Member Applications Review & Status Triage Table**| **Person 3 (Salma)** | Paginated table, search & status filters, suspend action | `[x]` Complete |
-| `/admin/tiers` | **Membership Tier Pricing & Benefits Editor** | **Person 3 (Salma)** | Fee in SAR to halalas math, publish/archive toggle | `[x]` Complete |
-| `/admin/activities` | **Activity & Volunteer Manager + QR Check-In** | **Person 3 (Salma)** | Activity CRUD, camera/manual QR attendance scanner | `[x]` Complete |
-| `/admin/tickets` | **AI Support Ticket Triage & Resolution Table** | **Person 3 (Salma)** | Department filtering, Zero-PII question review | `[x]` Complete |
-| `/admin/bylaws` | **Bylaws Knowledge Base Inspector & Reindexer** | **Person 3 (Salma)** | Vector index summary list, reindex trigger button | `[x]` Complete |
-| *All Pages* | **Arabic UX Copy Polish & QA Testing** | **Person 4 (Modi)** | `docs/COPY_GLOSSARY.md`, `docs/QA_REPORT.md` | `[ ]` Not started |
+| `/admin` | **Staff Operations & Executive KPI Dashboard** | **Person 2 (Salma)** | Metric cards, active members, revenue, CES score | `[x]` Complete |
+| `/admin/applications`| **Member Applications Review & Status Triage Table**| **Person 2 (Salma)** | Paginated table, search & status filters, suspend action | `[x]` Complete |
+| `/admin/tiers` | **Membership Tier Pricing & Benefits Editor** | **Person 2 (Salma)** | Fee in SAR to halalas math, publish/archive toggle | `[x]` Complete |
+| `/admin/activities` | **Activity & Volunteer Manager + QR Check-In** | **Person 2 (Salma)** | Activity CRUD, camera/manual QR attendance scanner | `[x]` Complete |
+| `/admin/tickets` | **AI Support Ticket Triage & Resolution Table** | **Person 2 (Salma)** | Department filtering, Zero-PII question review | `[x]` Complete |
+| `/admin/bylaws` | **Bylaws Knowledge Base Inspector & Reindexer** | **Person 2 (Salma)** | Vector index summary list, reindex trigger button | `[x]` Complete |
+| *All Pages* | **Arabic UX Copy Polish & QA Testing** | **Person 3 (Modi)** | `docs/COPY_GLOSSARY.md`, `docs/QA_REPORT.md` | `[ ]` Not started |
 
 ---
 
@@ -118,7 +118,7 @@ Complete breakdown of who designs and builds every frontend page, component, and
 
 ---
 
-## Person 3: Salma — Staff Admin Operations, Member Experience & AI Back-Office (`/admin/**`, `/tiers`, `/member`)
+## Person 2: Salma — Staff Admin Operations, Member Experience & AI Back-Office (`/admin/**`, `/tiers`, `/member`)
 
 > **Ownership**: `frontend/src/app/features/admin/`, `frontend/src/app/features/public/tier-comparison/`, `frontend/src/app/features/member/`, `frontend/src/app/shared/components/ai-widget/`, `backend/src/main/java/sa/cx/athar/controller/{AdminController,ActivityController}.java`, `backend/src/main/java/sa/cx/athar/ai/`.
 > **Frontend Scope**: All staff and operations admin dashboard pages (`/admin`, `/admin/applications`, `/admin/tiers`, `/admin/activities`, `/admin/tickets`, `/admin/bylaws`), floating AI chatbot widget, Public Tier Comparison (`/tiers`), and Member Dashboard (`/member`).
@@ -192,7 +192,7 @@ Complete breakdown of who designs and builds every frontend page, component, and
 
 ---
 
-## Person 4: Modi — Bylaws Knowledge Base, Prompt Engineering & Platform QA
+## Person 3: Modi — Bylaws Knowledge Base, Prompt Engineering & Platform QA
 
 > **Ownership**: `backend/src/main/resources/ai/{bylaws,prompts}/`, `scripts/seed-data.sh`, `docs/`.
 > **Frontend Scope**: Zero code writing. Review Arabic copy, typography, and tone across all frontend views, maintain seed demo data, and run end-to-end QA.
@@ -201,16 +201,16 @@ Complete breakdown of who designs and builds every frontend page, component, and
   - [x] Bylaw document loader & article parser with markdown heading conventions (`# <Title>` and `## المادة N: <العنوان>`)
   - [x] Baseline `membership-bylaw.md` (articles drafted, ready for expansion with 30-day grace period and termination)
   - [x] Baseline `volunteer-policy.md` (volunteer hours, badge thresholds drafted)
-  - [x] Author `code-of-conduct.md`: professional ethics, disciplinary actions, and complaint escalations
+  - [x] Author `code-of-conduct.md`: 8-article CXA draft bylaws with official `cxa.sa` tiers, services, conduct, privacy, and `Care@cxa.sa` escalation
   - [x] **Verification**: Run `cd backend && ./mvnw test -Dtest=BylawDocumentLoaderTest` (Passes)
 
 - [~] **AI System Prompt Tuning & Arabic UX Copy Glossary**:
-  - [~] Tune `rag-system-ar.st`:
+  - [x] Tune `rag-system-ar.st`:
     - [x] Formal-simplified Arabic voice (فصحى مبسطة) baseline in place
     - [x] Mandatory citation format: `[المصدر: <اسم اللائحة> - <المادة>]`
     - [x] Strict prohibition against hallucinating unstated policies
     - [x] `{context}` placeholder intact (StringTemplate syntax)
-  - [x] Tune `staff-command-ar.st` for high-accuracy tier parameter extraction
+  - [x] Tune `staff-command-ar.st` for high-accuracy tier parameter extraction (SAR check, single-turn param request, failure guardrail, injection defense)
   - [ ] Create `docs/COPY_GLOSSARY.md` establishing standardized vocabulary across all frontend pages:
     - [ ] "عضوية منتسب", "عضوية سفير", "عضوية شريك"
     - [ ] "مؤشر جهد العميل (CES)"
@@ -219,7 +219,7 @@ Complete breakdown of who designs and builds every frontend page, component, and
 
 - [ ] **Comprehensive Demo Seed Data Script**:
   - [ ] Maintain `scripts/seed-data.sh` with realistic, rich test records:
-    - [ ] Default membership tiers (Associate: 300 SAR, Ambassador: 1,200 SAR, Partner: 5,000 SAR)
+    - [ ] Default membership tiers (Affiliate: 250 SAR, Ambassador: 750 SAR, Supporter: 100,000 SAR — synced via `V6__sync_cxa_tier_fees.sql`)
     - [ ] Default users: Staff (`staff@athar.cx.sa`) and Member (`member@athar.cx.sa`)
     - [ ] 10+ realistic member records with varied statuses, points, and badges
     - [ ] Sample activities (CX Summit 2026, Journey Mapping Workshop, Volunteer Drive) with attendance records

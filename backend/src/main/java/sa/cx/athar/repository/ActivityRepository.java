@@ -5,8 +5,9 @@ import sa.cx.athar.model.Activity;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
-public interface ActivityRepository extends JpaRepository<Activity, Long> {
+public interface ActivityRepository extends JpaRepository<Activity, UUID> {
 
     List<Activity> findAllByOrderByStartsAtDesc();
 

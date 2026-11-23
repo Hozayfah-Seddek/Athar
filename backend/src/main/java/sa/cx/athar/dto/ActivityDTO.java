@@ -4,8 +4,9 @@ import jakarta.validation.constraints.*;
 import sa.cx.athar.model.Activity;
 
 import java.time.Instant;
+import java.util.UUID;
 
-public record ActivityDTO(Long id,
+public record ActivityDTO(UUID id,
                           @NotBlank @Size(max = 200) String titleAr,
                           @NotNull Activity.Type type,
                           @NotNull Instant startsAt,

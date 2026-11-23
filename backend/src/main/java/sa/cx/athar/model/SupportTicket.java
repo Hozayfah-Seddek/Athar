@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "support_ticket")
@@ -16,16 +17,24 @@ public class SupportTicket {
 
     public enum Department { MEMBERSHIP, FINANCE, EVENTS, LEGAL }
 
+    public enum Category {
+        INQUIRY, COMPLAINT, SUGGESTION, SERVICE_REQUEST,
+        LEADERSHIP_MEETING, HOST_EVENT, JOB_POSTING, SPONSORSHIP
+    }
+
     public enum Status { OPEN, IN_PROGRESS, CLOSED }
 
     public enum Priority { LOW, NORMAL, HIGH }
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
 
     @Enumerated(EnumType.STRING)
     private Department department;
+
+    @Enumerated(EnumType.STRING)
+    private Category category = Category.INQUIRY;
 
     private String intent;
 

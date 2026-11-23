@@ -42,6 +42,7 @@ export function fromRiyadhInput(local: string): string {
 export const MEMBER_STATUS: Record<MemberStatus, { label: string; tone: string }> = {
   PENDING_PAYMENT: { label: 'بانتظار السداد', tone: 'bg-amber-100 text-amber-900' },
   ACTIVE: { label: 'نشطة', tone: 'bg-emerald-100 text-emerald-900' },
+  GRACE_PERIOD: { label: 'فترة سماح', tone: 'bg-sky-100 text-sky-900' },
   EXPIRED: { label: 'منتهية', tone: 'bg-slate-200 text-slate-700' },
   SUSPENDED: { label: 'موقوفة', tone: 'bg-red-100 text-red-800' },
 };

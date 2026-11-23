@@ -224,7 +224,7 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
   private readonly manualInput = viewChild<ElementRef<HTMLInputElement>>('manualInput');
 
   protected readonly activities = signal<AdminActivity[]>([]);
-  protected readonly selectedId = signal<number | null>(null);
+  protected readonly selectedId = signal<string | null>(null);
   protected readonly selected = computed(() => this.activities().find((a) => a.id === this.selectedId()) ?? null);
   protected readonly attendees = signal<Attendee[]>([]);
   protected readonly attendeesError = signal<string | null>(null);
@@ -245,7 +245,7 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
   protected readonly toRiyadhInput = toRiyadhInput;
 
   /** Codes scanned or typed while a check-in is running, each with its activity; processed in order. */
-  private readonly queue: { activityId: number; code: string }[] = [];
+  private readonly queue: { activityId: string; code: string }[] = [];
   /** Bumped on every activity-list request, so only the newest answer is shown. */
   private loadSeq = 0;
   /** Bumped on every attendee-list request, so only the newest answer is shown. */
@@ -304,7 +304,7 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
   }
 
   /** Checks a code into the activity it was scanned for, even if staff selected another one since. */
-  private async process(activityId: number, code: string): Promise<void> {
+  private async process(activityId: string, code: string): Promise<void> {
     const activity = this.activities().find((a) => a.id === activityId);
     if (!activity) return; // deleted meanwhile; processNext() skips such codes before calling here
     this.checking.set(true);
@@ -339,7 +339,7 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
     if (next) void this.process(next.activityId, next.code);
   }
 
-  private async loadAttendees(activityId: number): Promise<void> {
+  private async loadAttendees(activityId: string): Promise<void> {
     const seq = ++this.attendeesSeq;
     this.attendeesError.set(null);
     this.attendeesInFlight++;

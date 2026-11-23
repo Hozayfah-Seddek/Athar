@@ -70,7 +70,7 @@ User Message (POST /api/ai/chat)
 
 ---
 
-### Person 3: Salma (Admin Operations, AI Widget & AI Extension)
+### Person 2: Salma (Admin Operations, AI Widget & AI Extension)
 - **Shared Component**: Owns `frontend/src/app/shared/components/ai-widget/` (floating chatbot widget).
 - **Adding New Skills**:
   To add a new routable capability (e.g. activity status check, ticket inquiry), complete two steps:
@@ -102,7 +102,7 @@ User Message (POST /api/ai/chat)
 
 ---
 
-### Person 4: Modi (Bylaws, Prompts & Copy)
+### Person 3: Modi (Bylaws, Prompts & Copy)
 - **Association Bylaws Directory**: `backend/src/main/resources/ai/bylaws/`
   - Add markdown files for bylaws, e.g. `membership-bylaw.md`, `volunteer-policy.md`.
   - Format requirement:

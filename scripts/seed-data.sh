@@ -23,21 +23,30 @@ echo "[seed] Inserting demo members, badges, activities, CES pulses, and ticket 
 run_psql <<'SQL'
 -- 1. Staff and Member accounts (dev/demo only: {noop} passwords are accepted by DelegatingPasswordEncoder)
 INSERT INTO member (
-    membership_number, full_name_ar, full_name_en, email, phone, password_hash,
-    role, tier_id, status, payment_reference, points, joined_at, expires_at
+    membership_number, first_name_ar, last_name_ar, full_name_ar,
+    first_name_en, last_name_en, full_name_en,
+    national_id, birth_date, gender, email, phone, is_mobile_verified, password_hash,
+    role, tier_id, status, account_type, agreed_privacy, agreed_terms, newsletter_opt_in,
+    payment_reference, qr_token, points, joined_at, expires_at
 )
 VALUES
 (
-    'ATH-00000001', 'مشرف عمليات أثر', 'Athar Operations Staff', 'staff@athar.cx.sa', '0500000001',
+    'ATH-00000001', 'مشرف', 'عمليات أثر', 'مشرف عمليات أثر',
+    'Athar', 'Staff', 'Athar Operations Staff',
+    '1000000001', '1990-01-15', 'MALE', 'staff@athar.cx.sa', '+966500000001', TRUE,
     '{noop}Athar2026!', 'STAFF',
     (SELECT id FROM membership_tier WHERE code = 'SUPPORTER'),
-    'ACTIVE', 'seed-pay-staff-001', 0, now() - interval '90 days', now() + interval '275 days'
+    'ACTIVE', 'INDIVIDUAL', TRUE, TRUE, FALSE,
+    'seed-pay-staff-001', 'qr-seed-staff-001', 0, now() - interval '90 days', now() + interval '275 days'
 ),
 (
-    'ATH-00001001', 'سارة محمد العتيبي', 'Sara Al-Otaibi', 'member@athar.cx.sa', '0551234567',
+    'ATH-00001001', 'سارة', 'العتيبي', 'سارة محمد العتيبي',
+    'Sara', 'Al-Otaibi', 'Sara Al-Otaibi',
+    '1055123456', '1994-05-20', 'FEMALE', 'member@athar.cx.sa', '+966551234567', TRUE,
     '{noop}Athar2026!', 'MEMBER',
     (SELECT id FROM membership_tier WHERE code = 'AMBASSADOR'),
-    'ACTIVE', 'seed-pay-member-001', 145, now() - interval '30 days', now() + interval '335 days'
+    'ACTIVE', 'INDIVIDUAL', TRUE, TRUE, TRUE,
+    'seed-pay-member-001', 'qr-seed-member-001', 145, now() - interval '30 days', now() + interval '335 days'
 )
 ON CONFLICT (email) DO NOTHING;
 
@@ -71,8 +80,8 @@ SELECT NULL, 'PUBLIC_TIERS', 6, 'المقارنة بين الفئات مفيدة
 WHERE NOT EXISTS (SELECT 1 FROM ces_evaluation WHERE touchpoint = 'PUBLIC_TIERS');
 
 -- 5. Sample redacted AI handoff ticket
-INSERT INTO support_ticket (department, intent, question_redacted, status)
-SELECT 'FINANCE', 'INFORMATIONAL', 'استفسار عن آلية استرداد الرسوم عند الترقية من منتسب إلى سفير [PHONE]', 'OPEN'
+INSERT INTO support_ticket (department, category, intent, question_redacted, status)
+SELECT 'FINANCE', 'INQUIRY', 'INFORMATIONAL', 'استفسار عن آلية استرداد الرسوم عند الترقية من منتسب إلى سفير [PHONE]', 'OPEN'
 WHERE NOT EXISTS (SELECT 1 FROM support_ticket WHERE department = 'FINANCE' AND intent = 'INFORMATIONAL');
 SQL
 

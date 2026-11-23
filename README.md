@@ -33,7 +33,7 @@ Open `http://localhost:8080` (demo login: `member@athar.cx.sa` / `Athar2026!` or
 |---|---|---|
 | [ROADMAP.md](ROADMAP.md) | All developers & AI | 11-day marathon breakdown, subtasks, and verification per person |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | All developers | Step-by-step Docker, Maven Wrapper (`./mvnw`), and local run instructions |
-| [docs/TASKS.md](docs/TASKS.md) | 4-person team | Task split & directory ownership for the 4-person team |
+| [docs/TASKS.md](docs/TASKS.md) | 3-person team | Task split & directory ownership for the 3-person team |
 | [docs/TOOLING_AND_SETUP.md](docs/TOOLING_AND_SETUP.md) | All developers | Exact list of apps, runtimes, IDE extensions, and AI plugins/skills to install |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Engineers & AI agents | Module isolation, `AtharEventBus`, RBAC/ABAC security, and Zero-PII RAG flow |
 | [docs/DATA_SCHEMA.md](docs/DATA_SCHEMA.md) | Engineers | PostgreSQL tables, halalas money convention, and Flyway migration rules |
@@ -45,4 +45,4 @@ This repository includes hierarchical `AGENTS.md` files at the root, `backend/`,
 - Strict isolation between `sa.cx.athar.ai.*` and core packages
 - Zero-PII redaction via `PrivacyFilter`
 - Angular 22 Signals + RTL Arabic + Modern Web Standards (`<dialog>`, `:user-invalid`, IME-safe Enter)
-- 4-person file ownership boundaries
+- 3-person file ownership boundaries

@@ -26,8 +26,8 @@ Every AI coding assistant operating in this repository MUST enforce the architec
 ## 5. 3-Person Team Ownership Gate
 Before modifying files, check `docs/TASKS.md` for teammate ownership:
 - **Person 1 (Hozayfah)**: `backend/src/main/java/sa/cx/athar/{config,service,event,model,repository}`, `backend/src/main/resources/db/migration/`, `scripts/`, root configs, LinkedIn Card Studio (`frontend/src/app/shared/components/linkedin-card-studio/`), Core frontend (`frontend/src/app/core/`), Registration & Login (`frontend/src/app/features/public/{registration-wizard,login}/`), PR integration.
-- **Person 3 (Salma)**: `frontend/src/app/features/admin/`, `frontend/src/app/features/public/tier-comparison/`, `frontend/src/app/features/member/`, `frontend/src/app/shared/components/ai-widget/`, `backend/src/main/java/sa/cx/athar/ai/`, `backend/src/main/java/sa/cx/athar/controller/{AdminController,ActivityController}.java`.
-- **Person 4 (Modi)**: `backend/src/main/resources/ai/bylaws/`, `backend/src/main/resources/ai/prompts/`, `scripts/seed-data.sh`, Arabic copy polish, `docs/` QA checklists.
+- **Person 2 (Salma)**: `frontend/src/app/features/admin/`, `frontend/src/app/features/public/tier-comparison/`, `frontend/src/app/features/member/`, `frontend/src/app/shared/components/ai-widget/`, `backend/src/main/java/sa/cx/athar/ai/`, `backend/src/main/java/sa/cx/athar/controller/{AdminController,ActivityController}.java`.
+- **Person 3 (Modi)**: `backend/src/main/resources/ai/bylaws/`, `backend/src/main/resources/ai/prompts/`, `scripts/seed-data.sh`, Arabic copy polish, `docs/` QA checklists.
 
 If a prompt does not clarify which teammate is working or asks to modify files outside that teammate's area, ask which teammate is requesting the change and confirm before editing outside their scope.
 

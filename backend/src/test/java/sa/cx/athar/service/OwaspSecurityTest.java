@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -234,7 +235,7 @@ class OwaspSecurityTest {
         @WithMockUser(username = "member@athar.sa", roles = "MEMBER")
         void mutatingEndpointWithoutCsrf_returns403Forbidden() throws Exception {
             Member m = new Member();
-            m.setId(1L);
+            m.setId(Fixtures.id(1));
             m.setEmail("member@athar.sa");
             when(members.findByEmailIgnoreCase("member@athar.sa")).thenReturn(Optional.of(m));
 
@@ -246,10 +247,11 @@ class OwaspSecurityTest {
         @WithMockUser(username = "member@athar.sa", roles = "MEMBER")
         void mutatingEndpointWithValidCsrf_isAllowedThrough() throws Exception {
             Member m = new Member();
-            m.setId(1L);
+            UUID id = Fixtures.id(1);
+            m.setId(id);
             m.setEmail("member@athar.sa");
             when(members.findByEmailIgnoreCase("member@athar.sa")).thenReturn(Optional.of(m));
-            when(membershipService.startRenewal(1L))
+            when(membershipService.startRenewal(id))
                     .thenReturn(new PaymentCheckoutDTO("https://checkout.tap.company/123", "chg_123", "pay_123"));
 
             mvc.perform(post("/api/member/renew").with(csrf()))
@@ -344,7 +346,7 @@ class OwaspSecurityTest {
                             .body("{\"errors\":[{\"code\":\"1101\",\"description\":\"sk_test_SECRET_KEY leaked@example.com 0512345678\"}]}"));
 
             Member m = new Member();
-            m.setId(1L);
+            m.setId(Fixtures.id(1));
             m.setMembershipNumber("ATH-00000001");
             m.setEmail("member@example.com");
             m.setFullNameEn("Member");

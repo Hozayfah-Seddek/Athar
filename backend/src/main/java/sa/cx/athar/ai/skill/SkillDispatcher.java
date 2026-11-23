@@ -14,6 +14,7 @@ import sa.cx.athar.ai.intent.IntentClassifier;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -167,7 +168,7 @@ public class SkillDispatcher {
             return skill.execute(classification, auth);
         } catch (Exception e) {
             log.warn("Skill execution failed for {}", skill.getName(), e);
-            Long ticketId = handoff.open(classification);
+            UUID ticketId = handoff.open(classification);
             return new ChatResponseDTO(
                     isArabic ? BylawRagSkill.HANDOFF_MSG : "Unable to process your request. A ticket has been opened for staff.",
                     List.of(), classification.intent().name(), classification.department().name(), ticketId

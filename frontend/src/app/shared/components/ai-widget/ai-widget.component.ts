@@ -8,7 +8,7 @@ interface ChatMessage {
   sender: 'user' | 'assistant';
   text: string;
   citations?: string[];
-  handoffTicketId?: number | null;
+  handoffTicketId?: string | null;
   department?: string;
 }
 

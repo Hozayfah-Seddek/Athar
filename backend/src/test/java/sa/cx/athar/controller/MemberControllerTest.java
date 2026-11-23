@@ -21,6 +21,7 @@ import sa.cx.athar.service.PaymentGatewayException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -45,9 +46,12 @@ class MemberControllerTest {
     @MockitoBean
     private CesService ces;
 
+    private static final UUID TIER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID MEMBER_ID = UUID.fromString("00000000-0000-0000-0000-000000000042");
+
     private static Member sampleMember() {
         MembershipTier tier = new MembershipTier();
-        tier.setId(1L);
+        tier.setId(TIER_ID);
         tier.setCode("AMBASSADOR");
         tier.setNameAr("سفير تجربة العميل");
         tier.setNameEn("Ambassador");
@@ -56,7 +60,7 @@ class MemberControllerTest {
         tier.setVisibility(MembershipTier.Visibility.PUBLIC);
 
         Member m = new Member();
-        m.setId(42L);
+        m.setId(MEMBER_ID);
         m.setMembershipNumber("ATH-00001001");
         m.setFullNameAr("سارة محمد العتيبي");
         m.setFullNameEn("Sara Al-Otaibi");
@@ -114,7 +118,7 @@ class MemberControllerTest {
                                 """))
                 .andExpect(status().isNoContent());
 
-        verify(ces).submit(eq(42L), eq(new CESScoreDTO("RENEWAL", 6, "تجربة واضحة")));
+        verify(ces).submit(eq(MEMBER_ID), eq(new CESScoreDTO("RENEWAL", 6, "تجربة واضحة")));
     }
 
     @Test
@@ -156,20 +160,20 @@ class MemberControllerTest {
     @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
     void renew_validWithCsrf_returns200AndCheckoutDto() throws Exception {
         when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
-        when(membership.startRenewal(42L))
+        when(membership.startRenewal(MEMBER_ID))
                 .thenReturn(new PaymentCheckoutDTO("ref_r1", "INITIATED", "https://checkout.tap.company/r1"));
 
         mvc.perform(post("/api/member/renew").with(csrf()))
                 .andExpect(status().isOk());
 
-        verify(membership).startRenewal(42L);
+        verify(membership).startRenewal(MEMBER_ID);
     }
 
     @Test
     @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
     void renew_conflict_returns409() throws Exception {
         when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
-        when(membership.startRenewal(42L))
+        when(membership.startRenewal(MEMBER_ID))
                 .thenThrow(new IllegalStateException("Renewal not allowed in current status"));
 
         mvc.perform(post("/api/member/renew").with(csrf()))
@@ -180,7 +184,7 @@ class MemberControllerTest {
     @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
     void renew_gatewayUnavailable_returns502() throws Exception {
         when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
-        when(membership.startRenewal(42L))
+        when(membership.startRenewal(MEMBER_ID))
                 .thenThrow(new PaymentGatewayException("Tap unavailable"));
 
         mvc.perform(post("/api/member/renew").with(csrf()))

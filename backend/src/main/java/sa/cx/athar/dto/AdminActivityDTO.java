@@ -3,9 +3,10 @@ package sa.cx.athar.dto;
 import sa.cx.athar.model.Activity;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /** Activity row for the staff manager, with live attendee count. */
-public record AdminActivityDTO(Long id, String titleAr, Activity.Type type, Instant startsAt, int points,
+public record AdminActivityDTO(UUID id, String titleAr, Activity.Type type, Instant startsAt, int points,
                                long attendeeCount) {
 
     public static AdminActivityDTO of(Activity a, long attendeeCount) {

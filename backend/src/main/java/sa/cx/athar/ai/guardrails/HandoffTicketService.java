@@ -9,6 +9,8 @@ import sa.cx.athar.ai.dto.TicketDraftDTO;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.repository.SupportTicketRepository;
 
+import java.util.UUID;
+
 /**
  * Fallback triage: turns the classifier output into a {@link TicketDraftDTO} and stores it.
  * Only redacted text ever reaches the ticket (see TicketDraftFactory).
@@ -21,12 +23,12 @@ public class HandoffTicketService {
     private final SupportTicketRepository tickets;
 
     @Transactional
-    public Long open(IntentClassificationDTO c) {
+    public UUID open(IntentClassificationDTO c) {
         return save(TicketDraftFactory.from(c));
     }
 
     /** Private on purpose: every ticket must go through TicketDraftFactory, which only sees redacted text. */
-    private Long save(TicketDraftDTO draft) {
+    private UUID save(TicketDraftDTO draft) {
         SupportTicket t = new SupportTicket();
         t.setDepartment(draft.department());
         t.setIntent(draft.intent());

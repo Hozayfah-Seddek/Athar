@@ -38,7 +38,7 @@ export class CheckInQrComponent implements OnDestroy {
   private readonly api = inject(AdminApiService);
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
 
-  readonly activityId = input.required<number>();
+  readonly activityId = input.required<string>();
 
   protected readonly code = signal<CheckInCode | null>(null);
   protected readonly image = signal<string | null>(null);
@@ -80,7 +80,7 @@ export class CheckInQrComponent implements OnDestroy {
     else void this.frame().nativeElement.requestFullscreen?.();
   }
 
-  private async refresh(activityId: number, session: number): Promise<void> {
+  private async refresh(activityId: string, session: number): Promise<void> {
     let retryMs = 30_000;
     try {
       const c = await this.api.checkInCode(activityId);

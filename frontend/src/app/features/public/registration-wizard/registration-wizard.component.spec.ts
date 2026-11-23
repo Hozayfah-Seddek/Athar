@@ -5,11 +5,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { Tier } from '../../../core/models/athar.models';
-import { RegistrationWizardComponent } from './registration-wizard.component';
+import {
+  isValidSaudiNationalId,
+  RegistrationWizardComponent,
+} from './registration-wizard.component';
 
 const MOCK_TIERS: Tier[] = [
   {
-    id: 1,
+    id: '00000000-0000-0000-0000-000000000001',
     code: 'AFFILIATE',
     nameAr: 'منتسب',
     nameEn: 'Affiliate',
@@ -19,7 +22,7 @@ const MOCK_TIERS: Tier[] = [
     visibility: 'PUBLIC',
   },
   {
-    id: 2,
+    id: '00000000-0000-0000-0000-000000000002',
     code: 'AMBASSADOR',
     nameAr: 'سفير',
     nameEn: 'Ambassador',
@@ -29,7 +32,7 @@ const MOCK_TIERS: Tier[] = [
     visibility: 'PUBLIC',
   },
   {
-    id: 3,
+    id: '00000000-0000-0000-0000-000000000003',
     code: 'SUPPORTER',
     nameAr: 'داعم',
     nameEn: 'Supporter',
@@ -43,6 +46,11 @@ const MOCK_TIERS: Tier[] = [
 function setInputValue(el: HTMLInputElement, value: string): void {
   el.value = value;
   el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function setCheckbox(el: HTMLInputElement, checked: boolean): void {
+  el.checked = checked;
+  el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 function typeIntoInput(el: HTMLInputElement, value: string): void {
@@ -117,11 +125,23 @@ describe('RegistrationWizardComponent', () => {
     email?: string;
     phone?: string;
     nationalId?: string;
+    birthDate?: string;
     password?: string;
+    confirmPassword?: string;
+    agreedPrivacy?: boolean;
+    agreedTerms?: boolean;
+    newsletterOptIn?: boolean;
   } = {}): void {
     const root = fixture.nativeElement as HTMLElement;
-    setInputValue(root.querySelector('#reg-name-ar') as HTMLInputElement, 'خالد الحربي');
-    setInputValue(root.querySelector('#reg-name-en') as HTMLInputElement, 'Khalid Alharbi');
+    const pw = overrides.password ?? 'StrongPass2026!';
+    setInputValue(root.querySelector('#reg-first-name-ar') as HTMLInputElement, 'خالد');
+    setInputValue(root.querySelector('#reg-last-name-ar') as HTMLInputElement, 'الحربي');
+    setInputValue(root.querySelector('#reg-first-name-en') as HTMLInputElement, 'Khalid');
+    setInputValue(root.querySelector('#reg-last-name-en') as HTMLInputElement, 'Alharbi');
+    setInputValue(
+      root.querySelector('#reg-national-id') as HTMLInputElement,
+      overrides.nationalId ?? '1012345672',
+    );
     setInputValue(
       root.querySelector('#reg-email') as HTMLInputElement,
       overrides.email ?? 'khalid@example.sa',
@@ -131,37 +151,48 @@ describe('RegistrationWizardComponent', () => {
       overrides.phone ?? '0512345678',
     );
     setInputValue(
-      root.querySelector('#reg-national-id') as HTMLInputElement,
-      overrides.nationalId ?? '1012345678',
+      root.querySelector('#reg-birth-date') as HTMLInputElement,
+      overrides.birthDate ?? '1994-05-20',
     );
+    setInputValue(root.querySelector('#reg-password') as HTMLInputElement, pw);
     setInputValue(
-      root.querySelector('#reg-password') as HTMLInputElement,
-      overrides.password ?? 'StrongPass2026!',
+      root.querySelector('#reg-confirm-password') as HTMLInputElement,
+      overrides.confirmPassword ?? pw,
+    );
+    setCheckbox(
+      root.querySelector('#reg-agree-privacy') as HTMLInputElement,
+      overrides.agreedPrivacy ?? true,
+    );
+    setCheckbox(
+      root.querySelector('#reg-agree-terms') as HTMLInputElement,
+      overrides.agreedTerms ?? true,
+    );
+    setCheckbox(
+      root.querySelector('#reg-newsletter') as HTMLInputElement,
+      overrides.newsletterOptIn ?? false,
     );
     fixture.detectChanges();
   }
 
-  function advanceToStep2(overrides?: {
-    email?: string;
-    phone?: string;
-    nationalId?: string;
-    password?: string;
-  }): void {
+  function advanceToStep2(overrides?: Parameters<typeof fillValidStep1>[0]): void {
     const root = fixture.nativeElement as HTMLElement;
     fillValidStep1(overrides);
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
   }
 
-  it('starts at Step 1, honors ?tier= query param, and shows optional format-only national ID hint', async () => {
+  it('starts at Step 1, honors ?tier= query param, and enforces required nationalId & consents', async () => {
     await setup('supporter');
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(root.querySelector('#reg-name-ar')).toBeTruthy();
+    expect(root.querySelector('#reg-first-name-ar')).toBeTruthy();
+    expect(root.querySelector('#reg-last-name-ar')).toBeTruthy();
     const nationalIdInput = root.querySelector('#reg-national-id') as HTMLInputElement;
     expect(nationalIdInput).toBeTruthy();
-    expect(nationalIdInput.required).toBe(false);
-    expect(root.querySelector('#reg-national-id-hint')?.textContent).toContain('يُفحص التنسيق فقط');
+    expect(nationalIdInput.required).toBe(true);
+    expect((root.querySelector('#reg-birth-date') as HTMLInputElement).required).toBe(true);
+    expect((root.querySelector('#reg-agree-privacy') as HTMLInputElement).required).toBe(true);
+    expect((root.querySelector('#reg-agree-terms') as HTMLInputElement).required).toBe(true);
 
     // Hint appears before input in DOM order
     const phoneHint = root.querySelector('#reg-phone-hint')!;
@@ -170,90 +201,83 @@ describe('RegistrationWizardComponent', () => {
 
     advanceToStep2();
 
-    const selectedRadio = root.querySelector('input[type="radio"]:checked') as HTMLInputElement;
+    const selectedRadio = root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement;
     expect(selectedRadio.value).toBe('SUPPORTER');
   });
 
-  it('allows advancing to Step 2 when optional nationalId is empty while validating malformed input', async () => {
+  it('blocks advancing to Step 2 when nationalId is empty or consents are unchecked', async () => {
     await setup();
     const root = fixture.nativeElement as HTMLElement;
 
     advanceToStep2({ nationalId: '' });
-    expect(root.querySelector('fieldset')).toBeTruthy();
-
-    const editBtn = Array.from(root.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('تعديل البيانات'),
-    ) as HTMLButtonElement;
-    editBtn.click();
-    fixture.detectChanges();
-
-    setInputValue(root.querySelector('#reg-national-id') as HTMLInputElement, '9999999999');
-    fixture.detectChanges();
-    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    fixture.detectChanges();
-
     expect(root.querySelector('#reg-national-id')?.classList.contains('user-invalid-fallback')).toBe(true);
-    expect(root.querySelector('fieldset')).toBeNull();
+    expect(root.querySelector('input[name="tierCode"]')).toBeNull();
+
+    advanceToStep2({ agreedPrivacy: false });
+    expect(root.querySelector('input[name="tierCode"]')).toBeNull();
+    expect(root.textContent).toContain('يجب الموافقة على سياسة الأمان والخصوصية');
   });
 
   it('blocks advancing to Step 2 when Step 1 inputs are invalid and marks fallback class', async () => {
     await setup();
     const root = fixture.nativeElement as HTMLElement;
 
-    setInputValue(root.querySelector('#reg-name-ar') as HTMLInputElement, 'خالد');
+    setInputValue(root.querySelector('#reg-first-name-ar') as HTMLInputElement, 'خالد');
+    setInputValue(root.querySelector('#reg-last-name-ar') as HTMLInputElement, 'الحربي');
     setInputValue(root.querySelector('#reg-email') as HTMLInputElement, 'bad-email');
     setInputValue(root.querySelector('#reg-phone') as HTMLInputElement, '12345');
     setInputValue(root.querySelector('#reg-national-id') as HTMLInputElement, '9999999999');
+    setInputValue(root.querySelector('#reg-birth-date') as HTMLInputElement, '1994-05-20');
     setInputValue(root.querySelector('#reg-password') as HTMLInputElement, 'StrongPass2026!');
+    setInputValue(root.querySelector('#reg-confirm-password') as HTMLInputElement, 'StrongPass2026!');
+    setCheckbox(root.querySelector('#reg-agree-privacy') as HTMLInputElement, true);
+    setCheckbox(root.querySelector('#reg-agree-terms') as HTMLInputElement, true);
     fixture.detectChanges();
 
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
-    // Still on Step 1
-    expect(root.querySelector('#reg-name-ar')).toBeTruthy();
+    expect(root.querySelector('#reg-first-name-ar')).toBeTruthy();
     expect(root.querySelector('#reg-email')?.classList.contains('user-invalid-fallback')).toBe(true);
     expect(root.querySelector('#reg-phone')?.classList.contains('user-invalid-fallback')).toBe(true);
     expect(root.querySelector('#reg-national-id')?.classList.contains('user-invalid-fallback')).toBe(true);
 
-    // Typing valid email clears fallback class
     setInputValue(root.querySelector('#reg-email') as HTMLInputElement, 'valid@athar.cx.sa');
     fixture.detectChanges();
     expect(root.querySelector('#reg-email')?.classList.contains('user-invalid-fallback')).toBe(false);
   });
 
-  it('blocks advancing to Step 2 when only password is too short via real input', async () => {
+  it('blocks advancing to Step 2 when password lacks complexity or confirmPassword mismatches', async () => {
     await setup();
     const root = fixture.nativeElement as HTMLElement;
 
-    setInputValue(root.querySelector('#reg-name-ar') as HTMLInputElement, 'خالد الحربي');
-    setInputValue(root.querySelector('#reg-name-en') as HTMLInputElement, 'Khalid Alharbi');
-    setInputValue(root.querySelector('#reg-email') as HTMLInputElement, 'khalid@example.sa');
-    setInputValue(root.querySelector('#reg-phone') as HTMLInputElement, '0512345678');
-    setInputValue(root.querySelector('#reg-national-id') as HTMLInputElement, '1012345678');
-
+    fillValidStep1({ password: 'weakpassword', confirmPassword: 'weakpassword' });
     const pwInput = root.querySelector('#reg-password') as HTMLInputElement;
-    typeIntoInput(pwInput, 'short');
+    typeIntoInput(pwInput, 'weakpassword');
     fixture.detectChanges();
 
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
-    expect(root.querySelector('#reg-password')).toBeTruthy();
-    expect(root.querySelector('fieldset')).toBeNull();
+    expect(root.querySelector('input[name="tierCode"]')).toBeNull();
     expect(pwInput.validity.valid).toBe(false);
     expect(pwInput.classList.contains('user-invalid-fallback')).toBe(true);
-    expect(root.querySelector('#reg-email')?.classList.contains('user-invalid-fallback')).toBe(false);
-    expect(root.querySelector('#reg-phone')?.classList.contains('user-invalid-fallback')).toBe(false);
+
+    fillValidStep1({ password: 'StrongPass2026!', confirmPassword: 'MismatchPass2026!' });
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(root.querySelector('input[name="tierCode"]')).toBeNull();
+    const confirmInput = root.querySelector('#reg-confirm-password') as HTMLInputElement;
+    expect(confirmInput.validity.valid).toBe(false);
+    expect(confirmInput.classList.contains('user-invalid-fallback')).toBe(true);
   });
 
   it('allows returning from Step 2 to Step 1 while preserving applicant data', async () => {
     await setup();
     const root = fixture.nativeElement as HTMLElement;
 
-    fillValidStep1();
-    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    fixture.detectChanges();
+    advanceToStep2();
 
     const editBtn = Array.from(root.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('تعديل البيانات'),
@@ -263,24 +287,21 @@ describe('RegistrationWizardComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect((root.querySelector('#reg-name-ar') as HTMLInputElement).value).toBe('خالد الحربي');
-    expect((root.querySelector('#reg-national-id') as HTMLInputElement).value).toBe('1012345678');
+    expect((root.querySelector('#reg-first-name-ar') as HTMLInputElement).value).toBe('خالد');
+    expect((root.querySelector('#reg-last-name-ar') as HTMLInputElement).value).toBe('الحربي');
+    expect((root.querySelector('#reg-national-id') as HTMLInputElement).value).toBe('1012345672');
   });
 
-  it('renders Step 2 fieldset with SAR fees/benefits and completes free onboarding to Step 3 without sending nationalId', async () => {
+  it('renders Step 2 fieldset with SAR fees/benefits and submits full CXA Individual payload', async () => {
     await setup();
     const root = fixture.nativeElement as HTMLElement;
 
-    fillValidStep1();
-    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    fixture.detectChanges();
+    advanceToStep2({ newsletterOptIn: true });
 
-    // Step 2 fieldset & legend + review box
     expect(root.querySelector('fieldset legend')?.textContent).toContain('فئة العضوية');
     expect(root.textContent).toContain('300 ر.س');
     expect(root.textContent).toContain('خالد الحربي');
 
-    // Select free AFFILIATE tier
     const affiliateRadio = root.querySelector('input[type="radio"][value="AFFILIATE"]') as HTMLInputElement;
     affiliateRadio.click();
     affiliateRadio.dispatchEvent(new Event('change'));
@@ -289,21 +310,29 @@ describe('RegistrationWizardComponent', () => {
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await flushMicrotasks();
 
-    // Expect CSRF priming first
     httpMock.expectOne('/api/auth/me').flush({ authenticated: false, username: null, roles: [] });
     await flushMicrotasks();
 
     const onboardReq = httpMock.expectOne('/api/public/onboarding');
     expect(onboardReq.request.method).toBe('POST');
     expect(onboardReq.request.body).toEqual({
-      fullNameAr: 'خالد الحربي',
-      fullNameEn: 'Khalid Alharbi',
-      email: 'khalid@example.sa',
+      firstNameAr: 'خالد',
+      lastNameAr: 'الحربي',
+      firstNameEn: 'Khalid',
+      lastNameEn: 'Alharbi',
+      nationalId: '1012345672',
       phone: '0512345678',
+      birthDate: '1994-05-20',
+      gender: null,
+      email: 'khalid@example.sa',
       password: 'StrongPass2026!',
+      agreedPrivacy: true,
+      agreedTerms: true,
+      newsletterOptIn: true,
+      accountType: 'INDIVIDUAL',
+      company: undefined,
       tierCode: 'AFFILIATE',
     });
-    expect(onboardReq.request.body.nationalId).toBeUndefined();
 
     onboardReq.flush({
       membershipNumber: 'ATH-00004242',
@@ -319,15 +348,66 @@ describe('RegistrationWizardComponent', () => {
     expect(root.textContent).toContain('ref-free-1');
   });
 
+  it('renders Company fields when COMPANY is toggled and submits company payload', async () => {
+    await setup();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const companyRadio = root.querySelector('input[type="radio"][name="accountType"][value="COMPANY"]') as HTMLInputElement;
+    companyRadio.click();
+    companyRadio.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(root.querySelector('#reg-company-name')).toBeTruthy();
+    expect(root.querySelector('#reg-unified-number')).toBeTruthy();
+    expect(root.querySelector('#reg-rep-name')).toBeTruthy();
+    expect(root.querySelector('#reg-rep-mobile')).toBeTruthy();
+
+    fillValidStep1({ email: 'corp@athar.sa' });
+    setInputValue(root.querySelector('#reg-company-name') as HTMLInputElement, 'شركة الريادة');
+    setInputValue(root.querySelector('#reg-unified-number') as HTMLInputElement, '7001234567');
+    setInputValue(root.querySelector('#reg-rep-name') as HTMLInputElement, 'خالد الحربي');
+    setInputValue(root.querySelector('#reg-rep-mobile') as HTMLInputElement, '0559876543');
+    fixture.detectChanges();
+
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(root.textContent).toContain('شركة الريادة');
+    expect(root.textContent).toContain('7001234567');
+
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await flushMicrotasks();
+
+    httpMock.expectOne('/api/auth/me').flush({ authenticated: false, username: null, roles: [] });
+    await flushMicrotasks();
+
+    const onboardReq = httpMock.expectOne('/api/public/onboarding');
+    expect(onboardReq.request.body.accountType).toBe('COMPANY');
+    expect(onboardReq.request.body.company).toEqual({
+      companyName: 'شركة الريادة',
+      unifiedNumber: '7001234567',
+      representativeName: 'خالد الحربي',
+      representativeMobile: '0559876543',
+    });
+
+    onboardReq.flush({
+      membershipNumber: 'ATH-00009001',
+      status: 'ACTIVE',
+      paymentReference: 'ref-co-1',
+      checkoutUrl: null,
+    });
+    await fixture.whenStable();
+  });
+
   it('redirects to Tap checkoutUrl when provided by onboarding response', async () => {
     await setup();
     const root = fixture.nativeElement as HTMLElement;
     const comp = fixture.componentInstance as unknown as { redirectToCheckout: (url: string) => void };
     const redirectSpy = vi.spyOn(comp, 'redirectToCheckout').mockImplementation(() => {});
 
-    fillValidStep1();
-    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    fixture.detectChanges();
+    advanceToStep2();
 
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await flushMicrotasks();
@@ -349,46 +429,55 @@ describe('RegistrationWizardComponent', () => {
     expect(root.textContent).toContain('ATH-00009999');
   });
 
-  it('displays duplicate email error on HTTP 409 conflict', async () => {
+  it('displays specific duplicate email, nationalId, and unifiedNumber errors on HTTP 409 conflict', async () => {
     await setup();
     const root = fixture.nativeElement as HTMLElement;
 
-    fillValidStep1();
-    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    fixture.detectChanges();
-
+    advanceToStep2();
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await flushMicrotasks();
-
     httpMock.expectOne('/api/auth/me').flush({ authenticated: false, username: null, roles: [] });
     await flushMicrotasks();
 
-    const onboardReq = httpMock.expectOne('/api/public/onboarding');
-    onboardReq.flush({ detail: 'Email already registered' }, { status: 409, statusText: 'Conflict' });
+    httpMock
+      .expectOne('/api/public/onboarding')
+      .flush({ detail: 'National ID already registered' }, { status: 409, statusText: 'Conflict' });
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('مسجل مسبقاً');
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('رقم الهوية');
+
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await flushMicrotasks();
+    httpMock.expectOne('/api/auth/me').flush({ authenticated: false, username: null, roles: [] });
+    await flushMicrotasks();
+    httpMock
+      .expectOne('/api/public/onboarding')
+      .flush({ detail: 'Organization unified number already registered' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('الرقم الموحد');
   });
 
   it('resolves unknown ?tier= to a valid default tier on catalog success and fallback, and preserves fallback tier fee', async () => {
     await setup('NON_EXISTENT');
     let root = fixture.nativeElement as HTMLElement;
     advanceToStep2();
-    expect((root.querySelector('input[type="radio"]:checked') as HTMLInputElement).value).toBe('AMBASSADOR');
+    expect((root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement).value).toBe('AMBASSADOR');
     expect(root.textContent).toContain('300 ر.س');
 
     await setup('NON_EXISTENT', 'error');
     root = fixture.nativeElement as HTMLElement;
     advanceToStep2();
-    expect((root.querySelector('input[type="radio"]:checked') as HTMLInputElement).value).toBe('AMBASSADOR');
-    expect(root.textContent).toContain('300 ر.س');
+    expect((root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement).value).toBe('AMBASSADOR');
+    expect(root.textContent).toContain('750 ر.س');
 
     await setup('supporter', 'error');
     root = fixture.nativeElement as HTMLElement;
     advanceToStep2();
-    expect((root.querySelector('input[type="radio"]:checked') as HTMLInputElement).value).toBe('SUPPORTER');
-    expect(root.textContent).toContain('1000 ر.س');
+    expect((root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement).value).toBe('SUPPORTER');
+    expect(root.textContent).toContain('100000 ر.س');
   });
 
   it('reflects empty public tier catalog and blocks submission without default tier', async () => {
@@ -396,7 +485,7 @@ describe('RegistrationWizardComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     advanceToStep2();
 
-    expect(root.querySelectorAll('input[type="radio"]').length).toBe(0);
+    expect(root.querySelectorAll('input[type="radio"][name="tierCode"]').length).toBe(0);
     expect(root.textContent).toContain('لا توجد فئات عضوية متاحة');
     const submitBtn = root.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(true);
@@ -573,7 +662,7 @@ describe('RegistrationWizardComponent', () => {
     await setup();
     const root = fixture.nativeElement as HTMLElement;
     const comp = fixture.componentInstance as unknown as {
-      fullNameAr: WritableSignal<string>;
+      firstNameAr: WritableSignal<string>;
       selectTier: (code: string) => void;
       goToStep: (next: 1 | 2 | 3) => void;
     };
@@ -599,7 +688,7 @@ describe('RegistrationWizardComponent', () => {
     expect(fieldset.disabled).toBe(true);
 
     // Attempt mutations while ensureCsrf() is pending
-    comp.fullNameAr.set('اسم معدل متأخر');
+    comp.firstNameAr.set('اسم معدل متأخر');
     comp.selectTier('SUPPORTER');
     comp.goToStep(1);
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
@@ -608,7 +697,7 @@ describe('RegistrationWizardComponent', () => {
     await flushMicrotasks();
 
     const onboardReq = httpMock.expectOne('/api/public/onboarding');
-    expect(onboardReq.request.body.fullNameAr).toBe('خالد الحربي');
+    expect(onboardReq.request.body.firstNameAr).toBe('خالد');
     expect(onboardReq.request.body.tierCode).toBe('AMBASSADOR');
 
     onboardReq.flush('Error', { status: 500, statusText: 'Server Error' });
@@ -641,7 +730,7 @@ describe('RegistrationWizardComponent', () => {
     fixture.detectChanges();
 
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('بوابة الدفع غير متاحة');
-    expect(root.querySelector('fieldset')).toBeTruthy();
+    expect(root.querySelector('input[name="tierCode"]')).toBeTruthy();
 
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await flushMicrotasks();
@@ -696,5 +785,54 @@ describe('RegistrationWizardComponent', () => {
       checkoutUrl: null,
     });
     await fixture.whenStable();
+  });
+
+  it('validates Saudi nationalId prefixes (1-5, 7, 8) and checksum equation with live danger feedback', async () => {
+    for (const valid of [
+      '1012345672',
+      '2541369878',
+      '3000000004',
+      '4000000002',
+      '5000000009',
+      '7000000005',
+      '8000000003',
+    ]) {
+      expect(isValidSaudiNationalId(valid)).toBe(true);
+    }
+    for (const invalid of ['0000000000', '6000000007', '9000000001', '2541369879', '1012345678']) {
+      expect(isValidSaudiNationalId(invalid)).toBe(false);
+    }
+
+    await setup();
+    const root = fixture.nativeElement as HTMLElement;
+    const idInput = root.querySelector('#reg-national-id') as HTMLInputElement;
+    const errorEl = root.querySelector('#reg-national-id-error') as HTMLElement;
+
+    // Disallowed leading digit triggers immediate danger state
+    fillValidStep1({ nationalId: '6000000007' });
+    expect(idInput.classList.contains('user-invalid-fallback')).toBe(true);
+    expect(idInput.getAttribute('aria-invalid')).toBe('true');
+    expect(errorEl.textContent).toContain('مراجعة الرقم والتأكد');
+
+    // Valid prefix but failing check digit triggers immediate danger state and blocks Step 2
+    setInputValue(idInput, '2541369879');
+    fixture.detectChanges();
+    expect(idInput.classList.contains('user-invalid-fallback')).toBe(true);
+    expect(idInput.getAttribute('aria-invalid')).toBe('true');
+    expect(errorEl.textContent).toContain('معادلة التحقق');
+
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(root.querySelector('input[name="tierCode"]')).toBeNull();
+
+    // Valid prefix + valid checksum clears danger state and allows advancing to Step 2
+    setInputValue(idInput, '2541369878');
+    fixture.detectChanges();
+    expect(idInput.classList.contains('user-invalid-fallback')).toBe(false);
+    expect(idInput.hasAttribute('aria-invalid')).toBe(false);
+
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(root.querySelector('input[name="tierCode"]')).toBeTruthy();
   });
 });

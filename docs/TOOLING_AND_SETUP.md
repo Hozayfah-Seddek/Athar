@@ -42,15 +42,15 @@ The workspace includes [`.vscode/extensions.json`](../.vscode/extensions.json), 
 
 | Extension ID | Purpose | Recommended For |
 |---|---|---|
-| `Angular.ng-template` | Angular 22 template autocomplete & error checking | Person 1, 2, 3 |
-| `bradlc.vscode-tailwindcss` | Tailwind CSS v4 class autocomplete & hover preview | Person 1, 2, 3 |
-| `vscjava.vscode-java-pack` | Java 25 language server, test runner, Maven integration | Person 1, 3 |
-| `vmware.vscode-boot-dev-pack` | Spring Boot `application.yml` & bean navigation | Person 1, 3 |
-| `esbenp.prettier-vscode` | Consistent formatting matching `.prettierrc` | All 4 |
-| `EditorConfig.EditorConfig` | Consistent indentation & line endings | All 4 |
-| `mtxr.sqltools` + `mtxr.sqltools-driver-pg` | Inspect local/Docker PostgreSQL tables directly inside the IDE | Person 1, 3, 4 |
-| `SonarSource.sonarlint-vscode` | SonarQube for IDE — catches Java/TS bugs, code smells, and security issues inline | All 4 |
-| `coderabbit.coderabbit-vscode` | CodeRabbit — AI PR & commit review directly inside the editor | All 4 |
+| `Angular.ng-template` | Angular 22 template autocomplete & error checking | Person 1, 2 |
+| `bradlc.vscode-tailwindcss` | Tailwind CSS v4 class autocomplete & hover preview | Person 1, 2 |
+| `vscjava.vscode-java-pack` | Java 25 language server, test runner, Maven integration | Person 1, 2 |
+| `vmware.vscode-boot-dev-pack` | Spring Boot `application.yml` & bean navigation | Person 1, 2 |
+| `esbenp.prettier-vscode` | Consistent formatting matching `.prettierrc` | All 3 |
+| `EditorConfig.EditorConfig` | Consistent indentation & line endings | All 3 |
+| `mtxr.sqltools` + `mtxr.sqltools-driver-pg` | Inspect local/Docker PostgreSQL tables directly inside the IDE | All 3 |
+| `SonarSource.sonarlint-vscode` | SonarQube for IDE — catches Java/TS bugs, code smells, and security issues inline | All 3 |
+| `coderabbit.coderabbit-vscode` | CodeRabbit — AI PR & commit review directly inside the editor | All 3 |
 
 ---
 

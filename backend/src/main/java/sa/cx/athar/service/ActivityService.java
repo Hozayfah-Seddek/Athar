@@ -14,6 +14,7 @@ import sa.cx.athar.repository.ActivityRepository;
 import sa.cx.athar.repository.MemberRepository;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -36,7 +37,7 @@ public class ActivityService {
 
     /** Idempotent check-in: scanning the same badge twice awards points once. */
     @Transactional
-    public void recordAttendance(Long activityId, String membershipNumber) {
+    public void recordAttendance(UUID activityId, String membershipNumber) {
         Activity activity = activities.findById(activityId).orElseThrow();
         Member member = members.findByMembershipNumber(membershipNumber)
                 .filter(m -> m.getStatus() == Member.Status.ACTIVE)

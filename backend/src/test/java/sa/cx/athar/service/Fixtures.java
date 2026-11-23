@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -21,9 +22,13 @@ final class Fixtures {
 
     private Fixtures() {}
 
+    static UUID id(long n) {
+        return new UUID(0L, n);
+    }
+
     static MembershipTier tier(String code, int feeHalalas) {
         MembershipTier t = new MembershipTier();
-        t.setId(1L);
+        t.setId(id(1));
         t.setCode(code);
         t.setNameAr("عضوية");
         t.setNameEn("Membership");
@@ -35,12 +40,12 @@ final class Fixtures {
 
     static Member member(long id, Member.Status status, MembershipTier tier) {
         Member m = new Member();
-        m.setId(id);
+        m.setId(id(id));
         m.setMembershipNumber(String.format(Locale.ROOT, "ATH-%08d", id));
         m.setFullNameAr("حذيفة");
         m.setFullNameEn("Hozayfah");
         m.setEmail("member" + id + "@example.com");
-        m.setPhone("0512345678");
+        m.setPhone("+966512345678");
         m.setTier(tier);
         m.setStatus(status);
         return m;

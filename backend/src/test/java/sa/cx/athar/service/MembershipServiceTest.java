@@ -4,23 +4,30 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import sa.cx.athar.config.TapProperties;
 import sa.cx.athar.dto.OnboardingDTO;
 import sa.cx.athar.dto.PaymentCheckoutDTO;
+import sa.cx.athar.dto.TapChargeDTO;
 import sa.cx.athar.event.AtharEvent.MemberJoinedEvent;
 import sa.cx.athar.event.AtharEvent.MemberRenewedEvent;
 import sa.cx.athar.event.AtharEventBus;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.model.Organization;
 import sa.cx.athar.model.Payment;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.OrganizationRepository;
+import sa.cx.athar.repository.PaymentRepository;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,6 +43,7 @@ class MembershipServiceTest {
 
     private MemberRepository members;
     private MembershipTierRepository tiers;
+    private OrganizationRepository organizations;
     private PasswordEncoder passwordEncoder;
     private AtharEventBus bus;
     private PaymentService payments;
@@ -46,22 +54,32 @@ class MembershipServiceTest {
     void setUp() {
         members = mock(MemberRepository.class);
         tiers = mock(MembershipTierRepository.class);
+        organizations = mock(OrganizationRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         bus = mock(AtharEventBus.class);
         payments = mock(PaymentService.class);
         kpis = mock(KpiService.class);
-        service = new MembershipService(members, tiers, passwordEncoder, bus, payments, kpis);
+        service = new MembershipService(members, tiers, organizations, passwordEncoder, bus, payments, kpis);
 
         when(passwordEncoder.encode(any())).thenReturn("{bcrypt}hashed");
         when(members.save(any(Member.class))).thenAnswer(inv -> {
             Member m = inv.getArgument(0);
-            if (m.getId() == null) m.setId(42L);
+            if (m.getId() == null) m.setId(Fixtures.id(42));
             return m;
+        });
+        when(organizations.save(any(Organization.class))).thenAnswer(inv -> {
+            Organization o = inv.getArgument(0);
+            if (o.getId() == null) o.setId(Fixtures.id(77));
+            return o;
         });
     }
 
     private static OnboardingDTO req(String email, String tierCode) {
-        return new OnboardingDTO("حذيفة", "Hozayfah", email, "0512345678", "StrongPass123!", tierCode);
+        return new OnboardingDTO(
+                "حذيفة", "العربي", "Hozayfah", "Alarabi",
+                "1012345678", "0512345678", LocalDate.of(1995, 5, 15), Member.Gender.MALE,
+                email, "StrongPass123!", true, true, false,
+                Member.AccountType.INDIVIDUAL, null, tierCode);
     }
 
     @Test
@@ -69,6 +87,7 @@ class MembershipServiceTest {
         MembershipTier gold = Fixtures.tier("GOLD", 15000);
         when(tiers.findByCode("GOLD")).thenReturn(Optional.of(gold));
         when(members.existsByEmailIgnoreCase("Hoz@Example.com")).thenReturn(false);
+        when(members.existsByNationalId("1012345678")).thenReturn(false);
         when(payments.start(any(Member.class), eq(Payment.Purpose.JOIN)))
                 .thenReturn(new PaymentCheckoutDTO("pay-ref-99", "INITIATED", "https://checkout.tap.company/pay/99"));
 
@@ -78,6 +97,12 @@ class MembershipServiceTest {
         verify(members).save(saved.capture());
         Member m = saved.getValue();
         assertThat(m.getEmail()).isEqualTo("hoz@example.com");
+        assertThat(m.getPhone()).isEqualTo("+966512345678");
+        assertThat(m.getFullNameAr()).isEqualTo("حذيفة العربي");
+        assertThat(m.getFullNameEn()).isEqualTo("Hozayfah Alarabi");
+        assertThat(m.getNationalId()).isEqualTo("1012345678");
+        assertThat(m.isAgreedPrivacy()).isTrue();
+        assertThat(m.isAgreedTerms()).isTrue();
         assertThat(m.getPasswordHash()).isEqualTo("{bcrypt}hashed");
         assertThat(m.getMembershipNumber()).matches("^ATH-\\d{8}$");
         assertThat(m.getPaymentReference()).isEqualTo("pay-ref-99");
@@ -95,6 +120,7 @@ class MembershipServiceTest {
         MembershipTier free = Fixtures.tier("FREE", 0);
         when(tiers.findByCode("FREE")).thenReturn(Optional.of(free));
         when(members.existsByEmailIgnoreCase("free@example.com")).thenReturn(false);
+        when(members.existsByNationalId("1012345678")).thenReturn(false);
         Instant before = Instant.now();
 
         OnboardingDTO.Result res = service.onboard(req("free@example.com", "FREE"));
@@ -112,8 +138,89 @@ class MembershipServiceTest {
 
         ArgumentCaptor<MemberJoinedEvent> evt = ArgumentCaptor.forClass(MemberJoinedEvent.class);
         verify(bus).publish(evt.capture());
-        assertThat(evt.getValue().memberId()).isEqualTo(42L);
+        assertThat(evt.getValue().memberId()).isEqualTo(Fixtures.id(42));
         assertThat(evt.getValue().tierCode()).isEqualTo("FREE");
+    }
+
+    @Test
+    void onboard_admittedNationalIdPrefix_persistsSuccessfully() {
+        MembershipTier free = Fixtures.tier("FREE", 0);
+        when(tiers.findByCode("FREE")).thenReturn(Optional.of(free));
+        when(members.existsByEmailIgnoreCase("nid5@example.com")).thenReturn(false);
+        when(members.existsByNationalId("5000000009")).thenReturn(false);
+
+        OnboardingDTO req = new OnboardingDTO(
+                "سارة", "العتيبي", null, null,
+                "5000000009", "0512345678", LocalDate.of(1995, 5, 15), Member.Gender.FEMALE,
+                "nid5@example.com", "StrongPass123!", true, true, false,
+                Member.AccountType.INDIVIDUAL, null, "FREE");
+
+        service.onboard(req);
+
+        ArgumentCaptor<Member> saved = ArgumentCaptor.forClass(Member.class);
+        verify(members).save(saved.capture());
+        assertThat(saved.getValue().getNationalId()).isEqualTo("5000000009");
+    }
+
+    @Test
+    void onboard_companyAccount_persistsOrganizationAndLinksMember() {
+        MembershipTier supporter = Fixtures.tier("SUPPORTER", 10000000);
+        when(tiers.findByCode("SUPPORTER")).thenReturn(Optional.of(supporter));
+        when(members.existsByEmailIgnoreCase("corp@example.sa")).thenReturn(false);
+        when(members.existsByNationalId("1098765432")).thenReturn(false);
+        when(organizations.existsByUnifiedNumber("7001234567")).thenReturn(false);
+        when(payments.start(any(Member.class), eq(Payment.Purpose.JOIN)))
+                .thenReturn(new PaymentCheckoutDTO("pay-corp-1", "INITIATED", null));
+
+        OnboardingDTO companyReq = new OnboardingDTO(
+                "نورة", "السبيعي", null, null,
+                "1098765432", "+966551112233", LocalDate.of(1990, 1, 1), Member.Gender.FEMALE,
+                "corp@example.sa", "StrongPass123!", true, true, true,
+                Member.AccountType.COMPANY,
+                new OnboardingDTO.CompanyInfo("شركة الريادة", "7001234567", "نورة السبيعي", "0559876543"),
+                "SUPPORTER");
+
+        service.onboard(companyReq);
+
+        ArgumentCaptor<Organization> orgCap = ArgumentCaptor.forClass(Organization.class);
+        verify(organizations).save(orgCap.capture());
+        assertThat(orgCap.getValue().getCompanyName()).isEqualTo("شركة الريادة");
+        assertThat(orgCap.getValue().getUnifiedNumber()).isEqualTo("7001234567");
+        assertThat(orgCap.getValue().getRepresentativeMobile()).isEqualTo("+966559876543");
+
+        ArgumentCaptor<Member> memCap = ArgumentCaptor.forClass(Member.class);
+        verify(members).save(memCap.capture());
+        assertThat(memCap.getValue().getAccountType()).isEqualTo(Member.AccountType.COMPANY);
+        assertThat(memCap.getValue().getOrganization()).isNotNull();
+        assertThat(memCap.getValue().getOrganization().getId()).isEqualTo(Fixtures.id(77));
+    }
+
+    @Test
+    void onboard_rejectsDuplicateNationalIdAndDuplicateUnifiedNumber() {
+        when(tiers.findByCode("GOLD")).thenReturn(Optional.of(Fixtures.tier("GOLD", 15000)));
+        when(members.existsByEmailIgnoreCase(any())).thenReturn(false);
+        when(members.existsByNationalId("1012345678")).thenReturn(true);
+
+        OnboardingDTO dupNid = req("fresh@example.com", "GOLD");
+        assertThatThrownBy(() -> service.onboard(dupNid))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("National ID");
+
+        when(members.existsByNationalId("1099999999")).thenReturn(false);
+        when(organizations.existsByUnifiedNumber("7001234567")).thenReturn(true);
+        OnboardingDTO dupOrg = new OnboardingDTO(
+                "نورة", "السبيعي", null, null,
+                "1099999999", "0551112233", LocalDate.of(1990, 1, 1), null,
+                "corp2@example.sa", "StrongPass123!", true, true, false,
+                Member.AccountType.COMPANY,
+                new OnboardingDTO.CompanyInfo("شركة", "7001234567", "نورة", "0559876543"),
+                "GOLD");
+        assertThatThrownBy(() -> service.onboard(dupOrg))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("unified number");
+
+        verify(members, never()).save(any());
+        verifyNoInteractions(payments);
     }
 
     @Test
@@ -155,13 +262,14 @@ class MembershipServiceTest {
 
     @Test
     void startRenewal_paidTier_forActiveOrExpired_startsRenewPayment() {
-        for (Member.Status status : new Member.Status[]{Member.Status.ACTIVE, Member.Status.EXPIRED}) {
-            Member m = Fixtures.member(10L, status, Fixtures.tier("GOLD", 15000));
-            when(members.findByIdForUpdate(10L)).thenReturn(Optional.of(m));
+        UUID id = Fixtures.id(10);
+        for (Member.Status status : new Member.Status[]{Member.Status.ACTIVE, Member.Status.EXPIRED, Member.Status.GRACE_PERIOD}) {
+            Member m = Fixtures.member(10, status, Fixtures.tier("GOLD", 15000));
+            when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
             when(payments.start(m, Payment.Purpose.RENEW))
                     .thenReturn(new PaymentCheckoutDTO("ren-ref", "INITIATED", "https://checkout.tap/ren"));
 
-            PaymentCheckoutDTO dto = service.startRenewal(10L);
+            PaymentCheckoutDTO dto = service.startRenewal(id);
 
             assertThat(dto.reference()).isEqualTo("ren-ref");
             assertThat(dto.checkoutUrl()).isEqualTo("https://checkout.tap/ren");
@@ -169,13 +277,72 @@ class MembershipServiceTest {
     }
 
     @Test
+    void startRenewal_paidTier_overdueGracePeriodMember_capturedRenewRestoresActiveAndExtendsExpiry() {
+        UUID id = Fixtures.id(14);
+        Member m = Fixtures.member(14, Member.Status.GRACE_PERIOD, Fixtures.tier("GOLD", 15000));
+        m.setExpiresAt(Instant.now().minus(Duration.ofDays(5)));
+        when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
+
+        TapClient tap = mock(TapClient.class);
+        PaymentRepository inMemoryPayments = Fixtures.inMemoryPayments();
+        PaymentService realPayments = new PaymentService(inMemoryPayments, members, tap,
+                new TapProperties(false, "sk_test_x", "https://api.tap.company/v2", "https://athar.example", "src_all"),
+                bus);
+        MembershipService svcWithRealPayments = new MembershipService(
+                members, tiers, organizations, passwordEncoder, bus, realPayments, kpis);
+
+        when(tap.createCharge(any(Payment.class), eq(m))).thenReturn(new TapChargeDTO(
+                "chg_grace_renew", new java.math.BigDecimal("150.00"), "SAR", "INITIATED", null,
+                new TapChargeDTO.Transaction("https://checkout.tap/grace-ren", "1")));
+
+        PaymentCheckoutDTO dto = svcWithRealPayments.startRenewal(id);
+        assertThat(dto.checkoutUrl()).isEqualTo("https://checkout.tap/grace-ren");
+        assertThat(m.getStatus()).isEqualTo(Member.Status.GRACE_PERIOD);
+
+        Instant before = Instant.now();
+        Optional<PaymentService.Outcome> outcome = realPayments.apply(
+                Fixtures.charge("chg_grace_renew", "150.00", "SAR", "CAPTURED"));
+
+        assertThat(outcome).contains(new PaymentService.Outcome(Payment.Purpose.RENEW, Payment.Status.CAPTURED));
+        assertThat(m.getStatus()).isEqualTo(Member.Status.ACTIVE);
+        assertThat(m.getExpiresAt()).isBetween(before.plus(Duration.ofDays(365)), Instant.now().plus(Duration.ofDays(365)));
+
+        ArgumentCaptor<MemberRenewedEvent> evt = ArgumentCaptor.forClass(MemberRenewedEvent.class);
+        verify(bus).publish(evt.capture());
+        assertThat(evt.getValue().memberId()).isEqualTo(id);
+        assertThat(evt.getValue().newExpiry()).isEqualTo(m.getExpiresAt());
+    }
+
+    @Test
+    void startRenewal_freeTier_overdueGracePeriodMember_restoresActiveAndExtendsFromNow() {
+        UUID id = Fixtures.id(15);
+        Member m = Fixtures.member(15, Member.Status.GRACE_PERIOD, Fixtures.tier("FREE", 0));
+        m.setExpiresAt(Instant.now().minus(Duration.ofDays(5)));
+        when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
+        Instant before = Instant.now();
+
+        PaymentCheckoutDTO dto = service.startRenewal(id);
+
+        verifyNoInteractions(payments);
+        assertThat(dto.status()).isEqualTo("CAPTURED");
+        assertThat(dto.checkoutUrl()).isNull();
+        assertThat(m.getStatus()).isEqualTo(Member.Status.ACTIVE);
+        assertThat(m.getExpiresAt()).isBetween(before.plus(Duration.ofDays(365)), Instant.now().plus(Duration.ofDays(365)));
+        ArgumentCaptor<MemberRenewedEvent> evt = ArgumentCaptor.forClass(MemberRenewedEvent.class);
+        verify(bus).publish(evt.capture());
+        assertThat(evt.getValue().memberId()).isEqualTo(id);
+        assertThat(evt.getValue().newExpiry()).isEqualTo(m.getExpiresAt());
+    }
+
+    @Test
     void startRenewal_freeTier_renewsDirectlyWithoutPaymentService() {
-        Member m = Fixtures.member(11L, Member.Status.ACTIVE, Fixtures.tier("FREE", 0));
+        UUID id = Fixtures.id(11);
+        Member m = Fixtures.member(11, Member.Status.ACTIVE, Fixtures.tier("FREE", 0));
         Instant oldExpiry = Instant.now().plus(Duration.ofDays(30));
         m.setExpiresAt(oldExpiry);
-        when(members.findByIdForUpdate(11L)).thenReturn(Optional.of(m));
+        when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
 
-        PaymentCheckoutDTO dto = service.startRenewal(11L);
+        PaymentCheckoutDTO dto = service.startRenewal(id);
 
         verifyNoInteractions(payments);
         assertThat(dto.status()).isEqualTo("CAPTURED");
@@ -187,12 +354,13 @@ class MembershipServiceTest {
 
     @Test
     void startRenewal_allowsPendingPaymentMemberToResumePayment() {
-        Member m = Fixtures.member(12L, Member.Status.PENDING_PAYMENT, Fixtures.tier("GOLD", 15000));
-        when(members.findByIdForUpdate(12L)).thenReturn(Optional.of(m));
+        UUID id = Fixtures.id(12);
+        Member m = Fixtures.member(12, Member.Status.PENDING_PAYMENT, Fixtures.tier("GOLD", 15000));
+        when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
         when(payments.start(m, Payment.Purpose.JOIN)).thenReturn(
                 new PaymentCheckoutDTO("ref-new", "INITIATED", "https://checkout.tap.company/pay/123"));
 
-        PaymentCheckoutDTO dto = service.startRenewal(12L);
+        PaymentCheckoutDTO dto = service.startRenewal(id);
 
         assertThat(dto.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/123");
         assertThat(m.getPaymentReference()).isEqualTo("ref-new");
@@ -201,30 +369,32 @@ class MembershipServiceTest {
 
     @Test
     void startRenewal_rejectsSuspendedMember() {
-        Member m = Fixtures.member(12L, Member.Status.SUSPENDED, Fixtures.tier("GOLD", 15000));
-        when(members.findByIdForUpdate(12L)).thenReturn(Optional.of(m));
+        UUID id = Fixtures.id(12);
+        Member m = Fixtures.member(12, Member.Status.SUSPENDED, Fixtures.tier("GOLD", 15000));
+        when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
 
-        assertThatThrownBy(() -> service.startRenewal(12L)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.startRenewal(id)).isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(payments);
     }
 
     @Test
     void startRenewal_unknownMemberThrowsNotFound() {
-        when(members.findByIdForUpdate(999L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.startRenewal(999L)).isInstanceOf(NoSuchElementException.class);
+        UUID id = Fixtures.id(999);
+        when(members.findByIdForUpdate(id)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.startRenewal(id)).isInstanceOf(NoSuchElementException.class);
     }
 
     @Test
     void expireOverdue_expiresOnlyActiveMembersPastExpiry() {
         Instant now = Instant.parse("2026-06-01T00:00:00Z");
-        Member overdue = Fixtures.member(1L, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
+        Member overdue = Fixtures.member(1, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
         overdue.setExpiresAt(now.minusSeconds(1));
-        Member future = Fixtures.member(2L, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
+        Member future = Fixtures.member(2, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
         future.setExpiresAt(now.plus(Duration.ofDays(10)));
-        Member suspended = Fixtures.member(3L, Member.Status.SUSPENDED, Fixtures.tier("GOLD", 15000));
+        Member suspended = Fixtures.member(3, Member.Status.SUSPENDED, Fixtures.tier("GOLD", 15000));
         suspended.setExpiresAt(now.minus(Duration.ofDays(1)));
         when(members.findByStatusAndExpiresAtBefore(Member.Status.ACTIVE, now)).thenReturn(List.of(overdue));
-        when(members.findByIdForUpdate(1L)).thenReturn(Optional.of(overdue));
+        when(members.findByIdForUpdate(Fixtures.id(1))).thenReturn(Optional.of(overdue));
 
         service.expireOverdue(now);
 
@@ -237,12 +407,12 @@ class MembershipServiceTest {
     @Test
     void expireOverdue_skipsMemberRenewedBeforeLockAcquisition() {
         Instant now = Instant.parse("2026-06-01T00:00:00Z");
-        Member selected = Fixtures.member(1L, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
+        Member selected = Fixtures.member(1, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
         selected.setExpiresAt(now.minusSeconds(1));
-        Member renewed = Fixtures.member(1L, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
+        Member renewed = Fixtures.member(1, Member.Status.ACTIVE, Fixtures.tier("GOLD", 15000));
         renewed.setExpiresAt(now.plus(Duration.ofDays(365)));
         when(members.findByStatusAndExpiresAtBefore(Member.Status.ACTIVE, now)).thenReturn(List.of(selected));
-        when(members.findByIdForUpdate(1L)).thenReturn(Optional.of(renewed));
+        when(members.findByIdForUpdate(Fixtures.id(1))).thenReturn(Optional.of(renewed));
 
         service.expireOverdue(now);
 
@@ -251,17 +421,40 @@ class MembershipServiceTest {
     }
 
     @Test
+    void expireOverdue_expiresGracePeriodMemberOnlyAfterGraceWindow() {
+        Instant now = Instant.parse("2026-06-01T00:00:00Z");
+        Instant graceCutoff = now.minus(Member.GRACE_WINDOW);
+        Member pastGrace = Fixtures.member(1, Member.Status.GRACE_PERIOD, Fixtures.tier("GOLD", 15000));
+        pastGrace.setExpiresAt(graceCutoff.minusSeconds(1));
+        Member withinGrace = Fixtures.member(2, Member.Status.GRACE_PERIOD, Fixtures.tier("GOLD", 15000));
+        withinGrace.setExpiresAt(now.minus(Duration.ofDays(10)));
+
+        when(members.findByStatusAndExpiresAtBefore(Member.Status.ACTIVE, now)).thenReturn(List.of());
+        when(members.findByStatusAndExpiresAtBefore(Member.Status.GRACE_PERIOD, graceCutoff))
+                .thenReturn(List.of(pastGrace, withinGrace));
+        when(members.findByIdForUpdate(Fixtures.id(1))).thenReturn(Optional.of(pastGrace));
+        when(members.findByIdForUpdate(Fixtures.id(2))).thenReturn(Optional.of(withinGrace));
+
+        service.expireOverdue(now);
+
+        assertThat(pastGrace.getStatus()).isEqualTo(Member.Status.EXPIRED);
+        assertThat(withinGrace.getStatus()).isEqualTo(Member.Status.GRACE_PERIOD);
+        verify(kpis).evict();
+    }
+
+    @Test
     void onboard_usesAsciiDigitsUnderArabicLocale() {
         MembershipTier free = Fixtures.tier("FREE", 0);
         when(tiers.findByCode("FREE")).thenReturn(Optional.of(free));
         when(members.existsByEmailIgnoreCase("AR@Example.com")).thenReturn(false);
+        when(members.existsByNationalId("1012345678")).thenReturn(false);
 
         Locale prev = Locale.getDefault();
         Locale.setDefault(Locale.forLanguageTag("ar-EG"));
         try {
             OnboardingDTO.Result res = service.onboard(req("AR@Example.com", "FREE"));
             assertThat(res.membershipNumber()).matches("^ATH-[0-9]{8}$");
-            assertThat(Fixtures.member(5L, Member.Status.ACTIVE, free).getMembershipNumber())
+            assertThat(Fixtures.member(5, Member.Status.ACTIVE, free).getMembershipNumber())
                     .isEqualTo("ATH-00000005");
         } finally {
             Locale.setDefault(prev);

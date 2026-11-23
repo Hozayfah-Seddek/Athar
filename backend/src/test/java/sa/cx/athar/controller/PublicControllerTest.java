@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import sa.cx.athar.config.SecurityConfig;
 import sa.cx.athar.dto.CESScoreDTO;
 import sa.cx.athar.dto.OnboardingDTO;
+import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
@@ -19,6 +20,7 @@ import sa.cx.athar.service.MembershipService;
 import sa.cx.athar.service.PaymentWebhookService;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,11 +40,20 @@ class PublicControllerTest {
 
     private static final String VALID_ONBOARDING_JSON = """
             {
-              "fullNameAr": "سارة العتيبي",
-              "fullNameEn": "Sara Al-Otaibi",
-              "email": "sara@athar.cx.sa",
+              "firstNameAr": "سارة",
+              "lastNameAr": "العتيبي",
+              "firstNameEn": "Sara",
+              "lastNameEn": "Al-Otaibi",
+              "nationalId": "1012345672",
               "phone": "0512345678",
-              "password": "StrongPassword123",
+              "birthDate": "1994-05-20",
+              "gender": "FEMALE",
+              "email": "sara@athar.cx.sa",
+              "password": "StrongPassword123!",
+              "agreedPrivacy": true,
+              "agreedTerms": true,
+              "newsletterOptIn": false,
+              "accountType": "INDIVIDUAL",
               "tierCode": "AMBASSADOR"
             }
             """;
@@ -64,11 +75,11 @@ class PublicControllerTest {
     @Test
     void tiers_returnsPublishedPublicTiersWithoutAuth() throws Exception {
         MembershipTier tier = new MembershipTier();
-        tier.setId(1L);
+        tier.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         tier.setCode("AMBASSADOR");
         tier.setNameAr("سفير");
         tier.setNameEn("Ambassador");
-        tier.setAnnualFeeHalalas(30_000);
+        tier.setAnnualFeeHalalas(75_000);
         tier.setBenefitsAr("وصول كامل للمؤتمرات");
         tier.setStatus(MembershipTier.Status.PUBLISHED);
         tier.setVisibility(MembershipTier.Visibility.PUBLIC);
@@ -99,7 +110,7 @@ class PublicControllerTest {
         ArgumentCaptor<OnboardingDTO> captor = ArgumentCaptor.forClass(OnboardingDTO.class);
         verify(membership).onboard(captor.capture());
         OnboardingDTO dto = captor.getValue();
-        assertThat(dto.fullNameAr()).isEqualTo("سارة العتيبي");
+        assertThat(dto.resolvedFullNameAr()).isEqualTo("سارة العتيبي");
         assertThat(dto.email()).isEqualTo("sara@athar.cx.sa");
         assertThat(dto.tierCode()).isEqualTo("AMBASSADOR");
     }
@@ -115,10 +126,15 @@ class PublicControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "fullNameAr": "أحمد الحربي",
+                                  "firstNameAr": "أحمد",
+                                  "lastNameAr": "الحربي",
+                                  "nationalId": "1012345672",
                                   "email": "local-phone@athar.cx.sa",
                                   "phone": "0512345678",
-                                  "password": "StrongPassword123",
+                                  "birthDate": "1992-03-10",
+                                  "password": "StrongPassword123!",
+                                  "agreedPrivacy": true,
+                                  "agreedTerms": true,
                                   "tierCode": "AFFILIATE"
                                 }
                                 """))
@@ -129,10 +145,15 @@ class PublicControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "fullNameAr": "محمد القحطاني",
+                                  "firstNameAr": "محمد",
+                                  "lastNameAr": "القحطاني",
+                                  "nationalId": "1012345680",
                                   "email": "intl-phone@athar.cx.sa",
                                   "phone": "+966512345678",
-                                  "password": "StrongPassword123",
+                                  "birthDate": "1990-08-01",
+                                  "password": "StrongPassword123!",
+                                  "agreedPrivacy": true,
+                                  "agreedTerms": true,
                                   "tierCode": "AFFILIATE"
                                 }
                                 """))
@@ -154,16 +175,100 @@ class PublicControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "fullNameAr": " ",
+                                  "firstNameAr": " ",
+                                  "lastNameAr": " ",
+                                  "nationalId": "bad",
                                   "email": "not-an-email",
                                   "phone": "123",
-                                  "password": "short",
+                                  "birthDate": "2099-01-01",
+                                  "password": "weak",
+                                  "agreedPrivacy": false,
+                                  "agreedTerms": false,
                                   "tierCode": ""
                                 }
                                 """))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(membership);
+    }
+
+    @Test
+    void onboard_validatesSaudiNationalIdPrefixAndChecksum() throws Exception {
+        when(membership.onboard(any(OnboardingDTO.class)))
+                .thenReturn(new OnboardingDTO.Result("ATH-00001009", "ACTIVE", "pay_ref_id", null));
+
+        for (String validId : List.of("2541369878", "5000000009", "7000000005", "8000000003")) {
+            mvc.perform(post("/api/public/onboarding")
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(VALID_ONBOARDING_JSON.replace("1012345672", validId)))
+                    .andExpect(status().isCreated());
+        }
+
+        for (String invalidId : List.of("6000000007", "9000000001", "2541369879")) {
+            mvc.perform(post("/api/public/onboarding")
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(VALID_ONBOARDING_JSON.replace("1012345672", invalidId)))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void onboard_weakPasswordMissingSymbolOrUncheckedConsent_returns400() throws Exception {
+        mvc.perform(post("/api/public/onboarding")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_ONBOARDING_JSON.replace("StrongPassword123!", "StrongPassword123")))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/public/onboarding")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_ONBOARDING_JSON.replace("\"agreedPrivacy\": true", "\"agreedPrivacy\": false")))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(membership);
+    }
+
+    @Test
+    void onboard_companyMissingOrIncompleteDetails_returns400_andValidCompanyReturns201() throws Exception {
+        mvc.perform(post("/api/public/onboarding")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_ONBOARDING_JSON.replace("\"INDIVIDUAL\"", "\"COMPANY\"")))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(membership);
+
+        when(membership.onboard(any(OnboardingDTO.class)))
+                .thenReturn(new OnboardingDTO.Result("ATH-00002001", "PENDING_PAYMENT", "pay_ref_co", null));
+
+        mvc.perform(post("/api/public/onboarding")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "firstNameAr": "نورة",
+                                  "lastNameAr": "السبيعي",
+                                  "nationalId": "1012345698",
+                                  "phone": "0512345678",
+                                  "birthDate": "1991-02-14",
+                                  "email": "noura@company.sa",
+                                  "password": "StrongPassword123!",
+                                  "agreedPrivacy": true,
+                                  "agreedTerms": true,
+                                  "accountType": "COMPANY",
+                                  "company": {
+                                    "companyName": "شركة الريادة",
+                                    "unifiedNumber": "7001234567",
+                                    "representativeName": "نورة السبيعي",
+                                    "representativeMobile": "0559876543"
+                                  },
+                                  "tierCode": "SUPPORTER"
+                                }
+                                """))
+                .andExpect(status().isCreated());
     }
 
     @Test

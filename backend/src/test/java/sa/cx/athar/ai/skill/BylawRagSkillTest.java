@@ -16,6 +16,7 @@ import sa.cx.athar.ai.rag.SemanticSearchService;
 import sa.cx.athar.model.SupportTicket.Department;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -39,13 +40,14 @@ class BylawRagSkillTest {
     void execute_shouldHandoffWhenInMockMode() {
         IntentClassificationDTO dto = new IntentClassificationDTO(
                 Intent.INFORMATIONAL, Department.LEGAL, "ما هي شروط العضوية؟");
+        UUID ticketId = UUID.fromString("00000000-0000-0000-0000-000000000101");
         when(props.mockMode()).thenReturn(true);
-        when(handoff.open(dto)).thenReturn(101L);
+        when(handoff.open(dto)).thenReturn(ticketId);
 
         ChatResponseDTO response = skill.execute(dto, null);
 
         assertThat(response.answer()).isEqualTo(BylawRagSkill.HANDOFF_MSG);
-        assertThat(response.handoffTicketId()).isEqualTo(101L);
+        assertThat(response.handoffTicketId()).isEqualTo(ticketId);
         verify(search, never()).search(any());
     }
 
@@ -77,14 +79,15 @@ class BylawRagSkillTest {
                 Intent.INFORMATIONAL, Department.LEGAL, "سؤال غير موجود باللوائح");
         when(props.mockMode()).thenReturn(false);
 
+        UUID ticketId = UUID.fromString("00000000-0000-0000-0000-000000000102");
         List<Document> matches = List.of(new Document("غير مطابق"));
         when(search.search("سؤال غير موجود باللوائح")).thenReturn(matches);
         when(confidence.isConfident(matches)).thenReturn(false);
-        when(handoff.open(dto)).thenReturn(102L);
+        when(handoff.open(dto)).thenReturn(ticketId);
 
         ChatResponseDTO response = skill.execute(dto, null);
 
         assertThat(response.answer()).isEqualTo(BylawRagSkill.HANDOFF_MSG);
-        assertThat(response.handoffTicketId()).isEqualTo(102L);
+        assertThat(response.handoffTicketId()).isEqualTo(ticketId);
     }
 }

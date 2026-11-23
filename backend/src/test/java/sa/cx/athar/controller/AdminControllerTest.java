@@ -26,11 +26,12 @@ import sa.cx.athar.service.MembershipService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -43,6 +44,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(AdminController.class)
 @Import({SecurityConfig.class, ApiExceptionHandler.class})
 class AdminControllerTest {
+
+    private static final UUID TIER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID MISSING_TIER_ID = UUID.fromString("00000000-0000-0000-0000-000000000999");
+    private static final UUID MEMBER_ID = UUID.fromString("00000000-0000-0000-0000-000000000007");
+    private static final UUID TICKET_ID = UUID.fromString("00000000-0000-0000-0000-000000000005");
 
     private static final String VALID_TIER_UPDATE_JSON = """
             {
@@ -71,7 +77,7 @@ class AdminControllerTest {
 
     private static MembershipTier sampleTier() {
         MembershipTier tier = new MembershipTier();
-        tier.setId(1L);
+        tier.setId(TIER_ID);
         tier.setCode("AMBASSADOR");
         tier.setNameAr("سفير");
         tier.setNameEn("Ambassador");
@@ -94,7 +100,7 @@ class AdminControllerTest {
         mvc.perform(get("/api/admin/tiers"))
                 .andExpect(status().isForbidden());
 
-        mvc.perform(put("/api/admin/tiers/1")
+        mvc.perform(put("/api/admin/tiers/" + TIER_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_TIER_UPDATE_JSON))
@@ -121,7 +127,7 @@ class AdminControllerTest {
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void applications_staffRole_returnsPagedModel() throws Exception {
         Member m = new Member();
-        m.setId(7L);
+        m.setId(MEMBER_ID);
         m.setMembershipNumber("ATH-00001001");
         m.setFullNameAr("سارة العتيبي");
         m.setEmail("sara@athar.cx.sa");
@@ -129,7 +135,6 @@ class AdminControllerTest {
         m.setStatus(Member.Status.ACTIVE);
         m.setTier(sampleTier());
 
-        // The registry is a search: no q means the "%" pattern, no status means every status.
         when(members.search(eq(Member.Role.MEMBER), anyCollection(), eq("%"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(m), PageRequest.of(0, 20), 1));
 
@@ -170,29 +175,29 @@ class AdminControllerTest {
     @Test
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void tierById_found_returns200() throws Exception {
-        when(tiers.findById(1L)).thenReturn(Optional.of(sampleTier()));
+        when(tiers.findById(TIER_ID)).thenReturn(Optional.of(sampleTier()));
 
-        mvc.perform(get("/api/admin/tiers/1"))
+        mvc.perform(get("/api/admin/tiers/" + TIER_ID))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.id").value(TIER_ID.toString()))
                 .andExpect(jsonPath("$.code").value("AMBASSADOR"));
     }
 
     @Test
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void tierById_missing_returns404() throws Exception {
-        when(tiers.findById(999L)).thenReturn(Optional.empty());
+        when(tiers.findById(MISSING_TIER_ID)).thenReturn(Optional.empty());
 
-        mvc.perform(get("/api/admin/tiers/999"))
+        mvc.perform(get("/api/admin/tiers/" + MISSING_TIER_ID))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void updateTier_validWithCsrf_mutatesAndReturns200() throws Exception {
-        when(tiers.findById(1L)).thenReturn(Optional.of(sampleTier()));
+        when(tiers.findById(TIER_ID)).thenReturn(Optional.of(sampleTier()));
 
-        mvc.perform(put("/api/admin/tiers/1")
+        mvc.perform(put("/api/admin/tiers/" + TIER_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_TIER_UPDATE_JSON))
@@ -208,7 +213,7 @@ class AdminControllerTest {
     @Test
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void updateTier_blankNameAr_returns400() throws Exception {
-        mvc.perform(put("/api/admin/tiers/1")
+        mvc.perform(put("/api/admin/tiers/" + TIER_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_TIER_UPDATE_JSON.replace("\"nameAr\": \"سفير محدث\"", "\"nameAr\": \" \"")))
@@ -220,7 +225,7 @@ class AdminControllerTest {
     @Test
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void updateTier_negativeAnnualFee_returns400() throws Exception {
-        mvc.perform(put("/api/admin/tiers/1")
+        mvc.perform(put("/api/admin/tiers/" + TIER_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_TIER_UPDATE_JSON.replace("\"annualFeeHalalas\": 45000", "\"annualFeeHalalas\": -100")))
@@ -232,9 +237,9 @@ class AdminControllerTest {
     @Test
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void updateTier_missingId_returns404() throws Exception {
-        when(tiers.findById(999L)).thenReturn(Optional.empty());
+        when(tiers.findById(MISSING_TIER_ID)).thenReturn(Optional.empty());
 
-        mvc.perform(put("/api/admin/tiers/999")
+        mvc.perform(put("/api/admin/tiers/" + MISSING_TIER_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_TIER_UPDATE_JSON))
@@ -244,7 +249,7 @@ class AdminControllerTest {
     @Test
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void updateTier_missingCsrf_returns403() throws Exception {
-        mvc.perform(put("/api/admin/tiers/1")
+        mvc.perform(put("/api/admin/tiers/" + TIER_ID)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_TIER_UPDATE_JSON))
                 .andExpect(status().isForbidden());
@@ -256,20 +261,19 @@ class AdminControllerTest {
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void openTickets_staffRole_returnsOpenRedactedTickets() throws Exception {
         SupportTicket ticket = new SupportTicket();
-        ticket.setId(5L);
+        ticket.setId(TICKET_ID);
         ticket.setDepartment(SupportTicket.Department.FINANCE);
         ticket.setIntent("PAYMENT");
         ticket.setQuestionRedacted("سؤال [REDACTED_PHONE]");
         ticket.setStatus(SupportTicket.Status.OPEN);
 
-        // The triage page filters by status (and optionally department); the old OPEN-only list is ?status=OPEN.
         when(tickets.findByStatusInAndDepartmentInOrderByCreatedAtDesc(
                 eq(java.util.EnumSet.of(SupportTicket.Status.OPEN)), anyCollection()))
                 .thenReturn(List.of(ticket));
 
         mvc.perform(get("/api/admin/tickets").param("status", "OPEN"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(5))
+                .andExpect(jsonPath("$[0].id").value(TICKET_ID.toString()))
                 .andExpect(jsonPath("$[0].department").value("FINANCE"))
                 .andExpect(jsonPath("$[0].intent").value("PAYMENT"))
                 .andExpect(jsonPath("$[0].questionRedacted").value("سؤال [REDACTED_PHONE]"))
@@ -280,13 +284,13 @@ class AdminControllerTest {
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void updateTicket_staffNoteWithPhone_isStoredMasked() throws Exception {
         SupportTicket ticket = new SupportTicket();
-        ticket.setId(5L);
+        ticket.setId(TICKET_ID);
         ticket.setDepartment(SupportTicket.Department.FINANCE);
         ticket.setIntent("PAYMENT");
         ticket.setStatus(SupportTicket.Status.OPEN);
-        when(tickets.findByIdForUpdate(5L)).thenReturn(Optional.of(ticket));
+        when(tickets.findByIdForUpdate(TICKET_ID)).thenReturn(Optional.of(ticket));
 
-        mvc.perform(patch("/api/admin/tickets/5")
+        mvc.perform(patch("/api/admin/tickets/" + TICKET_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"IN_PROGRESS\",\"staffNote\":\"اتصل على 0551234567\"}"))
@@ -300,7 +304,7 @@ class AdminControllerTest {
     @Test
     @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
     void updateTicket_memberRole_returns403() throws Exception {
-        mvc.perform(patch("/api/admin/tickets/5")
+        mvc.perform(patch("/api/admin/tickets/" + TICKET_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"CLOSED\"}"))

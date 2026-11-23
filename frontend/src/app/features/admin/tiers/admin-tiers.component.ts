@@ -188,8 +188,8 @@ export class AdminTiersComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.load();
-    const id = Number(this.route.snapshot.paramMap.get('id'));
-    const target = this.tiers().find((t) => t.id === id);
+    const id = this.route.snapshot.paramMap.get('id');
+    const target = id ? this.tiers().find((t) => t.id === id) : undefined;
     if (target) this.openEdit(target);
   }
 

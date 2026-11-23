@@ -7,6 +7,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.UUID;
 
 /** One Tap payment attempt (join or renewal). Captures are idempotent and never downgraded by late failures. */
 @Entity
@@ -18,11 +19,13 @@ public class Payment {
 
     public enum Purpose { JOIN, RENEW }
 
+    public enum PaymentMethod { TAP_GATEWAY, BANK_TRANSFER }
+
     public enum Status { INITIATED, CAPTURED, FAILED }
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_id")
@@ -30,6 +33,9 @@ public class Payment {
 
     @Enumerated(EnumType.STRING)
     private Purpose purpose;
+
+    @Enumerated(EnumType.STRING)
+    private PaymentMethod paymentMethod = PaymentMethod.TAP_GATEWAY;
 
     private int amountHalalas;
     private String currency = "SAR";
@@ -40,6 +46,8 @@ public class Payment {
     private Status status = Status.INITIATED;
 
     private String gatewayStatus;
+    private String qoyodInvoiceId;
+    private String qoyodReceiptId;
 
     @Column(insertable = false, updatable = false)
     private Instant createdAt;
@@ -56,6 +64,7 @@ public class Payment {
         Payment p = new Payment();
         p.setMember(Objects.requireNonNull(member, "member"));
         p.setPurpose(Objects.requireNonNull(purpose, "purpose"));
+        p.setPaymentMethod(PaymentMethod.TAP_GATEWAY);
         p.setAmountHalalas(amountHalalas);
         p.setCurrency("SAR");
         p.setReference(reference);
