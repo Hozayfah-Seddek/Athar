@@ -37,6 +37,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -57,7 +58,8 @@ class AdminControllerTest {
               "annualFeeHalalas": 45000,
               "benefitsAr": "دخول لكافة الفعاليات",
               "status": "PUBLISHED",
-              "visibility": "PUBLIC"
+              "visibility": "PUBLIC",
+              "audience": "INDIVIDUAL"
             }
             """;
 
@@ -207,7 +209,8 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$.annualFeeHalalas").value(45_000))
                 .andExpect(jsonPath("$.benefitsAr").value("دخول لكافة الفعاليات"))
                 .andExpect(jsonPath("$.status").value("PUBLISHED"))
-                .andExpect(jsonPath("$.visibility").value("PUBLIC"));
+                .andExpect(jsonPath("$.visibility").value("PUBLIC"))
+                .andExpect(jsonPath("$.audience").value("INDIVIDUAL"));
     }
 
     @Test
@@ -311,5 +314,98 @@ class AdminControllerTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(tickets);
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void approve_andReject_return200_andConflictOnInvalidState() throws Exception {
+        Member m = new Member();
+        m.setId(MEMBER_ID);
+        m.setMembershipNumber("ATH-00001001");
+        m.setFullNameAr("سارة العتيبي");
+        m.setEmail("sara@athar.cx.sa");
+        m.setRole(Member.Role.MEMBER);
+        m.setStatus(Member.Status.PENDING_PAYMENT);
+        m.setTier(sampleTier());
+
+        when(membership.approve(MEMBER_ID)).thenReturn(m);
+        mvc.perform(post("/api/admin/applications/" + MEMBER_ID + "/approve").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
+
+        when(membership.reject(MEMBER_ID)).thenThrow(new IllegalStateException("Cannot reject member in status PENDING_PAYMENT"));
+        mvc.perform(post("/api/admin/applications/" + MEMBER_ID + "/reject").with(csrf()))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void staff_returnsStaffNamesWithoutPii_andTicketAssigneeValidatesStaffRole() throws Exception {
+        UUID staffId = UUID.fromString("00000000-0000-0000-0000-000000000099");
+        Member staff = new Member();
+        staff.setId(staffId);
+        staff.setFullNameAr("مشرف عمليات أثر");
+        staff.setEmail("staff@athar.cx.sa");
+        staff.setRole(Member.Role.STAFF);
+
+        Member nonStaff = new Member();
+        nonStaff.setId(MEMBER_ID);
+        nonStaff.setRole(Member.Role.MEMBER);
+
+        when(members.findByRoleOrderByFullNameAr(Member.Role.STAFF)).thenReturn(List.of(staff));
+        mvc.perform(get("/api/admin/staff"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(staffId.toString()))
+                .andExpect(jsonPath("$[0].fullNameAr").value("مشرف عمليات أثر"))
+                .andExpect(jsonPath("$[0].email").doesNotExist());
+
+        SupportTicket ticket = new SupportTicket();
+        ticket.setId(TICKET_ID);
+        ticket.setDepartment(SupportTicket.Department.MEMBERSHIP);
+        ticket.setStatus(SupportTicket.Status.OPEN);
+        when(tickets.findByIdForUpdate(TICKET_ID)).thenReturn(Optional.of(ticket));
+        when(members.findById(staffId)).thenReturn(Optional.of(staff));
+        when(members.findById(MEMBER_ID)).thenReturn(Optional.of(nonStaff));
+
+        mvc.perform(patch("/api/admin/tickets/" + TICKET_ID)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assignedTo\":\"" + staffId + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignedTo").value(staffId.toString()));
+
+        mvc.perform(patch("/api/admin/tickets/" + TICKET_ID)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"staffNote\":\"ملاحظة فقط\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignedTo").value(staffId.toString()));
+
+        mvc.perform(patch("/api/admin/tickets/" + TICKET_ID)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assignedTo\":null,\"status\":\"IN_PROGRESS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignedTo").value(staffId.toString()))
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+
+        mvc.perform(patch("/api/admin/tickets/" + TICKET_ID)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assignedTo\":\"\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignedTo").isEmpty());
+
+        mvc.perform(patch("/api/admin/tickets/" + TICKET_ID)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assignedTo\":\"not-a-uuid\"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(patch("/api/admin/tickets/" + TICKET_ID)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assignedTo\":\"" + MEMBER_ID + "\"}"))
+                .andExpect(status().isBadRequest());
     }
 }

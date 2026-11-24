@@ -35,6 +35,9 @@ public class MembershipTier {
     @Enumerated(EnumType.STRING)
     private Visibility visibility;
 
+    @Enumerated(EnumType.STRING)
+    private Member.AccountType audience = Member.AccountType.INDIVIDUAL;
+
     @Column(insertable = false, updatable = false)
     private Instant createdAt;
 }

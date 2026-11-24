@@ -76,7 +76,8 @@ public class KpiService {
                 activities.countByStartsAtAfter(now),
                 tickets.countByStatusInAndPriority(unresolved, SupportTicket.Priority.HIGH),
                 members.countByTier(Member.Status.ACTIVE, Member.Role.MEMBER),
-                tickets.countByDepartmentForStatuses(unresolved));
+                tickets.countByDepartmentForStatuses(unresolved),
+                members.countByStatus(Member.Status.PENDING_REVIEW));
         // Store only if nothing was evicted meanwhile; otherwise the next read recomputes.
         cache.updateAndGet(c -> c.generation() == gen ? new CachedSnapshot(gen, s) : c);
         return s;

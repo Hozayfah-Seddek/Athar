@@ -4,9 +4,23 @@ import { AdminApiService, errorMessage } from '../admin-api.service';
 import { date, MEMBER_STATUS, num } from '../admin-format';
 import { ApplicationRow, MemberStatus } from '../admin.models';
 
-type Action = 'suspend' | 'reinstate';
+type Action = 'approve' | 'reject' | 'suspend' | 'reinstate';
 
 const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string; tone: string; done: string }> = {
+  approve: {
+    title: 'قبول طلب العضوية',
+    body: 'سيُطلب من المتقدم سداد الرسوم لتفعيل العضوية.',
+    confirm: 'قبول الطلب',
+    tone: 'bg-emerald-700 hover:bg-emerald-800',
+    done: 'تم قبول الطلب',
+  },
+  reject: {
+    title: 'رفض طلب العضوية',
+    body: 'لن يتمكن المتقدم من تسجيل الدخول. هذا الإجراء نهائي.',
+    confirm: 'رفض الطلب',
+    tone: 'bg-red-700 hover:bg-red-800',
+    done: 'تم رفض الطلب',
+  },
   suspend: {
     title: 'إيقاف العضوية',
     body: 'لن يتمكن العضو من تسجيل الدخول أو تسجيل الحضور حتى تُعاد العضوية.',
@@ -104,7 +118,12 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
                 <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ date(row.expiresAt) }}</td>
                 <td class="px-4 py-3">
                   <div class="flex flex-wrap gap-2">
-                    @if (row.status === 'SUSPENDED') {
+                    @if (row.status === 'PENDING_REVIEW') {
+                      <button type="button" (click)="ask(row, 'approve')" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">قبول</button>
+                      <button type="button" (click)="ask(row, 'reject')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-red-700 ring-1 ring-red-200 hover:bg-red-50">رفض</button>
+                    } @else if (row.status === 'REJECTED') {
+                      <span class="text-xs text-slate-400">—</span>
+                    } @else if (row.status === 'SUSPENDED') {
                       <button type="button" (click)="ask(row, 'reinstate')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-100">إعادة التفعيل</button>
                     } @else {
                       <button type="button" (click)="ask(row, 'suspend')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-red-700 ring-1 ring-red-200 hover:bg-red-50">إيقاف</button>
@@ -162,11 +181,13 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
 
   protected readonly statusOptions: { value: MemberStatus | null; label: string }[] = [
     { value: null, label: 'الكل' },
+    { value: 'PENDING_REVIEW', label: MEMBER_STATUS.PENDING_REVIEW.label },
     { value: 'PENDING_PAYMENT', label: MEMBER_STATUS.PENDING_PAYMENT.label },
     { value: 'ACTIVE', label: MEMBER_STATUS.ACTIVE.label },
     { value: 'GRACE_PERIOD', label: MEMBER_STATUS.GRACE_PERIOD.label },
     { value: 'EXPIRED', label: MEMBER_STATUS.EXPIRED.label },
     { value: 'SUSPENDED', label: MEMBER_STATUS.SUSPENDED.label },
+    { value: 'REJECTED', label: MEMBER_STATUS.REJECTED.label },
   ];
 
   protected readonly rows = signal<ApplicationRow[]>([]);

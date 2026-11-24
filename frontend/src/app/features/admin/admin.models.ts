@@ -1,6 +1,14 @@
 /** Admin-only API shapes (mirror of the backend DTOs under sa.cx.athar.dto). */
 
-export type MemberStatus = 'PENDING_PAYMENT' | 'ACTIVE' | 'GRACE_PERIOD' | 'EXPIRED' | 'SUSPENDED';
+export type MemberStatus =
+  | 'PENDING_REVIEW'
+  | 'PENDING_PAYMENT'
+  | 'ACTIVE'
+  | 'GRACE_PERIOD'
+  | 'EXPIRED'
+  | 'SUSPENDED'
+  | 'REJECTED';
+export type AccountType = 'INDIVIDUAL' | 'COMPANY';
 export type TierStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type TierVisibility = 'PUBLIC' | 'PRIVATE';
 export type ActivityType = 'EVENT' | 'WORKSHOP' | 'VOLUNTEER';
@@ -34,6 +42,7 @@ export interface AdminKpis {
   highPriorityTickets: number;
   activeByTier: TierCount[];
   unresolvedByDepartment: DepartmentCount[];
+  pendingReview: number;
 }
 
 export interface ApplicationRow {
@@ -67,6 +76,7 @@ export interface AdminTier {
   benefitsAr: string | null;
   status: TierStatus;
   visibility: TierVisibility;
+  audience: AccountType;
 }
 
 export interface TierUpdate {
@@ -76,6 +86,7 @@ export interface TierUpdate {
   benefitsAr: string | null;
   status: TierStatus;
   visibility: TierVisibility;
+  audience: AccountType;
 }
 
 export interface TierCreate {
@@ -83,6 +94,7 @@ export interface TierCreate {
   nameAr: string;
   nameEn: string;
   annualFeeHalalas: number;
+  audience: AccountType;
 }
 
 export interface AdminActivity {
@@ -135,11 +147,18 @@ export interface TicketRow {
   staffNote: string | null;
   createdAt: string;
   updatedAt: string | null;
+  assignedTo: string | null;
 }
 
 export interface TicketUpdate {
   status?: TicketStatus;
   staffNote?: string;
+  assignedTo?: string;
+}
+
+export interface StaffMember {
+  id: string;
+  fullNameAr: string;
 }
 
 export interface BylawSummary {

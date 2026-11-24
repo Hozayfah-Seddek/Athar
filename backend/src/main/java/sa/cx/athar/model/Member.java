@@ -14,7 +14,8 @@ import java.util.UUID;
 
 /**
  * Member aggregate. Owns the membership state machine:
- * PENDING_PAYMENT -> ACTIVE -> GRACE_PERIOD / EXPIRED -> (renew) ACTIVE; any -> SUSPENDED (staff action).
+ * PENDING_REVIEW -> PENDING_PAYMENT -> ACTIVE -> GRACE_PERIOD / EXPIRED -> (renew) ACTIVE;
+ * PENDING_REVIEW -> REJECTED; any non-rejected -> SUSPENDED (staff action).
  */
 @Entity
 @Table(name = "member")
@@ -23,7 +24,7 @@ import java.util.UUID;
 @NoArgsConstructor
 public class Member {
 
-    public enum Status { PENDING_PAYMENT, ACTIVE, GRACE_PERIOD, EXPIRED, SUSPENDED }
+    public enum Status { PENDING_REVIEW, PENDING_PAYMENT, ACTIVE, GRACE_PERIOD, EXPIRED, SUSPENDED, REJECTED }
 
     public enum Role { MEMBER, STAFF }
 
@@ -68,6 +69,9 @@ public class Member {
 
     @Enumerated(EnumType.STRING)
     private Status status = Status.PENDING_PAYMENT;
+
+    @Enumerated(EnumType.STRING)
+    private Status suspendedFromStatus;
 
     @Enumerated(EnumType.STRING)
     private AccountType accountType = AccountType.INDIVIDUAL;
@@ -122,20 +126,41 @@ public class Member {
         status = Status.EXPIRED;
     }
 
-    /** Staff action: blocks login (SecurityConfig disables SUSPENDED accounts). Any status may be suspended once. */
+    /** Staff approved the application: applicant may now pay. */
+    public void approve() {
+        if (status != Status.PENDING_REVIEW) {
+            throw new IllegalStateException("Cannot approve member in status " + status);
+        }
+        status = Status.PENDING_PAYMENT;
+    }
+
+    /** Staff rejected the application. Terminal; login disabled. */
+    public void reject() {
+        if (status != Status.PENDING_REVIEW) {
+            throw new IllegalStateException("Cannot reject member in status " + status);
+        }
+        status = Status.REJECTED;
+    }
+
+    /** Staff action: blocks login (SecurityConfig disables SUSPENDED and REJECTED accounts). */
     public void suspend() {
-        if (status == Status.SUSPENDED) {
+        if (status == Status.SUSPENDED || status == Status.REJECTED) {
             throw new IllegalStateException("Cannot suspend member in status " + status);
         }
+        suspendedFromStatus = status;
         status = Status.SUSPENDED;
     }
 
-    /** Staff action: lifts a suspension back to whatever state the dates say the member is in. */
+    /** Staff action: lifts a suspension back to PENDING_REVIEW if unapproved, otherwise from dates. */
     public void reinstate(Instant now) {
         if (status != Status.SUSPENDED) {
             throw new IllegalStateException("Cannot reinstate member in status " + status);
         }
-        if (joinedAt == null) {
+        Status previous = suspendedFromStatus;
+        suspendedFromStatus = null;
+        if (previous == Status.PENDING_REVIEW) {
+            status = Status.PENDING_REVIEW;
+        } else if (joinedAt == null) {
             status = Status.PENDING_PAYMENT;
         } else if (expiresAt != null && expiresAt.isAfter(now)) {
             status = Status.ACTIVE;

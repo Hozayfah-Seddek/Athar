@@ -317,44 +317,39 @@ class MembershipExpiryIntegrationTest {
     }
 
     @Test
-    void onboard_rollsBackMemberOnPaymentGatewayFailure_allowingRetryWithSameEmail() {
+    void onboard_createsPendingReviewApplicant_andApproveMovesToPendingPayment() {
         when(passwordEncoder.encode("StrongPass2026!")).thenReturn("{bcrypt}hashed");
-        AtomicInteger attempts = new AtomicInteger();
-        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN))).thenAnswer(inv -> {
-            Member persisted = inv.getArgument(0);
-            assertThat(persisted.getId()).isNotNull();
-            if (attempts.incrementAndGet() == 1) {
-                throw new PaymentGatewayException("Tap returned 502");
-            }
-            return new PaymentCheckoutDTO("ref-retry-1", "INITIATED", "https://checkout.tap.company/pay/retry");
-        });
 
         OnboardingDTO req = new OnboardingDTO(
                 "سارة", "العتيبي", "Sara", "Al-Otaibi",
                 "1012345678", "0512345678", LocalDate.of(1994, 5, 20), Member.Gender.FEMALE,
-                "retry-502@athar.cx.sa", "StrongPass2026!", true, true, false,
+                "review-flow@athar.cx.sa", "StrongPass2026!", true, true, false,
                 Member.AccountType.INDIVIDUAL, null, "GOLD");
 
-        assertThatThrownBy(() -> membershipService.onboard(req))
-                .isInstanceOf(PaymentGatewayException.class);
-        assertThat(members.existsByEmailIgnoreCase("retry-502@athar.cx.sa")).isFalse();
-        assertThat(members.existsByNationalId("1012345678")).isFalse();
+        OnboardingDTO.Result res = membershipService.onboard(req);
+        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
+        assertThat(res.checkoutUrl()).isNull();
 
-        OnboardingDTO.Result retryResult = membershipService.onboard(req);
-        assertThat(retryResult.status()).isEqualTo("PENDING_PAYMENT");
-        assertThat(retryResult.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/retry");
-        assertThat(members.existsByEmailIgnoreCase("retry-502@athar.cx.sa")).isTrue();
+        Member persisted = members.findByEmailIgnoreCase("review-flow@athar.cx.sa").orElseThrow();
+        assertThat(persisted.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+
+        Member approved = membershipService.approve(persisted.getId());
+        assertThat(approved.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
     }
 
     @Test
-    void onboard_companyAccount_rollsBackMemberAndOrganizationOnGatewayFailure_thenSucceeds() {
+    void onboard_companyAccount_persistsOrganizationAndLinksPendingReviewMember() {
         when(passwordEncoder.encode("StrongPass2026!")).thenReturn("{bcrypt}hashed");
-        AtomicInteger attempts = new AtomicInteger();
-        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN))).thenAnswer(inv -> {
-            if (attempts.incrementAndGet() == 1) {
-                throw new PaymentGatewayException("Tap returned 502");
-            }
-            return new PaymentCheckoutDTO("ref-co-1", "INITIATED", "https://checkout.tap.company/pay/co");
+        txTemplate.executeWithoutResult(status -> {
+            MembershipTier corp = new MembershipTier();
+            corp.setCode("SUPPORTER");
+            corp.setNameAr("داعم");
+            corp.setNameEn("Supporter");
+            corp.setAnnualFeeHalalas(10_000_000);
+            corp.setAudience(Member.AccountType.COMPANY);
+            corp.setStatus(MembershipTier.Status.PUBLISHED);
+            corp.setVisibility(MembershipTier.Visibility.PUBLIC);
+            tiers.save(corp);
         });
 
         OnboardingDTO req = new OnboardingDTO(
@@ -363,15 +358,10 @@ class MembershipExpiryIntegrationTest {
                 "co-502@athar.cx.sa", "StrongPass2026!", true, true, true,
                 Member.AccountType.COMPANY,
                 new OnboardingDTO.CompanyInfo("شركة أثر", "7009988776", "خالد الحربي", "0551234567"),
-                "GOLD");
-
-        assertThatThrownBy(() -> membershipService.onboard(req))
-                .isInstanceOf(PaymentGatewayException.class);
-        assertThat(members.existsByEmailIgnoreCase("co-502@athar.cx.sa")).isFalse();
-        assertThat(organizations.existsByUnifiedNumber("7009988776")).isFalse();
+                "SUPPORTER");
 
         OnboardingDTO.Result res = membershipService.onboard(req);
-        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
         assertThat(organizations.existsByUnifiedNumber("7009988776")).isTrue();
 
         Member persisted = members.findByEmailIgnoreCase("co-502@athar.cx.sa").orElseThrow();
@@ -400,5 +390,29 @@ class MembershipExpiryIntegrationTest {
 
         Member reloaded = txTemplate.execute(tx -> members.findById(pending.getId()).orElseThrow());
         assertThat(reloaded.getPaymentReference()).isEqualTo("ref-recover-1");
+    }
+
+    @Test
+    void pendingReviewSuspendAndReinstate_persistsApprovalGateAcrossTransactions() {
+        Member applicant = persistMember("ATH-00000101", "suspend-review@athar.cx.sa", Member.Status.PENDING_REVIEW, null);
+        UUID id = applicant.getId();
+
+        txTemplate.executeWithoutResult(tx -> {
+            Member m = members.findByIdForUpdate(id).orElseThrow();
+            m.suspend();
+        });
+
+        Member suspended = txTemplate.execute(tx -> members.findById(id).orElseThrow());
+        assertThat(suspended.getStatus()).isEqualTo(Member.Status.SUSPENDED);
+        assertThat(suspended.getSuspendedFromStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+
+        txTemplate.executeWithoutResult(tx -> {
+            Member m = members.findByIdForUpdate(id).orElseThrow();
+            m.reinstate(Instant.now());
+        });
+
+        Member reinstated = txTemplate.execute(tx -> members.findById(id).orElseThrow());
+        assertThat(reinstated.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+        assertThat(reinstated.getSuspendedFromStatus()).isNull();
     }
 }

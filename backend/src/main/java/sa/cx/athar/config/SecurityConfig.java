@@ -58,7 +58,8 @@ public class SecurityConfig {
                 .map(m -> User.withUsername(m.getEmail())
                         .password(m.getPasswordHash())
                         .roles(m.getRole().name())
-                        .disabled(m.getStatus() == Member.Status.SUSPENDED)
+                        .disabled(m.getStatus() == Member.Status.SUSPENDED
+                                || m.getStatus() == Member.Status.REJECTED)
                         .build())
                 .orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
     }

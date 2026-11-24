@@ -55,6 +55,11 @@ import { AdminKpis, TicketRow } from '../admin.models';
           </p>
           <p class="mt-1 text-xs text-slate-500">{{ num(k.ces30dResponses) }} استجابة</p>
         </article>
+        <a routerLink="/admin/applications" [queryParams]="{ status: 'PENDING_REVIEW' }" class="group rounded-2xl border border-indigo-200 bg-indigo-50 p-5 shadow-sm transition hover:border-indigo-300">
+          <h2 class="text-xs font-semibold text-indigo-800">طلبات بانتظار المراجعة</h2>
+          <p class="mt-2 text-3xl font-extrabold text-indigo-900 tabular-nums">{{ num(k.pendingReview) }}</p>
+          <p class="mt-1 text-xs font-semibold text-indigo-800 group-hover:underline">مراجعة الطلبات ←</p>
+        </a>
         <a routerLink="/admin/applications" [queryParams]="{ status: 'PENDING_PAYMENT' }" class="group rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm transition hover:border-amber-300">
           <h2 class="text-xs font-semibold text-amber-800">طلبات بانتظار السداد</h2>
           <p class="mt-2 text-3xl font-extrabold text-amber-900 tabular-nums">{{ num(k.pendingApplications) }}</p>

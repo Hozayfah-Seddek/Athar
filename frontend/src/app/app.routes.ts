@@ -14,6 +14,19 @@ export const routes: Routes = [
   { path: 'login', component: LoginComponent, title: 'تسجيل الدخول | أثر' },
   { path: 'studio', component: LinkedinCardStudioComponent, title: 'بطاقة لينكدإن | أثر' },
   {
+    path: 'directory',
+    loadComponent: () =>
+      import('./features/directory/directory.component').then((m) => m.DirectoryComponent),
+    title: 'دليل الأعضاء | أثر',
+  },
+  {
+    path: 'directory/me',
+    loadComponent: () =>
+      import('./features/directory/profile-editor.component').then((m) => m.ProfileEditorComponent),
+    canActivate: [authGuard],
+    title: 'ملفي في الدليل | أثر',
+  },
+  {
     path: 'member',
     component: MemberDashboardComponent,
     canActivate: [authGuard],

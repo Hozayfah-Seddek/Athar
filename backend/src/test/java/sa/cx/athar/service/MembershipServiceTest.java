@@ -83,16 +83,15 @@ class MembershipServiceTest {
     }
 
     @Test
-    void onboard_paidTier_delegatesToPaymentService_setsReference_returnsCheckoutUrl() {
+    void onboard_paidTier_savesAsPendingReview_withoutCallingPaymentService() {
         MembershipTier gold = Fixtures.tier("GOLD", 15000);
         when(tiers.findByCode("GOLD")).thenReturn(Optional.of(gold));
         when(members.existsByEmailIgnoreCase("Hoz@Example.com")).thenReturn(false);
         when(members.existsByNationalId("1012345678")).thenReturn(false);
-        when(payments.start(any(Member.class), eq(Payment.Purpose.JOIN)))
-                .thenReturn(new PaymentCheckoutDTO("pay-ref-99", "INITIATED", "https://checkout.tap.company/pay/99"));
 
         OnboardingDTO.Result res = service.onboard(req("Hoz@Example.com", "GOLD"));
 
+        verifyNoInteractions(payments);
         ArgumentCaptor<Member> saved = ArgumentCaptor.forClass(Member.class);
         verify(members).save(saved.capture());
         Member m = saved.getValue();
@@ -105,41 +104,74 @@ class MembershipServiceTest {
         assertThat(m.isAgreedTerms()).isTrue();
         assertThat(m.getPasswordHash()).isEqualTo("{bcrypt}hashed");
         assertThat(m.getMembershipNumber()).matches("^ATH-\\d{8}$");
-        assertThat(m.getPaymentReference()).isEqualTo("pay-ref-99");
-        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
+        assertThat(m.getPaymentReference()).isNotBlank();
+        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
 
         assertThat(res.membershipNumber()).isEqualTo(m.getMembershipNumber());
-        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
-        assertThat(res.paymentReference()).isEqualTo("pay-ref-99");
-        assertThat(res.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/99");
+        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
+        assertThat(res.paymentReference()).isEqualTo(m.getPaymentReference());
+        assertThat(res.checkoutUrl()).isNull();
         verify(bus, never()).publish(any());
     }
 
     @Test
-    void onboard_freeTier_activatesImmediately_withoutCallingPaymentService() {
+    void onboard_freeTier_alsoStartsInPendingReview_untilStaffApproves() {
         MembershipTier free = Fixtures.tier("FREE", 0);
         when(tiers.findByCode("FREE")).thenReturn(Optional.of(free));
         when(members.existsByEmailIgnoreCase("free@example.com")).thenReturn(false);
         when(members.existsByNationalId("1012345678")).thenReturn(false);
-        Instant before = Instant.now();
 
         OnboardingDTO.Result res = service.onboard(req("free@example.com", "FREE"));
 
         verifyNoInteractions(payments);
         ArgumentCaptor<Member> saved = ArgumentCaptor.forClass(Member.class);
         verify(members).save(saved.capture());
-        Member m = saved.getValue();
-        assertThat(m.getStatus()).isEqualTo(Member.Status.ACTIVE);
-        assertThat(m.getExpiresAt()).isBetween(before.plus(Duration.ofDays(365)), Instant.now().plus(Duration.ofDays(365)));
-        assertThat(m.getPaymentReference()).isNotBlank();
-        assertThat(res.status()).isEqualTo("ACTIVE");
+        assertThat(saved.getValue().getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
         assertThat(res.checkoutUrl()).isNull();
-        assertThat(res.paymentReference()).isEqualTo(m.getPaymentReference());
+        verify(bus, never()).publish(any());
+    }
 
+    @Test
+    void onboard_rejectsAudienceMismatch() {
+        MembershipTier supporter = Fixtures.tier("SUPPORTER", 10000000);
+        supporter.setAudience(Member.AccountType.COMPANY);
+        when(tiers.findByCode("SUPPORTER")).thenReturn(Optional.of(supporter));
+
+        OnboardingDTO mismatch = req("ind@example.com", "SUPPORTER");
+        assertThatThrownBy(() -> service.onboard(mismatch))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("INDIVIDUAL");
+
+        verify(members, never()).save(any());
+        verifyNoInteractions(payments);
+    }
+
+    @Test
+    void approve_andReject_handlePaidAndFreeTiers() {
+        UUID paidId = Fixtures.id(20);
+        Member paidApplicant = Fixtures.member(20, Member.Status.PENDING_REVIEW, Fixtures.tier("GOLD", 15000));
+        when(members.findByIdForUpdate(paidId)).thenReturn(Optional.of(paidApplicant));
+
+        Member approvedPaid = service.approve(paidId);
+        assertThat(approvedPaid.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
+        verify(bus, never()).publish(any());
+        verify(kpis).evict();
+
+        UUID freeId = Fixtures.id(21);
+        Member freeApplicant = Fixtures.member(21, Member.Status.PENDING_REVIEW, Fixtures.tier("FREE", 0));
+        when(members.findByIdForUpdate(freeId)).thenReturn(Optional.of(freeApplicant));
+
+        Member approvedFree = service.approve(freeId);
+        assertThat(approvedFree.getStatus()).isEqualTo(Member.Status.ACTIVE);
         ArgumentCaptor<MemberJoinedEvent> evt = ArgumentCaptor.forClass(MemberJoinedEvent.class);
         verify(bus).publish(evt.capture());
-        assertThat(evt.getValue().memberId()).isEqualTo(Fixtures.id(42));
-        assertThat(evt.getValue().tierCode()).isEqualTo("FREE");
+        assertThat(evt.getValue().memberId()).isEqualTo(freeId);
+
+        UUID rejectId = Fixtures.id(22);
+        Member rejectedApplicant = Fixtures.member(22, Member.Status.PENDING_REVIEW, Fixtures.tier("GOLD", 15000));
+        when(members.findByIdForUpdate(rejectId)).thenReturn(Optional.of(rejectedApplicant));
+        assertThat(service.reject(rejectId).getStatus()).isEqualTo(Member.Status.REJECTED);
     }
 
     @Test
@@ -165,12 +197,11 @@ class MembershipServiceTest {
     @Test
     void onboard_companyAccount_persistsOrganizationAndLinksMember() {
         MembershipTier supporter = Fixtures.tier("SUPPORTER", 10000000);
+        supporter.setAudience(Member.AccountType.COMPANY);
         when(tiers.findByCode("SUPPORTER")).thenReturn(Optional.of(supporter));
         when(members.existsByEmailIgnoreCase("corp@example.sa")).thenReturn(false);
         when(members.existsByNationalId("1098765432")).thenReturn(false);
         when(organizations.existsByUnifiedNumber("7001234567")).thenReturn(false);
-        when(payments.start(any(Member.class), eq(Payment.Purpose.JOIN)))
-                .thenReturn(new PaymentCheckoutDTO("pay-corp-1", "INITIATED", null));
 
         OnboardingDTO companyReq = new OnboardingDTO(
                 "نورة", "السبيعي", null, null,
@@ -180,7 +211,9 @@ class MembershipServiceTest {
                 new OnboardingDTO.CompanyInfo("شركة الريادة", "7001234567", "نورة السبيعي", "0559876543"),
                 "SUPPORTER");
 
-        service.onboard(companyReq);
+        OnboardingDTO.Result res = service.onboard(companyReq);
+        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
+        verifyNoInteractions(payments);
 
         ArgumentCaptor<Organization> orgCap = ArgumentCaptor.forClass(Organization.class);
         verify(organizations).save(orgCap.capture());
@@ -208,13 +241,16 @@ class MembershipServiceTest {
 
         when(members.existsByNationalId("1099999999")).thenReturn(false);
         when(organizations.existsByUnifiedNumber("7001234567")).thenReturn(true);
+        MembershipTier corpTier = Fixtures.tier("CORP", 15000);
+        corpTier.setAudience(Member.AccountType.COMPANY);
+        when(tiers.findByCode("CORP")).thenReturn(Optional.of(corpTier));
         OnboardingDTO dupOrg = new OnboardingDTO(
                 "نورة", "السبيعي", null, null,
                 "1099999999", "0551112233", LocalDate.of(1990, 1, 1), null,
                 "corp2@example.sa", "StrongPass123!", true, true, false,
                 Member.AccountType.COMPANY,
                 new OnboardingDTO.CompanyInfo("شركة", "7001234567", "نورة", "0559876543"),
-                "GOLD");
+                "CORP");
         assertThatThrownBy(() -> service.onboard(dupOrg))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("unified number");
@@ -371,6 +407,50 @@ class MembershipServiceTest {
     void startRenewal_rejectsSuspendedMember() {
         UUID id = Fixtures.id(12);
         Member m = Fixtures.member(12, Member.Status.SUSPENDED, Fixtures.tier("GOLD", 15000));
+        when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
+
+        assertThatThrownBy(() -> service.startRenewal(id)).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(payments);
+    }
+
+    @Test
+    void startRenewal_rejectsPendingReviewAndReinstatedPendingReviewForPaidAndFreeTiers() {
+        UUID paidId = Fixtures.id(16);
+        Member paidApplicant = Fixtures.member(16, Member.Status.PENDING_REVIEW, Fixtures.tier("GOLD", 15000));
+        when(members.findByIdForUpdate(paidId)).thenReturn(Optional.of(paidApplicant));
+
+        assertThatThrownBy(() -> service.startRenewal(paidId)).isInstanceOf(IllegalStateException.class);
+        paidApplicant.suspend();
+        paidApplicant.reinstate(Instant.now());
+        assertThat(paidApplicant.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+        assertThatThrownBy(() -> service.startRenewal(paidId)).isInstanceOf(IllegalStateException.class);
+
+        UUID freeId = Fixtures.id(17);
+        Member freeApplicant = Fixtures.member(17, Member.Status.PENDING_REVIEW, Fixtures.tier("FREE", 0));
+        when(members.findByIdForUpdate(freeId)).thenReturn(Optional.of(freeApplicant));
+
+        assertThatThrownBy(() -> service.startRenewal(freeId)).isInstanceOf(IllegalStateException.class);
+        freeApplicant.suspend();
+        freeApplicant.reinstate(Instant.now());
+        assertThat(freeApplicant.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+        assertThatThrownBy(() -> service.startRenewal(freeId)).isInstanceOf(IllegalStateException.class);
+        assertThat(freeApplicant.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+
+        verifyNoInteractions(payments);
+        verify(bus, never()).publish(any());
+
+        service.approve(paidId);
+        when(payments.start(paidApplicant, Payment.Purpose.JOIN))
+                .thenReturn(new PaymentCheckoutDTO("ref-approved", "INITIATED", "https://checkout.tap/approved"));
+        PaymentCheckoutDTO checkout = service.startRenewal(paidId);
+        assertThat(checkout.reference()).isEqualTo("ref-approved");
+        verify(payments).start(paidApplicant, Payment.Purpose.JOIN);
+    }
+
+    @Test
+    void startRenewal_rejectsRejectedMember() {
+        UUID id = Fixtures.id(18);
+        Member m = Fixtures.member(18, Member.Status.REJECTED, Fixtures.tier("GOLD", 15000));
         when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
 
         assertThatThrownBy(() -> service.startRenewal(id)).isInstanceOf(IllegalStateException.class);

@@ -56,6 +56,8 @@ public class SupportTicket {
     /** Internal staff note written while handling the ticket. */
     private String staffNote;
 
+    private UUID assignedTo;
+
     private Instant updatedAt;
 
     @Column(insertable = false, updatable = false)
@@ -63,8 +65,14 @@ public class SupportTicket {
 
     /** Staff triage transition; any status may move to any other (reopen is allowed). */
     public void triage(Status newStatus, String note, Instant now) {
+        triage(newStatus, note, null, false, now);
+    }
+
+    /** Staff triage transition with optional assignee update. */
+    public void triage(Status newStatus, String note, UUID assignee, boolean changeAssignee, Instant now) {
         if (newStatus != null) status = newStatus;
         if (note != null) staffNote = note.isBlank() ? null : note.strip();
+        if (changeAssignee) assignedTo = assignee;
         updatedAt = now;
     }
 }

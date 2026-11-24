@@ -14,6 +14,7 @@ import {
   Department,
   MemberStatus,
   Page,
+  StaffMember,
   TicketRow,
   TicketStatus,
   TicketUpdate,
@@ -38,8 +39,12 @@ export class AdminApiService {
     return firstValueFrom(this.http.get<Page<ApplicationRow>>('/api/admin/applications', { params }));
   }
 
-  applicationAction(id: string, action: 'suspend' | 'reinstate'): Promise<ApplicationRow> {
+  applicationAction(id: string, action: 'approve' | 'reject' | 'suspend' | 'reinstate'): Promise<ApplicationRow> {
     return firstValueFrom(this.http.post<ApplicationRow>(`/api/admin/applications/${id}/${action}`, {}));
+  }
+
+  staff(): Promise<StaffMember[]> {
+    return firstValueFrom(this.http.get<StaffMember[]>('/api/admin/staff'));
   }
 
   tiers(): Promise<AdminTier[]> {

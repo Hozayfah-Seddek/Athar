@@ -1,8 +1,8 @@
 import { Component, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AdminApiService, errorMessage } from '../admin-api.service';
-import { sar, TIER_STATUS, TIER_VISIBILITY } from '../admin-format';
-import { AdminTier, TierStatus, TierVisibility } from '../admin.models';
+import { sar, TIER_AUDIENCE, TIER_STATUS, TIER_VISIBILITY } from '../admin-format';
+import { AccountType, AdminTier, TierStatus, TierVisibility } from '../admin.models';
 
 /** SAR typed by staff -> integer halalas sent to the API (never float money on the wire). */
 function toHalalas(value: FormDataEntryValue | null): number {
@@ -36,7 +36,7 @@ function toHalalas(value: FormDataEntryValue | null): number {
             <div class="flex items-start justify-between gap-3">
               <div>
                 <h2 class="text-lg font-bold text-slate-900">{{ t.nameAr }}</h2>
-                <p class="text-xs text-slate-500"><span dir="ltr">{{ t.nameEn }}</span> · <span class="font-mono" dir="ltr">{{ t.code }}</span></p>
+                <p class="text-xs text-slate-500"><span dir="ltr">{{ t.nameEn }}</span> · <span class="font-mono" dir="ltr">{{ t.code }}</span> · {{ TIER_AUDIENCE[t.audience] }}</p>
               </div>
               <span class="rounded-md px-2 py-0.5 text-xs font-semibold" [class]="TIER_STATUS[t.status].tone">{{ TIER_STATUS[t.status].label }}</span>
             </div>
@@ -83,6 +83,14 @@ function toHalalas(value: FormDataEntryValue | null): number {
               <input id="t-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required [value]="t.annualFeeHalalas / 100" aria-describedby="t-fee-hint" class="mt-1 w-full rounded-xl border border-slate-300 px-3 sm:w-60" dir="ltr" />
               <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
             </div>
+            <fieldset>
+              <legend class="text-sm font-semibold text-slate-800">الجمهور المستهدف</legend>
+              <div class="mt-2 flex flex-wrap gap-4">
+                @for (a of audiences; track a) {
+                  <label class="flex items-center gap-2 text-sm"><input type="radio" name="audience" [value]="a" [checked]="t.audience === a" class="h-4 w-4 accent-emerald-700" /> {{ TIER_AUDIENCE[a] }}</label>
+                }
+              </div>
+            </fieldset>
             <fieldset>
               <legend class="text-sm font-semibold text-slate-800">حالة النشر</legend>
               <div class="mt-2 space-y-2">
@@ -146,6 +154,14 @@ function toHalalas(value: FormDataEntryValue | null): number {
             <input id="n-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required value="0" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3 sm:w-60" />
             <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
           </div>
+          <fieldset>
+            <legend class="text-sm font-semibold text-slate-800">الجمهور المستهدف</legend>
+            <div class="mt-2 flex flex-wrap gap-4">
+              @for (a of audiences; track a) {
+                <label class="flex items-center gap-2 text-sm"><input type="radio" name="audience" [value]="a" [checked]="a === 'INDIVIDUAL'" class="h-4 w-4 accent-emerald-700" /> {{ TIER_AUDIENCE[a] }}</label>
+              }
+            </div>
+          </fieldset>
         </div>
         @if (createError()) {
           <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ createError() }}</p>
@@ -176,8 +192,10 @@ export class AdminTiersComponent implements OnInit {
 
   protected readonly statuses: TierStatus[] = ['DRAFT', 'PUBLISHED', 'ARCHIVED'];
   protected readonly visibilities: TierVisibility[] = ['PUBLIC', 'PRIVATE'];
+  protected readonly audiences: AccountType[] = ['INDIVIDUAL', 'COMPANY'];
   protected readonly TIER_STATUS = TIER_STATUS;
   protected readonly TIER_VISIBILITY = TIER_VISIBILITY;
+  protected readonly TIER_AUDIENCE = TIER_AUDIENCE;
   protected readonly sar = sar;
 
   /** Bumped whenever a dialog opens or closes, so a late response only touches the session that sent it. */
@@ -238,6 +256,7 @@ export class AdminTiersComponent implements OnInit {
         benefitsAr: String(data.get('benefitsAr') ?? '').trim() || null,
         status: data.get('status') as TierStatus,
         visibility: data.get('visibility') as TierVisibility,
+        audience: data.get('audience') as AccountType,
       });
       this.tiers.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
       this.notice.set(`تم حفظ فئة «${updated.nameAr}».`);
@@ -266,6 +285,7 @@ export class AdminTiersComponent implements OnInit {
         nameAr: String(data.get('nameAr') ?? '').trim(),
         nameEn: String(data.get('nameEn') ?? '').trim(),
         annualFeeHalalas: toHalalas(data.get('feeSar')),
+        audience: (data.get('audience') as AccountType) || 'INDIVIDUAL',
       });
       this.notice.set(`تم إنشاء المسودة «${created.nameAr}». راجعها ثم انشرها.`);
       if (session === this.createSession) {

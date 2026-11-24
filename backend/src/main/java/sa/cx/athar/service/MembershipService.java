@@ -78,6 +78,11 @@ public class MembershipService {
                 .filter(t -> t.getStatus() == MembershipTier.Status.PUBLISHED
                         && t.getVisibility() == MembershipTier.Visibility.PUBLIC)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown tier: " + req.tierCode()));
+        Member.AccountType accountType = req.resolvedAccountType();
+        if (tier.getAudience() != accountType) {
+            throw new IllegalArgumentException(
+                    "Tier " + tier.getCode() + " is not available for " + accountType + " accounts");
+        }
         if (members.existsByEmailIgnoreCase(req.email())) {
             throw new IllegalStateException("Email already registered");
         }
@@ -86,7 +91,6 @@ public class MembershipService {
             throw new IllegalStateException("National ID already registered");
         }
 
-        Member.AccountType accountType = req.resolvedAccountType();
         Organization org = null;
         if (accountType == Member.AccountType.COMPANY) {
             OnboardingDTO.CompanyInfo c = req.company();
@@ -127,24 +131,12 @@ public class MembershipService {
         m.setAgreedTerms(Boolean.TRUE.equals(req.agreedTerms()));
         m.setNewsletterOptIn(req.resolvedNewsletterOptIn());
         m.setQrToken(UUID.randomUUID().toString());
-
-        if (tier.getAnnualFeeHalalas() == 0) {
-            String ref = UUID.randomUUID().toString();
-            m.setPaymentReference(ref);
-            members.save(m);
-            Instant now = Instant.now();
-            m.activate(now);
-            bus.publish(new MemberJoinedEvent(m.getId(), tier.getCode(), now));
-            return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), ref, null);
-        }
-
+        String ref = UUID.randomUUID().toString();
+        m.setStatus(Member.Status.PENDING_REVIEW);
+        m.setPaymentReference(ref);
         members.save(m);
-        // ponytail: Tap call runs inside the onboarding tx so a gateway failure rolls back member + organization
-        // (user can simply retry). Holds one DB connection ~1-2s; move to outbox/after-commit if volume grows.
-        PaymentCheckoutDTO checkout = payments.start(m, Payment.Purpose.JOIN);
-        m.setPaymentReference(checkout.reference());
-        return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(),
-                checkout.reference(), checkout.checkoutUrl());
+        evictKpisAfterCommit();
+        return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), ref, null);
     }
 
     private static String blankToNull(String raw) {
@@ -196,15 +188,52 @@ public class MembershipService {
         return m;
     }
 
+    /** Staff approves a PENDING_REVIEW application: paid tiers move to PENDING_PAYMENT, 0-fee tiers activate immediately. */
+    @Transactional
+    public Member approve(UUID memberId) {
+        Member m = lockAndRefresh(memberId);
+        if (m.getRole() != Member.Role.MEMBER) {
+            throw new IllegalArgumentException("Staff accounts are managed outside the applications registry");
+        }
+        m.approve();
+        if (m.getTier().getAnnualFeeHalalas() == 0) {
+            Instant now = Instant.now();
+            m.activate(now);
+            bus.publish(new MemberJoinedEvent(m.getId(), m.getTier().getCode(), now));
+        }
+        evictKpisAfterCommit();
+        return m;
+    }
+
+    /** Staff rejects a PENDING_REVIEW application (terminal; login disabled). */
+    @Transactional
+    public Member reject(UUID memberId) {
+        Member m = lockAndRefresh(memberId);
+        if (m.getRole() != Member.Role.MEMBER) {
+            throw new IllegalArgumentException("Staff accounts are managed outside the applications registry");
+        }
+        m.reject();
+        evictKpisAfterCommit();
+        return m;
+    }
+
     /** Staff-only: new tier starts hidden so it can be reviewed before publishing. */
     @Transactional
     public MembershipTier createDraftTier(String code, String nameAr, String nameEn, int annualFeeHalalas) {
+        return createDraftTier(code, nameAr, nameEn, annualFeeHalalas, Member.AccountType.INDIVIDUAL);
+    }
+
+    /** Staff-only: new tier starts hidden so it can be reviewed before publishing. */
+    @Transactional
+    public MembershipTier createDraftTier(String code, String nameAr, String nameEn, int annualFeeHalalas,
+                                          Member.AccountType audience) {
         if (tiers.existsByCode(code)) throw new IllegalStateException("Tier code exists: " + code);
         MembershipTier t = new MembershipTier();
         t.setCode(code);
         t.setNameAr(nameAr);
         t.setNameEn(nameEn);
         t.setAnnualFeeHalalas(annualFeeHalalas);
+        t.setAudience(audience != null ? audience : Member.AccountType.INDIVIDUAL);
         t.setStatus(MembershipTier.Status.DRAFT);
         t.setVisibility(MembershipTier.Visibility.PRIVATE);
         return tiers.save(t);

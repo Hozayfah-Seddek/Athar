@@ -1,0 +1,203 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
+
+@Component({
+  selector: 'athar-profile-editor',
+  standalone: true,
+  imports: [RouterLink],
+  template: `
+    <section class="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900">ملفي في دليل الأعضاء</h1>
+          <p class="mt-1 text-sm text-slate-600">
+            تحكّم بظهور خبراتك المهنية في الدليل العام وفق تفضيلات الخصوصية.
+          </p>
+        </div>
+        <a routerLink="/directory" class="text-sm font-semibold text-emerald-700 hover:underline">
+          عرض الدليل العام ←
+        </a>
+      </div>
+
+      @if (notice()) {
+        <p role="status" class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">
+          {{ notice() }}
+        </p>
+      }
+      @if (error()) {
+        <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">
+          {{ error() }}
+        </p>
+      }
+
+      @if (loading()) {
+        <div class="mt-6 h-64 animate-pulse rounded-2xl bg-slate-200/70"></div>
+      } @else if (!loaded()) {
+        <div class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <p class="text-sm text-slate-600">المحرر غير متاح حالياً حتى يتم تحميل بيانات ملفك بنجاح.</p>
+          <button
+            type="button"
+            (click)="loadProfile()"
+            class="mt-4 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      } @else {
+        <form (submit)="save($event)" class="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div>
+            <label for="dir-bio" class="block text-sm font-semibold text-slate-800">النبذة المهنية</label>
+            <span id="dir-bio-hint" class="mb-1 block text-xs text-slate-500">
+              عرّف بخبرتك في تجربة العميل (حتى 1000 حرف).
+            </span>
+            <textarea
+              id="dir-bio"
+              name="bioAr"
+              rows="4"
+              maxlength="1000"
+              aria-describedby="dir-bio-hint"
+              [value]="bioAr()"
+              (input)="bioAr.set($any($event.target).value)"
+              [disabled]="saving()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 disabled:bg-slate-100 disabled:opacity-60"
+            ></textarea>
+          </div>
+
+          <div>
+            <label for="dir-specs" class="block text-sm font-semibold text-slate-800">التخصصات</label>
+            <span id="dir-specs-hint" class="mb-1 block text-xs text-slate-500">
+              افصل بين التخصصات بفاصلة «،» (بحد أقصى 10 تخصصات)، مثال: تصميم رحلة العميل، قياس رضا العملاء
+            </span>
+            <input
+              id="dir-specs"
+              name="specialties"
+              type="text"
+              aria-describedby="dir-specs-hint"
+              [value]="specialtiesText()"
+              (input)="specialtiesText.set($any($event.target).value)"
+              [disabled]="saving()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 disabled:bg-slate-100 disabled:opacity-60"
+            />
+          </div>
+
+          <fieldset [disabled]="saving()" class="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 disabled:opacity-60">
+            <legend class="px-1 text-sm font-bold text-slate-900">تفضيلات الخصوصية والمشاركة</legend>
+            <label class="flex cursor-pointer items-start gap-3 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                name="showInDirectory"
+                [checked]="showInDirectory()"
+                (change)="showInDirectory.set($any($event.target).checked)"
+                [disabled]="saving()"
+                class="mt-1 h-4 w-4 accent-emerald-700"
+              />
+              <span>
+                <span class="font-semibold">أوافق على إظهار ملفي في دليل الأعضاء</span>
+                <span class="mt-0.5 block text-xs text-slate-500">
+                  عند التفعيل تظهر هذه الحقول فقط للعامة: الاسم، الفئة، النبذة المهنية، التخصصات، وحالة التحدث. لا يُنشر البريد الإلكتروني أو الجوال أو الهوية أو رقم العضوية.
+                </span>
+              </span>
+            </label>
+
+            <label class="flex cursor-pointer items-center gap-3 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                name="speakerAvailable"
+                [checked]="speakerAvailable()"
+                (change)="speakerAvailable.set($any($event.target).checked)"
+                [disabled]="saving()"
+                class="h-4 w-4 accent-emerald-700"
+              />
+              <span>متاح كمتحدث في فعاليات ولقاءات الجمعية</span>
+            </label>
+          </fieldset>
+
+          <div class="flex justify-end">
+            <button
+              type="submit"
+              [disabled]="saving()"
+              class="rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+            >
+              {{ saving() ? 'جارٍ الحفظ…' : 'حفظ الملف' }}
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  `,
+})
+export class ProfileEditorComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+
+  protected readonly bioAr = signal('');
+  protected readonly specialtiesText = signal('');
+  protected readonly showInDirectory = signal(false);
+  protected readonly speakerAvailable = signal(false);
+
+  protected readonly loading = signal(false);
+  protected readonly loaded = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly notice = signal<string | null>(null);
+  protected readonly error = signal<string | null>(null);
+
+  ngOnInit(): void {
+    void this.loadProfile();
+  }
+
+  protected async loadProfile(): Promise<void> {
+    if (this.loading()) return;
+    this.loading.set(true);
+    this.loaded.set(false);
+    this.error.set(null);
+    this.notice.set(null);
+    try {
+      const p = await firstValueFrom(this.api.getMemberProfile());
+      this.bioAr.set(p.bioAr ?? '');
+      this.specialtiesText.set((p.specialties ?? []).join('، '));
+      this.showInDirectory.set(p.showInDirectory);
+      this.speakerAvailable.set(p.speakerAvailable);
+      this.loaded.set(true);
+    } catch {
+      this.error.set('تعذر تحميل بيانات ملفك.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected async save(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!this.loaded() || this.saving()) return;
+    const specialties = this.specialtiesText()
+      .split(/[،,]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+      .slice(0, 10);
+    const payload = {
+      bioAr: this.bioAr().trim(),
+      specialties,
+      showInDirectory: this.showInDirectory(),
+      speakerAvailable: this.speakerAvailable(),
+    };
+
+    this.saving.set(true);
+    this.notice.set(null);
+    this.error.set(null);
+    try {
+      await this.auth.ensureCsrf();
+      const updated = await firstValueFrom(this.api.updateMemberProfile(payload));
+      this.bioAr.set(updated.bioAr ?? '');
+      this.specialtiesText.set((updated.specialties ?? []).join('، '));
+      this.showInDirectory.set(updated.showInDirectory);
+      this.speakerAvailable.set(updated.speakerAvailable);
+      this.notice.set('تم حفظ ملفك وتفضيلات الظهور بنجاح.');
+    } catch {
+      this.error.set('تعذر حفظ الملف. تحقق من الحقول المدخلة وحاول مرة أخرى.');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}

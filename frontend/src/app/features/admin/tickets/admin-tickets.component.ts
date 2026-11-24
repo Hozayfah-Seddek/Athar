@@ -2,7 +2,7 @@ import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } fr
 import { ActivatedRoute } from '@angular/router';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { dateTime, DEPARTMENT, departmentLabel, intentLabel, num, priorityBadge, TICKET_STATUS } from '../admin-format';
-import { Department, TicketRow, TicketStatus } from '../admin.models';
+import { Department, StaffMember, TicketRow, TicketStatus } from '../admin.models';
 
 const PRIORITY_ORDER: Record<string, number> = { HIGH: 0, NORMAL: 1, LOW: 2 };
 const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
@@ -68,6 +68,7 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
               <p class="text-xs text-slate-500">
                 {{ dateTime(t.createdAt) }} · {{ intentLabel(t.intent) }}
                 @if (t.membershipNumber) { · عضوية <span class="font-mono" dir="ltr">{{ t.membershipNumber }}</span> }
+                @if (assigneeName(t.assignedTo); as owner) { · المسؤول: <span class="font-semibold text-slate-700">{{ owner }}</span> }
                 @if (t.staffNote) { · <span class="text-slate-700">📝 يوجد ملاحظة</span> }
               </p>
               <div class="flex flex-wrap gap-2">
@@ -130,6 +131,22 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
           </fieldset>
 
           <div class="mt-4">
+            <label for="ticket-assignee" class="block text-sm font-semibold text-slate-800">المسؤول عن التذكرة</label>
+            <select
+              id="ticket-assignee"
+              name="assignedTo"
+              [value]="selectedAssignee()"
+              (change)="onAssigneeChange($any($event.target).value)"
+              class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="" [selected]="selectedAssignee() === ''">غير مسند</option>
+              @for (s of assigneeOptions(); track s.id) {
+                <option [value]="s.id" [selected]="selectedAssignee() === s.id">{{ s.fullNameAr }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="mt-4">
             <label for="ticket-note" class="block text-sm font-semibold text-slate-800">ملاحظة داخلية للفريق</label>
             <p class="text-xs text-slate-500">لا تكتب بيانات شخصية هنا (رقم جوال، هوية، إيميل).</p>
             <textarea id="ticket-note" name="staffNote" rows="3" maxlength="2000" [value]="t.staffNote ?? ''" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"></textarea>
@@ -165,9 +182,11 @@ export class AdminTicketsComponent implements OnInit {
   protected readonly statuses: TicketStatus[] = ['OPEN', 'IN_PROGRESS', 'CLOSED'];
 
   protected readonly tickets = signal<TicketRow[]>([]);
+  protected readonly staff = signal<StaffMember[]>([]);
   protected readonly status = signal<TicketStatus | null>('OPEN');
   protected readonly department = signal<Department | null>(null);
   protected readonly active = signal<TicketRow | null>(null);
+  protected readonly selectedAssignee = signal('');
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -176,6 +195,14 @@ export class AdminTicketsComponent implements OnInit {
   protected readonly notice = signal<string | null>(null);
   /** Tickets with an update in flight: one update per ticket at a time, so a later click cannot be overtaken. */
   private readonly busyIds = signal<ReadonlySet<string>>(new Set());
+
+  /** Preserves an active ticket's assignee option even if staff() fails or has not loaded yet. */
+  protected readonly assigneeOptions = computed<StaffMember[]>(() => {
+    const list = this.staff();
+    const currentId = this.active()?.assignedTo;
+    if (!currentId || list.some((s) => s.id === currentId)) return list;
+    return [{ id: currentId, fullNameAr: 'المسؤول الحالي' }, ...list];
+  });
 
   /** High priority first, then oldest first inside the same priority (first in, first served). */
   protected readonly sorted = computed(() =>
@@ -194,11 +221,26 @@ export class AdminTicketsComponent implements OnInit {
   private loadSeq = 0;
   /** Bumped on every open/close of the dialog so a late save only closes the session that sent it. */
   private dialogSession = 0;
+  private assigneeDirty = false;
 
   ngOnInit(): void {
     const dept = this.route.snapshot.queryParamMap.get('department') as Department | null;
     if (dept && dept in DEPARTMENT) this.department.set(dept);
+    void this.loadStaff();
     void this.load();
+  }
+
+  protected assigneeName(id: string | null): string | null {
+    if (!id) return null;
+    return this.staff().find((s) => s.id === id)?.fullNameAr ?? null;
+  }
+
+  private async loadStaff(): Promise<void> {
+    try {
+      this.staff.set(await this.api.staff());
+    } catch {
+      // Non-fatal: triage works even if staff directory fails to load.
+    }
   }
 
   protected isBusy(id: string): boolean {
@@ -221,13 +263,22 @@ export class AdminTicketsComponent implements OnInit {
     if (this.isBusy(t.id)) return;
     this.dialogSession++;
     this.dialogError.set(null);
+    this.assigneeDirty = false;
+    this.selectedAssignee.set(t.assignedTo ?? '');
     this.active.set(t);
     this.dialog().nativeElement.showModal();
+  }
+
+  protected onAssigneeChange(value: string): void {
+    this.selectedAssignee.set(value);
+    this.assigneeDirty = true;
   }
 
   protected onDialogClosed(): void {
     this.dialogSession++;
     this.active.set(null);
+    this.assigneeDirty = false;
+    this.selectedAssignee.set('');
     this.dialogError.set(null);
   }
 
@@ -242,7 +293,10 @@ export class AdminTicketsComponent implements OnInit {
     const data = new FormData(event.target as HTMLFormElement);
     const chosen = data.get('status') as TicketStatus;
     const note = String(data.get('staffNote') ?? '');
-    if (chosen === t.status && note === (t.staffNote ?? '')) {
+    const assignee = this.selectedAssignee();
+    const currentAssignee = t.assignedTo ?? '';
+    const assigneeChanged = this.assigneeDirty && assignee !== currentAssignee;
+    if (chosen === t.status && note === (t.staffNote ?? '') && !assigneeChanged) {
       this.dialog().nativeElement.close(); // nothing changed: no request needed
       return;
     }
@@ -256,6 +310,7 @@ export class AdminTicketsComponent implements OnInit {
         status: chosen !== t.status ? chosen : undefined,
         // Likewise send the note only if it was edited here, so it never overwrites a newer one.
         staffNote: note !== (t.staffNote ?? '') ? note : undefined,
+        assignedTo: assigneeChanged ? assignee : undefined,
       },
       `تم تحديث التذكرة #${t.id}`,
     );
@@ -269,7 +324,7 @@ export class AdminTicketsComponent implements OnInit {
   }
 
   /** Returns null on success, or the error message. */
-  private async apply(t: TicketRow, change: { status?: TicketStatus; staffNote?: string }, message: string): Promise<string | null> {
+  private async apply(t: TicketRow, change: { status?: TicketStatus; staffNote?: string; assignedTo?: string }, message: string): Promise<string | null> {
     if (this.isBusy(t.id)) return 'يوجد تحديث جارٍ لهذه التذكرة، انتظر لحظة ثم أعد المحاولة.';
     this.busyIds.update((ids) => new Set(ids).add(t.id));
     this.error.set(null);

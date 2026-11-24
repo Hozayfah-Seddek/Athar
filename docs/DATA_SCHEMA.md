@@ -9,11 +9,13 @@ Schema is managed exclusively by **Flyway** (`backend/src/main/resources/db/migr
 - **Timestamps**: `TIMESTAMPTZ` everywhere (`Instant` in Java). Membership validity is displayed in `Asia/Riyadh` when formatted as a date.
 - **Zero-PII Boundary**: `member.national_id` and `member.birth_date` are stored strictly for official registration and are **never** exposed in public DTOs, logs, `MemberVerificationTool`, or AI `support_ticket` rows.
 
-## Flyway Migrations (`V1`–`V3`)
+## Flyway Migrations (`V1`–`V5`)
 
 1. `V1__init_schema.sql`: Core UUID tables (`organization`, `membership_tier`, `member`, `member_badge`, `payment`, `activity`, `activity_attendance`, `ces_evaluation`, `support_ticket`).
 2. `V2__seed_tiers.sql`: Official `cxa.sa` public tiers (`AFFILIATE` = 250 SAR, `AMBASSADOR` = 750 SAR, `SUPPORTER` = 100,000 SAR).
 3. `V3__cxa_domain_extensions.sql`: Pre-provisioned Phase 2 tables (`member_profile`, `member_service`, `mentorship_booking`, `impact_activity_log`, `sponsor`) and isolated `athar_ai` schema (`athar_ai.knowledge_base_item`, `athar_ai.agent_audit_log`).
+4. `V4__review_gate_tier_audience_ticket_assignee.sql`: Adds `PENDING_REVIEW` and `REJECTED` to `member.status` (`NOT VALID` check), adds `member.suspended_from_status` (`NOT VALID` check), adds `membership_tier.audience` (`INDIVIDUAL` | `COMPANY`, setting `SUPPORTER` to `COMPANY`), and adds `support_ticket.assigned_to` (`UUID REFERENCES member(id)`).
+5. `V5__validate_member_status_check.sql`: Validates `member_status_check` and `member_suspended_from_status_check` in a separate transaction (`SHARE UPDATE EXCLUSIVE` lock).
 
 ## Entity Relationship Diagram (Core `V1`)
 
@@ -46,6 +48,7 @@ erDiagram
         text benefits_ar
         varchar status "DRAFT|PUBLISHED|ARCHIVED"
         varchar visibility "PUBLIC|PRIVATE"
+        varchar audience "INDIVIDUAL|COMPANY"
         timestamptz created_at
     }
 
@@ -68,7 +71,8 @@ erDiagram
         varchar password_hash
         varchar role "MEMBER|STAFF"
         uuid tier_id FK
-        varchar status "PENDING_PAYMENT|ACTIVE|GRACE_PERIOD|EXPIRED|SUSPENDED"
+        varchar status "PENDING_REVIEW|PENDING_PAYMENT|ACTIVE|GRACE_PERIOD|EXPIRED|SUSPENDED|REJECTED"
+        varchar suspended_from_status "nullable"
         varchar account_type "INDIVIDUAL|COMPANY"
         uuid organization_id FK "nullable"
         boolean agreed_privacy
@@ -142,6 +146,7 @@ erDiagram
         text question_redacted "Zero-PII enforced"
         varchar membership_number "ATH-######## if mentioned"
         text staff_note
+        uuid assigned_to FK "nullable -> member(id)"
         varchar status "OPEN|IN_PROGRESS|CLOSED"
         timestamptz updated_at
         timestamptz created_at
@@ -150,6 +155,6 @@ erDiagram
 
 ## Migration Strategy
 
-1. Once deployed to a shared/live environment, never edit already-applied `V1`–`V3` files; add `V4__<short_snake_case>.sql` for new changes.
+1. Once deployed to a shared/live environment, never edit already-applied `V1`–`V5` files; add `V6__<short_snake_case>.sql` for new changes.
 2. If upgrading from an older local dev volume created before the UUID migration, run `docker compose down -v && docker compose up -d db` once.
 3. Update the corresponding JPA entity (`sa.cx.athar.model`) and run `cd backend && ./mvnw -o test` plus a boot against PostgreSQL so `ddl-auto: validate` confirms the mapping.

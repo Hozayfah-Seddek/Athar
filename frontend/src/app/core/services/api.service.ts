@@ -8,8 +8,10 @@ import {
   CESScoreRequest,
   ChatResponse,
   CreateActivityRequest,
+  DirectoryEntry,
   KpiSnapshot,
   MemberDashboard,
+  MemberProfile,
   OnboardingRequest,
   OnboardingResult,
   PagedResponse,
@@ -27,6 +29,10 @@ export class ApiService {
     return this.http.get<Tier[]>('/api/public/tiers');
   }
 
+  getDirectory(): Observable<DirectoryEntry[]> {
+    return this.http.get<DirectoryEntry[]>('/api/public/directory');
+  }
+
   onboard(req: OnboardingRequest): Observable<OnboardingResult> {
     return this.http.post<OnboardingResult>('/api/public/onboarding', req);
   }
@@ -37,6 +43,14 @@ export class ApiService {
 
   getMemberDashboard(): Observable<MemberDashboard> {
     return this.http.get<MemberDashboard>('/api/member/me');
+  }
+
+  getMemberProfile(): Observable<MemberProfile> {
+    return this.http.get<MemberProfile>('/api/member/profile');
+  }
+
+  updateMemberProfile(req: MemberProfile): Observable<MemberProfile> {
+    return this.http.put<MemberProfile>('/api/member/profile', req);
   }
 
   submitMemberCes(req: CESScoreRequest): Observable<void> {

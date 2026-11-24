@@ -38,6 +38,8 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
     @EntityGraph(attributePaths = "tier")
     Page<Member> findByRole(Member.Role role, Pageable pageable);
 
+    List<Member> findByRoleOrderByFullNameAr(Member.Role role);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "tier")
     @Query("SELECT m FROM Member m WHERE m.id = :id")

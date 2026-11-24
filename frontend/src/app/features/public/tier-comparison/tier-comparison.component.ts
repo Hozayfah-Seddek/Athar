@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Tier } from '../../../core/models/athar.models';
@@ -15,6 +15,7 @@ const FALLBACK_TIERS: Tier[] = [
       'بطاقة عضوية المنتسب، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audience: 'INDIVIDUAL',
   },
   {
     id: '00000000-0000-0000-0000-000000000002',
@@ -26,6 +27,7 @@ const FALLBACK_TIERS: Tier[] = [
       'بطاقة عضوية السفير، الانضمام إلى أنشطة الجمعية وفعالياتها الحصرية، خصومات وعروض من شركاء الجمعية، ترحيب شخصي على وسائل التواصل الاجتماعي والبريد الإلكتروني وبوابة الجمعية',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audience: 'INDIVIDUAL',
   },
   {
     id: '00000000-0000-0000-0000-000000000003',
@@ -37,6 +39,7 @@ const FALLBACK_TIERS: Tier[] = [
       'بطاقة عضوية الداعم، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية، الحق في حضور الجمعية العمومية والتصويت فيها',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audience: 'COMPANY',
   },
 ];
 
@@ -54,53 +57,63 @@ const FALLBACK_TIERS: Tier[] = [
           فئات عضوية جمعية تجربة العميل
         </h1>
         <p class="mt-3 text-base text-slate-600">
-          اختر الفئة المناسبة لمسيرتك المهنية في تجربة العميل، وابدأ التسجيل الفوري وإصدار بطاقتك الرقمية.
+          اختر الفئة المناسبة للأفراد أو الشركات، وأرسل طلب الانضمام لمراجعته وإصدار بطاقتك الرقمية.
         </p>
       </div>
 
-      <div class="mt-10 grid gap-6 md:grid-cols-3">
-        @for (tier of tiers(); track tier.code) {
-          <article
-            class="flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm transition hover:shadow-md"
-            [class.border-emerald-600]="tier.code === 'AMBASSADOR'"
-            [class.ring-2]="tier.code === 'AMBASSADOR'"
-            [class.ring-emerald-100]="tier.code === 'AMBASSADOR'"
-            [class.border-slate-200]="tier.code !== 'AMBASSADOR'"
-          >
-            <div>
-              <div class="flex items-center justify-between">
-                <h2 class="text-xl font-bold text-slate-900">{{ tier.nameAr }}</h2>
-                <span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                  {{ tier.nameEn }}
-                </span>
-              </div>
-
-              <p class="mt-4 flex items-baseline gap-1 text-3xl font-extrabold text-emerald-800">
-                @if (tier.annualFeeHalalas === 0) {
-                  <span>مجاناً</span>
-                } @else {
-                  <span>{{ tier.annualFeeHalalas / 100 }}</span>
-                  <span class="text-sm font-medium text-slate-500">ر.س / سنوياً</span>
-                }
-              </p>
-
-              <p class="mt-4 text-sm leading-relaxed text-slate-600">
-                {{ tier.benefitsAr || 'مزايا العضوية الكاملة في جمعية تجربة العميل.' }}
-              </p>
+      @for (group of tierGroups(); track group.key) {
+        @if (group.items.length > 0) {
+          <div class="mt-10">
+            <div class="mb-4 flex items-center justify-between border-b border-slate-200 pb-2">
+              <h2 class="text-xl font-bold text-slate-900">{{ group.title }}</h2>
+              <span class="text-xs font-medium text-slate-500">{{ group.subtitle }}</span>
             </div>
+            <div class="grid gap-6 md:grid-cols-3">
+              @for (tier of group.items; track tier.code) {
+                <article
+                  class="flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm transition hover:shadow-md"
+                  [class.border-emerald-600]="tier.code === 'AMBASSADOR'"
+                  [class.ring-2]="tier.code === 'AMBASSADOR'"
+                  [class.ring-emerald-100]="tier.code === 'AMBASSADOR'"
+                  [class.border-slate-200]="tier.code !== 'AMBASSADOR'"
+                >
+                  <div>
+                    <div class="flex items-center justify-between">
+                      <h3 class="text-xl font-bold text-slate-900">{{ tier.nameAr }}</h3>
+                      <span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                        {{ tier.nameEn }}
+                      </span>
+                    </div>
 
-            <div class="mt-6 flex flex-col gap-2">
-              <a
-                [routerLink]="['/register']"
-                [queryParams]="{ tier: tier.code }"
-                class="inline-flex justify-center rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800"
-              >
-                انضم كـ {{ tier.nameAr }}
-              </a>
+                    <p class="mt-4 flex items-baseline gap-1 text-3xl font-extrabold text-emerald-800">
+                      @if (tier.annualFeeHalalas === 0) {
+                        <span>مجاناً</span>
+                      } @else {
+                        <span>{{ tier.annualFeeHalalas / 100 }}</span>
+                        <span class="text-sm font-medium text-slate-500">ر.س / سنوياً</span>
+                      }
+                    </p>
+
+                    <p class="mt-4 text-sm leading-relaxed text-slate-600">
+                      {{ tier.benefitsAr || 'مزايا العضوية الكاملة في جمعية تجربة العميل.' }}
+                    </p>
+                  </div>
+
+                  <div class="mt-6 flex flex-col gap-2">
+                    <a
+                      [routerLink]="['/register']"
+                      [queryParams]="{ tier: tier.code }"
+                      class="inline-flex justify-center rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800"
+                    >
+                      انضم كـ {{ tier.nameAr }}
+                    </a>
+                  </div>
+                </article>
+              }
             </div>
-          </article>
+          </div>
         }
-      </div>
+      }
 
       <div class="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6">
         <div>
@@ -120,6 +133,23 @@ const FALLBACK_TIERS: Tier[] = [
 export class TierComparisonComponent implements OnInit {
   private readonly api = inject(ApiService);
   protected readonly tiers = signal<Tier[]>(FALLBACK_TIERS);
+  protected readonly tierGroups = computed(() => {
+    const all = this.tiers();
+    return [
+      {
+        key: 'INDIVIDUAL',
+        title: 'عضويات الأفراد',
+        subtitle: 'للممارسين والمهتمين بتجربة العميل',
+        items: all.filter((t) => t.audience !== 'COMPANY'),
+      },
+      {
+        key: 'COMPANY',
+        title: 'عضويات الشركات والجهات',
+        subtitle: 'للمؤسسات الداعمة لتطوير تجربة العميل',
+        items: all.filter((t) => t.audience === 'COMPANY'),
+      },
+    ];
+  });
 
   async ngOnInit(): Promise<void> {
     try {

@@ -37,12 +37,15 @@ public class AdminController {
 
     public record TierUpdate(@NotBlank @Size(max = 120) String nameAr, @NotBlank @Size(max = 120) String nameEn,
                              @Min(0) int annualFeeHalalas, String benefitsAr,
-                             @NotNull MembershipTier.Status status, @NotNull MembershipTier.Visibility visibility) {}
+                             @NotNull MembershipTier.Status status, @NotNull MembershipTier.Visibility visibility,
+                             @NotNull Member.AccountType audience) {}
 
     /** New tiers always start as DRAFT + PRIVATE so they can be reviewed before publishing. */
     public record TierCreate(@NotBlank @Pattern(regexp = "^[A-Z][A-Z0-9_]{1,39}$") String code,
                              @NotBlank @Size(max = 120) String nameAr, @NotBlank @Size(max = 120) String nameEn,
-                             @Min(0) int annualFeeHalalas) {}
+                             @Min(0) int annualFeeHalalas, Member.AccountType audience) {}
+
+    public record StaffDTO(UUID id, String fullNameAr) {}
 
     private final KpiService kpis;
     private final MembershipService membership;
@@ -69,6 +72,18 @@ public class AdminController {
                 PageRequest.of(page, size, Sort.by("createdAt").descending())).map(ApplicationRowDTO::of));
     }
 
+    @PostMapping("/applications/{id}/approve")
+    @Transactional
+    public ApplicationRowDTO approve(@PathVariable UUID id) {
+        return ApplicationRowDTO.of(membership.approve(id));
+    }
+
+    @PostMapping("/applications/{id}/reject")
+    @Transactional
+    public ApplicationRowDTO reject(@PathVariable UUID id) {
+        return ApplicationRowDTO.of(membership.reject(id));
+    }
+
     @PostMapping("/applications/{id}/suspend")
     @Transactional
     public ApplicationRowDTO suspend(@PathVariable UUID id) {
@@ -83,6 +98,13 @@ public class AdminController {
         Member m = member(id);
         m.reinstate(Instant.now());
         return afterMemberChange(m);
+    }
+
+    @GetMapping("/staff")
+    public List<StaffDTO> staff() {
+        return members.findByRoleOrderByFullNameAr(Member.Role.STAFF).stream()
+                .map(m -> new StaffDTO(m.getId(), m.getFullNameAr()))
+                .toList();
     }
 
     // ---------------------------------------------------------------- Tiers
@@ -101,7 +123,7 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     public TierDTO createTier(@Valid @RequestBody TierCreate c) {
         return TierDTO.of(membership.createDraftTier(c.code(), c.nameAr().strip(), c.nameEn().strip(),
-                c.annualFeeHalalas()));
+                c.annualFeeHalalas(), c.audience()));
     }
 
     @PutMapping("/tiers/{id}")
@@ -114,6 +136,7 @@ public class AdminController {
         t.setBenefitsAr(u.benefitsAr() == null || u.benefitsAr().isBlank() ? null : u.benefitsAr().strip());
         t.setStatus(u.status());
         t.setVisibility(u.visibility());
+        t.setAudience(u.audience());
         kpis.refreshAfterCommit(); // tier names and fees feed the revenue and per-tier KPIs
         return TierDTO.of(t);
     }
@@ -136,8 +159,21 @@ public class AdminController {
         if (u.staffNote() != null && u.staffNote().length() > 2000) {
             throw new IllegalArgumentException("staffNote must be at most 2000 characters");
         }
+        boolean changeAssignee = u.assignedTo() != null;
+        UUID assignee = null;
+        if (changeAssignee && !u.assignedTo().isBlank()) {
+            try {
+                assignee = UUID.fromString(u.assignedTo().strip());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid assignee id");
+            }
+            Member staffMember = members.findById(assignee)
+                    .filter(m -> m.getRole() == Member.Role.STAFF)
+                    .orElseThrow(() -> new IllegalArgumentException("Assignee must be a staff member"));
+            assignee = staffMember.getId();
+        }
         SupportTicket t = tickets.findByIdForUpdate(id).orElseThrow();
-        t.triage(u.status(), NoteRedactor.redact(u.staffNote()), Instant.now());
+        t.triage(u.status(), NoteRedactor.redact(u.staffNote()), assignee, changeAssignee, Instant.now());
         kpis.refreshAfterCommit();
         return TicketRowDTO.of(t);
     }

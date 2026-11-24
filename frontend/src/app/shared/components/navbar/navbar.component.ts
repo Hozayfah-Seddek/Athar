@@ -44,6 +44,15 @@ import { AuthService } from '../../../core/services/auth.service';
             </li>
             <li>
               <a
+                routerLink="/directory"
+                routerLinkActive="bg-emerald-50 text-emerald-800"
+                class="rounded-lg px-3 py-2 transition hover:bg-slate-100"
+              >
+                دليل الأعضاء
+              </a>
+            </li>
+            <li>
+              <a
                 routerLink="/studio"
                 routerLinkActive="bg-emerald-50 text-emerald-800"
                 class="rounded-lg px-3 py-2 transition hover:bg-slate-100"

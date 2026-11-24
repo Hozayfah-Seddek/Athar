@@ -40,6 +40,37 @@ class MemberSuspensionTest {
     }
 
     @Test
+    void reinstatePendingReviewApplicantPreservesPendingReviewAndBlocksBypass() {
+        Member m = new Member();
+        m.setStatus(Member.Status.PENDING_REVIEW);
+        m.suspend();
+        assertThat(m.getStatus()).isEqualTo(Member.Status.SUSPENDED);
+        assertThat(m.getSuspendedFromStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+
+        m.reinstate(now);
+        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+        assertThat(m.getSuspendedFromStatus()).isNull();
+        assertThatThrownBy(() -> m.activate(now)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> m.renew(now)).isInstanceOf(IllegalStateException.class);
+
+        m.suspend();
+        m.reinstate(now);
+        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+    }
+
+    @Test
+    void reinstateApprovedPendingPaymentApplicantReturnsPendingPayment() {
+        Member m = new Member();
+        m.setStatus(Member.Status.PENDING_REVIEW);
+        m.approve();
+        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
+
+        m.suspend();
+        m.reinstate(now);
+        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
+    }
+
+    @Test
     void cannotSuspendTwiceOrReinstateActive() {
         Member m = new Member();
         m.activate(now);

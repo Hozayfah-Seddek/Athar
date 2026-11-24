@@ -10,9 +10,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import sa.cx.athar.config.SecurityConfig;
 import sa.cx.athar.dto.CESScoreDTO;
+import sa.cx.athar.dto.DirectoryEntryDTO;
 import sa.cx.athar.dto.OnboardingDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.service.CesService;
@@ -63,6 +65,8 @@ class PublicControllerTest {
 
     @MockitoBean
     private MembershipTierRepository tiers;
+    @MockitoBean
+    private MemberProfileRepository profiles;
     @MockitoBean
     private MembershipService membership;
     @MockitoBean
@@ -337,5 +341,24 @@ class PublicControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(ces);
+    }
+
+    @Test
+    void directory_returnsPublicOptedInEntriesWithoutPii() throws Exception {
+        when(profiles.findPublicDirectory(eq(Member.Role.MEMBER), any()))
+                .thenReturn(List.of(new DirectoryEntryDTO(
+                        "سارة العتيبي", "Sara Al-Otaibi", "سفير",
+                        "مستشارة تجربة العميل", List.of("رحلة العميل", "قياس الرضا"), true)));
+
+        String body = mvc.perform(get("/api/public/directory"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).contains("سارة العتيبي");
+        assertThat(body).contains("رحلة العميل");
+        assertThat(body).doesNotContain("email");
+        assertThat(body).doesNotContain("phone");
+        assertThat(body).doesNotContain("membershipNumber");
+        assertThat(body).doesNotContain("nationalId");
     }
 }

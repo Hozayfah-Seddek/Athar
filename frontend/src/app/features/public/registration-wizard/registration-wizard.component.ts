@@ -24,6 +24,7 @@ const DEFAULT_TIERS: Tier[] = [
       'بطاقة عضوية المنتسب، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audience: 'INDIVIDUAL',
   },
   {
     id: '00000000-0000-0000-0000-000000000002',
@@ -35,6 +36,7 @@ const DEFAULT_TIERS: Tier[] = [
       'بطاقة عضوية السفير، الانضمام إلى أنشطة الجمعية وفعالياتها الحصرية، خصومات وعروض من شركاء الجمعية، ترحيب شخصي على وسائل التواصل الاجتماعي والبريد الإلكتروني وبوابة الجمعية',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audience: 'INDIVIDUAL',
   },
   {
     id: '00000000-0000-0000-0000-000000000003',
@@ -46,6 +48,7 @@ const DEFAULT_TIERS: Tier[] = [
       'بطاقة عضوية الداعم، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية، الحق في حضور الجمعية العمومية والتصويت فيها',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audience: 'COMPANY',
   },
 ];
 
@@ -189,7 +192,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
                   name="accountType"
                   value="INDIVIDUAL"
                   [checked]="accountType() === 'INDIVIDUAL'"
-                  (change)="accountType.set('INDIVIDUAL')"
+                  (change)="setAccountType('INDIVIDUAL')"
                   class="accent-emerald-700"
                 />
                 <span>فرد (عضوية شخصية)</span>
@@ -205,7 +208,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
                   name="accountType"
                   value="COMPANY"
                   [checked]="accountType() === 'COMPANY'"
-                  (change)="accountType.set('COMPANY')"
+                  (change)="setAccountType('COMPANY')"
                   class="accent-emerald-700"
                 />
                 <span>شركة أو جهة</span>
@@ -714,12 +717,12 @@ export function isValidSaudiNationalId(raw: string): boolean {
 
           <fieldset [disabled]="submitting()" class="space-y-3">
             <legend class="mb-2 text-base font-bold text-slate-900">فئة العضوية السنوية</legend>
-            @if (tiers().length === 0) {
+            @if (filteredTiers().length === 0) {
               <div role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                 لا توجد فئات عضوية متاحة للتسجيل حالياً. يرجى المحاولة لاحقاً.
               </div>
             }
-            @for (tier of tiers(); track tier.code) {
+            @for (tier of filteredTiers(); track tier.code) {
               <label
                 class="block cursor-pointer rounded-xl border p-4 transition"
                 [class.border-emerald-700]="selectedTier() === tier.code"
@@ -810,9 +813,9 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 <dd class="font-bold text-emerald-800">
                   @if (selectedTierObj(); as tier) {
                     @if (tier.annualFeeHalalas === 0) {
-                      مجاناً (تفعيل فوري)
+                      مجاناً (تُفعّل بعد مراجعة وقبول الطلب)
                     } @else {
-                      {{ tier.annualFeeHalalas / 100 }} ر.س (الدفع عبر Tap)
+                      {{ tier.annualFeeHalalas / 100 }} ر.س (تُدفع بعد مراجعة وقبول الطلب)
                     }
                   } @else {
                     غير محددة
@@ -837,11 +840,9 @@ export function isValidSaudiNationalId(raw: string): boolean {
               class="flex-1 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
             >
               @if (submitting()) {
-                جاري تسجيل العضوية...
-              } @else if (selectedTierObj()?.annualFeeHalalas === 0) {
-                إتمام التسجيل وتفعيل العضوية
+                جاري إرسال الطلب...
               } @else {
-                إتمام التسجيل والمتابعة للدفع
+                إرسال طلب العضوية للمراجعة
               }
             </button>
           </div>
@@ -851,7 +852,55 @@ export function isValidSaudiNationalId(raw: string): boolean {
       <!-- Step 3: Confirmation / Tap Checkout Redirect -->
       @if (step() === 3 && result(); as res) {
         <div class="mt-6 space-y-5 rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
-          @if (safeCheckoutUrl(); as checkoutUrl) {
+          @if (res.status === 'PENDING_REVIEW') {
+            <div class="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-lg font-bold text-indigo-700"
+              >
+                ✓
+              </span>
+              <div>
+                <h2 #step3Heading tabindex="-1" class="text-xl font-bold text-slate-900">
+                  تم استلام طلبك وهو قيد المراجعة
+                </h2>
+                <p class="text-xs text-slate-600">
+                  تم استلام طلبك وهو الآن قيد المراجعة من فريق الجمعية. بعد القبول، سجّل دخولك لإتمام سداد الرسوم.
+                </p>
+              </div>
+            </div>
+
+            <dl class="grid gap-3 rounded-xl bg-indigo-50 p-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt class="text-slate-500">رقم العضوية</dt>
+                <dd class="mt-0.5 font-mono text-base font-bold text-slate-900" dir="ltr">
+                  {{ res.membershipNumber }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-slate-500">الفئة والحالة</dt>
+                <dd class="mt-0.5 font-bold text-indigo-900">
+                  {{ confirmedTier()?.nameAr }} — {{ statusLabel() }}
+                </dd>
+              </div>
+            </dl>
+
+            <div class="flex flex-wrap gap-3">
+              <a
+                routerLink="/login"
+                [queryParams]="{ returnUrl: '/member' }"
+                class="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800"
+              >
+                تسجيل الدخول لمتابعة الطلب
+              </a>
+              <a
+                routerLink="/tiers"
+                class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                العودة لفئات العضوية
+              </a>
+            </div>
+          } @else if (safeCheckoutUrl(); as checkoutUrl) {
             <h2 #step3Heading tabindex="-1" class="text-xl font-bold text-slate-900">
               جاري التحويل إلى بوابة الدفع...
             </h2>
@@ -1023,8 +1072,11 @@ export class RegistrationWizardComponent implements OnInit {
     `${this.firstNameAr().trim()} ${this.lastNameAr().trim()}`.trim(),
   );
 
+  protected readonly filteredTiers = computed<Tier[]>(() =>
+    this.tiers().filter((t) => t.audience === this.accountType()),
+  );
   protected readonly selectedTierObj = computed<Tier | undefined>(
-    () => this.tiers().find((t) => t.code === this.selectedTier()),
+    () => this.filteredTiers().find((t) => t.code === this.selectedTier()),
   );
   protected readonly confirmedTier = computed(() => this.submittedTier() ?? this.selectedTierObj());
   protected readonly safeCheckoutUrl = computed(() =>
@@ -1044,6 +1096,7 @@ export class RegistrationWizardComponent implements OnInit {
 
   protected readonly statusLabel = computed(() => {
     const st = this.result()?.status;
+    if (st === 'PENDING_REVIEW') return 'قيد المراجعة';
     if (st === 'ACTIVE') return 'نشطة';
     if (st === 'PENDING_PAYMENT') return 'بانتظار الدفع';
     return st ?? '';
@@ -1051,16 +1104,24 @@ export class RegistrationWizardComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const queryTier = this.route.snapshot.queryParamMap.get('tier');
-    this.selectedTier.set(this.resolveTierCode(this.tiers(), queryTier));
+    this.applyInitialTier(this.tiers(), queryTier);
     try {
       const list = await firstValueFrom(this.api.getPublicTiers());
       this.tiers.set(list);
-      const preferred = this.tierTouched ? this.selectedTier() : (queryTier ?? this.selectedTier());
-      this.selectedTier.set(this.resolveTierCode(list, preferred));
+      this.applyInitialTier(list, queryTier);
     } catch {
       this.tiers.set(DEFAULT_TIERS);
-      const preferred = this.tierTouched ? this.selectedTier() : (queryTier ?? this.selectedTier());
-      this.selectedTier.set(this.resolveTierCode(DEFAULT_TIERS, preferred));
+      this.applyInitialTier(DEFAULT_TIERS, queryTier);
+    }
+  }
+
+  protected setAccountType(type: AccountType): void {
+    if (this.submitting()) return;
+    this.tierTouched = true;
+    this.accountType.set(type);
+    const matching = this.filteredTiers();
+    if (!matching.some((t) => t.code === this.selectedTier())) {
+      this.selectedTier.set(matching[0]?.code ?? '');
     }
   }
 
@@ -1068,6 +1129,25 @@ export class RegistrationWizardComponent implements OnInit {
     if (this.submitting()) return;
     this.tierTouched = true;
     this.selectedTier.set(code);
+  }
+
+  private applyInitialTier(available: Tier[], queryTier: string | null): void {
+    const preferred = this.tierTouched ? this.selectedTier() : (queryTier ?? this.selectedTier());
+    const normalized = preferred?.trim().toUpperCase();
+    if (normalized) {
+      const match = available.find((t) => t.code.toUpperCase() === normalized);
+      if (match) {
+        if (!this.tierTouched && queryTier && match.code.toUpperCase() === queryTier.trim().toUpperCase()) {
+          this.accountType.set(match.audience);
+        }
+        if (match.audience === this.accountType()) {
+          this.selectedTier.set(match.code);
+          return;
+        }
+      }
+    }
+    const filtered = available.filter((t) => t.audience === this.accountType());
+    this.selectedTier.set(this.resolveTierCode(filtered, preferred));
   }
 
   private resolveTierCode(available: Tier[], preferred?: string | null): string {

@@ -120,4 +120,22 @@ class MemberStateMachineTest {
         assertThat(m.getStatus()).isEqualTo(Member.Status.EXPIRED);
         assertThat(m.getExpiresAt()).isEqualTo(previousExpiry);
     }
+
+    @Test
+    void approveMovesPendingReviewToPendingPayment_andRejectIsTerminal() {
+        Member applicant = new Member();
+        applicant.setStatus(Member.Status.PENDING_REVIEW);
+        applicant.approve();
+        assertThat(applicant.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
+        assertThatThrownBy(applicant::approve).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(applicant::reject).isInstanceOf(IllegalStateException.class);
+
+        Member toReject = new Member();
+        toReject.setStatus(Member.Status.PENDING_REVIEW);
+        toReject.reject();
+        assertThat(toReject.getStatus()).isEqualTo(Member.Status.REJECTED);
+        assertThatThrownBy(toReject::approve).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(toReject::suspend).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> toReject.activate(now)).isInstanceOf(IllegalStateException.class);
+    }
 }

@@ -13,6 +13,7 @@ export interface Tier {
   benefitsAr: string | null;
   status: TierStatus;
   visibility: TierVisibility;
+  audience: AccountType;
 }
 
 export interface TierUpdateRequest {
@@ -22,6 +23,23 @@ export interface TierUpdateRequest {
   benefitsAr: string | null;
   status: TierStatus;
   visibility: TierVisibility;
+  audience: AccountType;
+}
+
+export interface DirectoryEntry {
+  fullNameAr: string;
+  fullNameEn: string | null;
+  tierNameAr: string;
+  bioAr: string | null;
+  specialties: string[];
+  speakerAvailable: boolean;
+}
+
+export interface MemberProfile {
+  bioAr: string;
+  specialties: string[];
+  showInDirectory: boolean;
+  speakerAvailable: boolean;
 }
 
 export interface CompanyOnboardingInfo {

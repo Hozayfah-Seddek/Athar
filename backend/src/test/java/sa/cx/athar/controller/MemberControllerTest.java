@@ -12,7 +12,9 @@ import sa.cx.athar.config.SecurityConfig;
 import sa.cx.athar.dto.CESScoreDTO;
 import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.model.Member;
+import sa.cx.athar.model.MemberProfile;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.service.CesService;
 import sa.cx.athar.service.MembershipService;
@@ -23,6 +25,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -30,6 +34,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(MemberController.class)
@@ -41,6 +47,8 @@ class MemberControllerTest {
 
     @MockitoBean
     private MemberRepository members;
+    @MockitoBean
+    private MemberProfileRepository profiles;
     @MockitoBean
     private MembershipService membership;
     @MockitoBean
@@ -189,5 +197,53 @@ class MemberControllerTest {
 
         mvc.perform(post("/api/member/renew").with(csrf()))
                 .andExpect(status().isBadGateway());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void profile_getDefaultsAndPutUpsert_scopedToPrincipal() throws Exception {
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+        when(profiles.findById(MEMBER_ID)).thenReturn(Optional.empty());
+        when(profiles.save(any(MemberProfile.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mvc.perform(get("/api/member/profile"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.showInDirectory").value(false))
+                .andExpect(jsonPath("$.specialties").isEmpty());
+
+        mvc.perform(put("/api/member/profile")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "bioAr": "خبيرة تجربة العميل",
+                                  "specialties": ["تصميم الرحلة", "  "],
+                                  "showInDirectory": true,
+                                  "speakerAvailable": true
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/api/member/profile")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "bioAr": "خبيرة تجربة العميل",
+                                  "specialties": ["تصميم الرحلة", " تصميم الرحلة ", "قياس الرضا"],
+                                  "showInDirectory": true,
+                                  "speakerAvailable": true
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.showInDirectory").value(true))
+                .andExpect(jsonPath("$.speakerAvailable").value(true))
+                .andExpect(jsonPath("$.specialties[0]").value("تصميم الرحلة"))
+                .andExpect(jsonPath("$.specialties[1]").value("قياس الرضا"));
+
+        var captor = org.mockito.ArgumentCaptor.forClass(MemberProfile.class);
+        verify(profiles).save(captor.capture());
+        assertThat(captor.getValue().getMemberId()).isEqualTo(MEMBER_ID);
+        assertThat(captor.getValue().getSpecialties()).containsExactly("تصميم الرحلة", "قياس الرضا");
     }
 }

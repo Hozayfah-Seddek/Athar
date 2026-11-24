@@ -20,6 +20,7 @@ const MOCK_TIERS: Tier[] = [
     benefitsAr: 'نشرة شهرية، حضور الفعاليات العامة',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audience: 'INDIVIDUAL',
   },
   {
     id: '00000000-0000-0000-0000-000000000002',
@@ -30,6 +31,7 @@ const MOCK_TIERS: Tier[] = [
     benefitsAr: 'أولوية التسجيل في الورش، شارة سفير',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audience: 'INDIVIDUAL',
   },
   {
     id: '00000000-0000-0000-0000-000000000003',
@@ -40,6 +42,7 @@ const MOCK_TIERS: Tier[] = [
     benefitsAr: 'جميع مزايا السفير، ظهور في التقرير السنوي',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audience: 'COMPANY',
   },
 ];
 
@@ -198,6 +201,12 @@ describe('RegistrationWizardComponent', () => {
     const phoneHint = root.querySelector('#reg-phone-hint')!;
     const phoneInput = root.querySelector('#reg-phone')!;
     expect(phoneHint.compareDocumentPosition(phoneInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // ?tier=supporter selects COMPANY accountType automatically
+    setInputValue(root.querySelector('#reg-company-name') as HTMLInputElement, 'شركة الريادة');
+    setInputValue(root.querySelector('#reg-unified-number') as HTMLInputElement, '7001234567');
+    setInputValue(root.querySelector('#reg-rep-name') as HTMLInputElement, 'خالد الحربي');
+    setInputValue(root.querySelector('#reg-rep-mobile') as HTMLInputElement, '0559876543');
 
     advanceToStep2();
 
@@ -475,9 +484,40 @@ describe('RegistrationWizardComponent', () => {
 
     await setup('supporter', 'error');
     root = fixture.nativeElement as HTMLElement;
+    setInputValue(root.querySelector('#reg-company-name') as HTMLInputElement, 'شركة الريادة');
+    setInputValue(root.querySelector('#reg-unified-number') as HTMLInputElement, '7001234567');
+    setInputValue(root.querySelector('#reg-rep-name') as HTMLInputElement, 'خالد الحربي');
+    setInputValue(root.querySelector('#reg-rep-mobile') as HTMLInputElement, '0559876543');
     advanceToStep2();
     expect((root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement).value).toBe('SUPPORTER');
     expect(root.textContent).toContain('100000 ر.س');
+  });
+
+  it('displays PENDING_REVIEW confirmation step without redirecting to Tap', async () => {
+    await setup();
+    const root = fixture.nativeElement as HTMLElement;
+    const comp = fixture.componentInstance as unknown as { redirectToCheckout: (url: string) => void };
+    const redirectSpy = vi.spyOn(comp, 'redirectToCheckout').mockImplementation(() => {});
+
+    advanceToStep2();
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await flushMicrotasks();
+
+    httpMock.expectOne('/api/auth/me').flush({ authenticated: false, username: null, roles: [] });
+    await flushMicrotasks();
+
+    httpMock.expectOne('/api/public/onboarding').flush({
+      membershipNumber: 'ATH-00003333',
+      status: 'PENDING_REVIEW',
+      paymentReference: 'ref-review-1',
+      checkoutUrl: null,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(redirectSpy).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('ATH-00003333');
+    expect(root.textContent).toContain('قيد المراجعة');
   });
 
   it('reflects empty public tier catalog and blocks submission without default tier', async () => {
@@ -834,5 +874,97 @@ describe('RegistrationWizardComponent', () => {
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     expect(root.querySelector('input[name="tierCode"]')).toBeTruthy();
+  });
+
+  it('preserves manual accountType change against delayed ?tier= catalog response, while still applying ?tier= when untouched', async () => {
+    setXsrfCookie(null);
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RegistrationWizardComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({ tier: 'supporter' }),
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(RegistrationWizardComponent);
+    httpMock = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const delayedReq = httpMock.expectOne('/api/public/tiers');
+
+    // User switches account type to INDIVIDUAL before the delayed catalog response arrives
+    const individualRadio = root.querySelector('input[type="radio"][name="accountType"][value="INDIVIDUAL"]') as HTMLInputElement;
+    individualRadio.click();
+    individualRadio.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    delayedReq.flush(MOCK_TIERS);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(
+      (root.querySelector('input[type="radio"][name="accountType"][value="INDIVIDUAL"]') as HTMLInputElement).checked,
+    ).toBe(true);
+    advanceToStep2();
+    const selectedRadio = root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement;
+    expect(selectedRadio.value).toBe('AFFILIATE');
+    expect(selectedRadio.value).not.toBe('SUPPORTER');
+
+    // When neither accountType nor tier was touched, delayed ?tier= still switches accountType automatically
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RegistrationWizardComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({ tier: 'CUSTOM_CORP' }),
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(RegistrationWizardComponent);
+    httpMock = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    const delayedCustomReq = httpMock.expectOne('/api/public/tiers');
+    delayedCustomReq.flush([
+      ...MOCK_TIERS,
+      {
+        id: '00000000-0000-0000-0000-000000000004',
+        code: 'CUSTOM_CORP',
+        nameAr: 'شركة مخصصة',
+        nameEn: 'Custom Corp',
+        annualFeeHalalas: 50000,
+        benefitsAr: 'مزايا مخصصة',
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+        audience: 'COMPANY',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const root2 = fixture.nativeElement as HTMLElement;
+    expect(
+      (root2.querySelector('input[type="radio"][name="accountType"][value="COMPANY"]') as HTMLInputElement).checked,
+    ).toBe(true);
   });
 });
