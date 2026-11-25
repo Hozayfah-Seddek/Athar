@@ -7,14 +7,12 @@ COPY frontend/ ./
 RUN CI=true npx ng build --configuration production
 
 # Stage 2: Package Spring Boot 4 JAR (Java 25) with embedded SPA static assets
-FROM eclipse-temurin:25-jdk AS backend-build
+FROM maven:3.9-eclipse-temurin-25 AS backend-build
 WORKDIR /backend
-COPY backend/.mvn ./.mvn
-COPY backend/mvnw backend/pom.xml ./
-RUN chmod +x ./mvnw
+COPY backend/pom.xml ./
 COPY backend/src ./src
 COPY --from=frontend-build /frontend/dist/athar/browser/ ./src/main/resources/static/
-RUN ./mvnw -DskipTests package
+RUN mvn -B -DskipTests package
 
 # Stage 3: Minimal JRE 25 runtime
 FROM eclipse-temurin:25-jre
