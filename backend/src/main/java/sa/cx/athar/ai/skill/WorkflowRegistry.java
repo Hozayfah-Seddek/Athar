@@ -72,14 +72,14 @@ public class WorkflowRegistry {
                 CONCEPT_ONBOARDING, new ConceptWorkflow(
                         CONCEPT_ONBOARDING,
                         new WorkflowStep(CONCEPT_ONBOARDING, "nav.member", "/member",
-                                "بعد إكمال التسجيل وسداد الرسوم، الخطوة التالية هي التوجه إلى **لوحة تحكم العضو** واستعراض البطاقة الرقمية.",
-                                "After completing registration and payment, the next step is accessing the **Member Dashboard** to view your digital card."),
+                                "بعد إرسال طلبك يراجعه فريق الجمعية، وعند القبول يظهر لك زر **إتمام السداد** في **لوحة تحكم العضو**، وبعد السداد تُصدر بطاقتك الرقمية.",
+                                "After you apply, association staff review your application. Once approved, a **Complete payment** button appears in your **Member Dashboard**, and your digital card is issued after payment."),
                         new WorkflowStep(CONCEPT_ONBOARDING, "nav.tiers", "/tiers",
                                 "قبل تقديم طلب الانتساب، يُنصح بالاطلاع على **مقارنة فئات العضوية والمزايا** لاختيار الفئة المناسبة.",
                                 "Before applying, review the **Tier Comparison & Benefits** to choose the right membership category."),
                         new WorkflowStep(CONCEPT_ONBOARDING, "nav.register", "/register",
-                                "للانضمام إلى الجمعية، قم بتعبئة بياناتك ورفع المستندات عبر **نموذج الانتساب والتسجيل**.",
-                                "To join the association, fill in your information via the **Registration Wizard**.")
+                                "للانضمام إلى الجمعية، قم بتعبئة بياناتك عبر **نموذج الانتساب والتسجيل**، وسيراجع فريق الجمعية طلبك قبل فتح السداد.",
+                                "To join the association, fill in your information via the **Registration Wizard**; staff review your application before payment opens.")
                 ),
                 CONCEPT_RENEWAL, new ConceptWorkflow(
                         CONCEPT_RENEWAL,
