@@ -1,20 +1,38 @@
-import { Component, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MemberDashboard } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
+import { date, MEMBER_STATUS } from '../../admin/admin-format';
+import { MemberStatus } from '../../admin/admin.models';
+import { LinkedinCardStudioComponent } from '../../../shared/components/linkedin-card-studio/linkedin-card-studio.component';
+import { encodeQr } from '../../../shared/components/linkedin-card-studio/qr-matrix';
+
+/** Modules of white space around the code, required by QR readers. */
+const QR_QUIET = 4;
+
+const BADGES: Record<string, { label: string; hint: string }> = {
+  WELCOME: { label: 'شارة الترحيب', hint: 'عند الانضمام لأول مرة' },
+  ACTIVE_PARTICIPANT: { label: 'مشارك نشط', hint: 'حضور 5 فعاليات أو أكثر' },
+  VOLUNTEER: { label: 'متطوع', hint: 'المشاركة في نشاط تطوعي' },
+  VOICE_OF_CUSTOMER: { label: 'صوت العميل', hint: 'تقييم تجربة الخدمة' },
+};
+
+const CES_MIN_LABEL = 'صعب جداً';
+const CES_MAX_LABEL = 'سهل جداً';
 
 @Component({
   selector: 'athar-member-dashboard',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, LinkedinCardStudioComponent],
   template: `
     <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 class="text-3xl font-bold text-slate-900">لوحة العضو</h1>
-          <p class="mt-1 text-sm text-slate-600">بطاقة العضوية، النقاط التطوعية، وتجديد الاشتراك.</p>
+          <p class="mt-1 text-sm text-slate-600">بطاقة العضوية، نقاط الأثر، وتجديد الاشتراك.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button
@@ -24,34 +42,45 @@ import { ApiService } from '../../../core/services/api.service';
           >
             تقييم تجربة الخدمة (CES 1–7)
           </button>
-          <a
-            routerLink="/studio"
-            class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"
+          <button
+            type="button"
+            (click)="openCardDialog()"
+            [disabled]="!dashboard()"
+            class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             بطاقة لينكدإن
-          </a>
+          </button>
         </div>
       </div>
 
-      @if (notice()) {
-        <div role="status" class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">
-          {{ notice() }}
+      @if (notice(); as n) {
+        <div
+          [attr.role]="n.kind === 'error' ? 'alert' : 'status'"
+          class="mt-4 rounded-xl p-3 text-sm font-medium ring-1"
+          [class]="n.kind === 'error' ? 'bg-red-50 text-red-800 ring-red-200' : 'bg-emerald-50 text-emerald-900 ring-emerald-200'"
+        >
+          {{ n.text }}
         </div>
       }
 
       @if (dashboard(); as d) {
         <div class="mt-8 grid gap-6 md:grid-cols-3">
           <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:col-span-2">
-            <div class="flex items-start justify-between gap-4">
+            <div class="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 class="text-xl font-bold text-slate-900">{{ d.fullNameAr }}</h2>
                 @if (d.fullNameEn) {
                   <p class="text-sm text-slate-500" dir="ltr">{{ d.fullNameEn }}</p>
                 }
               </div>
-              <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                {{ d.tierNameAr }} — {{ d.status }}
-              </span>
+              <div class="flex flex-wrap gap-2">
+                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-800">
+                  {{ d.tierNameAr }}
+                </span>
+                <span class="rounded-full px-3 py-1 text-xs font-bold" [class]="statusBadge().tone">
+                  {{ statusBadge().label }}
+                </span>
+              </div>
             </div>
 
             <dl class="mt-6 grid gap-4 sm:grid-cols-3">
@@ -60,33 +89,34 @@ import { ApiService } from '../../../core/services/api.service';
                 <dd class="mt-1 font-mono text-base font-bold text-slate-900" dir="ltr">{{ d.membershipNumber }}</dd>
               </div>
               <div class="rounded-xl bg-slate-50 p-4">
-                <dt class="text-xs text-slate-500">رصيد النقاط</dt>
+                <dt class="text-xs text-slate-500">نقاط الأثر</dt>
                 <dd class="mt-1 text-2xl font-extrabold text-emerald-700">{{ d.points }}</dd>
               </div>
               <div class="rounded-xl bg-slate-50 p-4">
-                <dt class="text-xs text-slate-500">تاريخ الانتهاء</dt>
-                <dd class="mt-1 text-sm font-semibold text-slate-800" dir="ltr">
-                  {{ d.expiresAt ? d.expiresAt.slice(0, 10) : '—' }}
-                </dd>
+                <dt class="text-xs text-slate-500">تاريخ الانتهاء (بتوقيت الرياض)</dt>
+                <dd class="mt-1 text-sm font-semibold text-slate-800">{{ expiry() }}</dd>
               </div>
             </dl>
 
             <div class="mt-6">
-              <h3 class="text-sm font-bold text-slate-800">الشارات المكتسبة</h3>
+              <h3 class="text-sm font-bold text-slate-800">شارات العضوية</h3>
               @if (d.badges.length === 0) {
                 <p class="mt-2 text-xs text-slate-500">لم تُكتسب شارات بعد. شارك في الفعاليات لجمع النقاط والشارات.</p>
               } @else {
                 <ul class="mt-2 flex flex-wrap gap-2">
                   @for (badge of d.badges; track badge) {
-                    <li class="rounded-lg bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-200">
-                      {{ badge }}
+                    <li
+                      class="rounded-lg bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-200"
+                      [title]="badgeInfo(badge).hint"
+                    >
+                      {{ badgeInfo(badge).label }}
                     </li>
                   }
                 </ul>
               }
             </div>
 
-            <div class="mt-6">
+            <div class="mt-6 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 (click)="renew()"
@@ -95,39 +125,77 @@ import { ApiService } from '../../../core/services/api.service';
               >
                 {{ renewing() ? 'جاري التجديد...' : 'تجديد العضوية لسنة إضافية' }}
               </button>
+              <a routerLink="/checkin" class="text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline">
+                تسجيل حضور فعالية
+              </a>
             </div>
           </article>
 
           <aside class="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <h2 class="text-sm font-bold text-slate-800">رمز التحقق السريع (QR)</h2>
-            <svg
-              viewBox="0 0 120 120"
-              role="img"
-              [attr.aria-label]="'رمز التحقق للعضوية ' + d.membershipNumber"
-              class="my-4 h-36 w-36 rounded-xl border border-slate-200 bg-white p-2"
-            >
-              <rect x="8" y="8" width="32" height="32" fill="#0f172a" />
-              <rect x="14" y="14" width="20" height="20" fill="#ffffff" />
-              <rect x="19" y="19" width="10" height="10" fill="#047857" />
-              <rect x="80" y="8" width="32" height="32" fill="#0f172a" />
-              <rect x="86" y="14" width="20" height="20" fill="#ffffff" />
-              <rect x="91" y="19" width="10" height="10" fill="#047857" />
-              <rect x="8" y="80" width="32" height="32" fill="#0f172a" />
-              <rect x="14" y="86" width="20" height="20" fill="#ffffff" />
-              <rect x="19" y="91" width="10" height="10" fill="#047857" />
-              <rect x="52" y="16" width="16" height="16" fill="#0f172a" />
-              <rect x="52" y="52" width="20" height="20" fill="#047857" />
-              <rect x="84" y="56" width="24" height="12" fill="#0f172a" />
-              <rect x="56" y="84" width="16" height="24" fill="#0f172a" />
-              <rect x="84" y="84" width="24" height="24" fill="#047857" />
-            </svg>
+            <h2 class="text-sm font-bold text-slate-800">رمز التحقق من العضوية (QR)</h2>
+            @if (qr(); as q) {
+              <svg
+                [attr.viewBox]="'0 0 ' + q.view + ' ' + q.view"
+                role="img"
+                [attr.aria-label]="'رمز التحقق للعضوية ' + d.membershipNumber"
+                shape-rendering="crispEdges"
+                class="my-4 h-40 w-40 rounded-xl border border-slate-200 bg-white"
+              >
+                <rect [attr.width]="q.view" [attr.height]="q.view" fill="#ffffff" />
+                <path [attr.d]="q.path" fill="#0f172a" />
+              </svg>
+            } @else {
+              <p class="my-4 text-xs text-slate-500">تعذر إنشاء الرمز.</p>
+            }
             <p class="font-mono text-sm font-bold text-slate-900" dir="ltr">{{ d.membershipNumber }}</p>
-            <p class="mt-1 text-xs text-slate-500">أبرز هذا الرمز عند بوابة الفعالية لتسجيل حضورك.</p>
+            <p class="mt-1 text-xs leading-relaxed text-slate-500">
+              يستخدمه موظفو الجمعية أو المساعد الذكي للتحقق من عضويتك. لتسجيل حضور فعالية، امسح الرمز المعروض عند بوابتها.
+            </p>
           </aside>
         </div>
-      } @else if (!loading()) {
-        <p class="mt-8 text-sm text-slate-600">تعذر تحميل بيانات العضو.</p>
+      } @else if (loading()) {
+        <p class="mt-8 text-sm text-slate-600" role="status">جاري تحميل بيانات العضو...</p>
+      } @else {
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <p class="text-sm text-slate-600">تعذر تحميل بيانات العضو.</p>
+          <button
+            type="button"
+            (click)="load()"
+            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
       }
+
+      <dialog
+        #cardDialog
+        closedby="any"
+        aria-label="بطاقة لينكدإن"
+        class="m-auto w-full max-w-6xl rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl"
+        (close)="cardOpen.set(false)"
+      >
+        <div class="flex justify-end p-4 pb-0">
+          <button
+            type="button"
+            (click)="cardDialog.close()"
+            aria-label="إغلاق نافذة البطاقة"
+            class="rounded-lg border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            إغلاق
+          </button>
+        </div>
+        @if (cardOpen() && dashboard(); as d) {
+          <athar-linkedin-card-studio
+            [membershipNumber]="d.membershipNumber"
+            [tierCode]="d.tierCode"
+            [tierNameAr]="d.tierNameAr"
+            [fullNameAr]="d.fullNameAr"
+            [fullNameEn]="d.fullNameEn"
+            headlineAr=""
+          />
+        }
+      </dialog>
 
       <dialog
         #cesDialog
@@ -136,7 +204,7 @@ import { ApiService } from '../../../core/services/api.service';
         class="m-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
       >
         <div class="flex items-center justify-between gap-4">
-          <h2 id="ces-dialog-title" class="text-xl font-bold text-slate-900">تقييم سهولة التجربة (CES 1–7)</h2>
+          <h2 id="ces-dialog-title" class="text-xl font-bold text-slate-900">مؤشر جهد العميل (CES)</h2>
           <button
             type="button"
             (click)="cesDialog.close()"
@@ -150,14 +218,15 @@ import { ApiService } from '../../../core/services/api.service';
         <form (submit)="submitCes($event)" class="mt-5 space-y-5">
           <fieldset class="space-y-2">
             <legend class="mb-2 text-sm font-semibold text-slate-800">
-              ما مدى سهولة استخدام بوابة العضوية اليوم؟ (1 = صعب جداً، 7 = سهل جداً)
+              ما مدى سهولة استخدام بوابة العضوية اليوم؟
             </legend>
             <div class="grid grid-cols-7 gap-2">
-              @for (n of [1, 2, 3, 4, 5, 6, 7]; track n) {
+              @for (n of cesScale; track n) {
                 <label
                   class="flex cursor-pointer flex-col items-center rounded-xl border py-2.5 text-sm font-bold transition"
                   [class.border-emerald-700]="cesScore() === n"
                   [class.bg-emerald-50]="cesScore() === n"
+                  [class.border-slate-200]="cesScore() !== n"
                 >
                   <input
                     type="radio"
@@ -165,11 +234,16 @@ import { ApiService } from '../../../core/services/api.service';
                     [value]="n"
                     [checked]="cesScore() === n"
                     (change)="cesScore.set(n)"
+                    [attr.aria-label]="cesAriaLabel(n)"
                     class="mb-1 accent-emerald-700"
                   />
-                  <span>{{ n }}</span>
+                  <span aria-hidden="true">{{ n }}</span>
                 </label>
               }
+            </div>
+            <div class="flex justify-between text-xs font-semibold text-slate-600" aria-hidden="true">
+              <span>1 = {{ cesMinLabel }}</span>
+              <span>7 = {{ cesMaxLabel }}</span>
             </div>
           </fieldset>
 
@@ -179,10 +253,16 @@ import { ApiService } from '../../../core/services/api.service';
               id="ces-comment"
               name="comment"
               rows="3"
+              maxlength="1000"
               [(ngModel)]="cesComment"
               class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
             ></textarea>
+            <p class="mt-1 text-xs text-slate-500">لا تكتب أرقام هواتف أو بيانات شخصية في الملاحظات.</p>
           </div>
+
+          @if (cesError()) {
+            <p role="alert" class="rounded-lg bg-red-50 p-2 text-sm text-red-800">{{ cesError() }}</p>
+          }
 
           <div class="flex justify-end gap-2">
             <button
@@ -194,9 +274,10 @@ import { ApiService } from '../../../core/services/api.service';
             </button>
             <button
               type="submit"
-              class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800"
+              [disabled]="cesSubmitting()"
+              class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
             >
-              إرسال التقييم
+              {{ cesSubmitting() ? 'جاري الإرسال...' : 'إرسال التقييم' }}
             </button>
           </div>
         </form>
@@ -207,33 +288,86 @@ import { ApiService } from '../../../core/services/api.service';
 export class MemberDashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly cesDialog = viewChild<ElementRef<HTMLDialogElement>>('cesDialog');
+  private readonly cardDialog = viewChild<ElementRef<HTMLDialogElement>>('cardDialog');
+
+  protected readonly cesScale = [1, 2, 3, 4, 5, 6, 7];
+  protected readonly cesMinLabel = CES_MIN_LABEL;
+  protected readonly cesMaxLabel = CES_MAX_LABEL;
 
   protected readonly loading = signal(true);
   protected readonly renewing = signal(false);
   protected readonly dashboard = signal<MemberDashboard | null>(null);
-  protected readonly notice = signal<string | null>(null);
+  protected readonly notice = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  protected readonly cardOpen = signal(false);
   protected readonly cesScore = signal(7);
+  protected readonly cesSubmitting = signal(false);
+  protected readonly cesError = signal<string | null>(null);
   protected cesComment = '';
+
+  protected readonly statusBadge = computed(() => {
+    const status = this.dashboard()?.status;
+    return (status && MEMBER_STATUS[status as MemberStatus]) || { label: status ?? '—', tone: 'bg-slate-100 text-slate-700' };
+  });
+
+  protected readonly expiry = computed(() => date(this.dashboard()?.expiresAt));
+
+  /** Real QR of the canonical membership number (same payload staff and the AI assistant verify). */
+  protected readonly qr = computed(() => {
+    const number = this.dashboard()?.membershipNumber;
+    if (!number) return null;
+    try {
+      const { size, modules } = encodeQr(number);
+      let path = '';
+      modules.forEach((row, r) =>
+        row.forEach((dark, c) => {
+          if (dark) path += `M${c + QR_QUIET} ${r + QR_QUIET}h1v1h-1z`;
+        }),
+      );
+      return { view: size + QR_QUIET * 2, path };
+    } catch {
+      return null;
+    }
+  });
 
   async ngOnInit(): Promise<void> {
     await this.load();
   }
 
-  private async load(): Promise<void> {
+  protected async load(): Promise<void> {
     this.loading.set(true);
     try {
       this.dashboard.set(await firstValueFrom(this.api.getMemberDashboard()));
+    } catch {
+      this.dashboard.set(null);
     } finally {
       this.loading.set(false);
     }
   }
 
+  protected badgeInfo(code: string): { label: string; hint: string } {
+    return BADGES[code] ?? { label: code, hint: '' };
+  }
+
+  protected cesAriaLabel(n: number): string {
+    if (n === 1) return `1 (${CES_MIN_LABEL})`;
+    if (n === 7) return `7 (${CES_MAX_LABEL})`;
+    return String(n);
+  }
+
+  protected openCardDialog(): void {
+    this.cardOpen.set(true);
+    this.cardDialog()?.nativeElement.showModal();
+  }
+
   protected openCesDialog(): void {
+    this.cesError.set(null);
     this.cesDialog()?.nativeElement.showModal();
   }
 
   protected async renew(): Promise<void> {
+    if (this.renewing()) return;
     this.renewing.set(true);
+    this.notice.set(null);
     try {
       const res = await firstValueFrom(this.api.renewMembership());
       if (res?.checkoutUrl) {
@@ -241,7 +375,9 @@ export class MemberDashboardComponent implements OnInit {
         return;
       }
       await this.load();
-      this.notice.set('تم تجديد العضوية بنجاح لسنة إضافية.');
+      this.notice.set({ kind: 'ok', text: 'تم تجديد العضوية بنجاح لسنة إضافية.' });
+    } catch (err) {
+      this.notice.set({ kind: 'error', text: this.errorText(err, 'تعذر تجديد العضوية الآن، حاول مرة أخرى.') });
     } finally {
       this.renewing.set(false);
     }
@@ -249,16 +385,34 @@ export class MemberDashboardComponent implements OnInit {
 
   protected async submitCes(event: Event): Promise<void> {
     event.preventDefault();
-    await firstValueFrom(
-      this.api.submitMemberCes({
-        touchpoint: 'MEMBER_PORTAL',
-        score: this.cesScore(),
-        comment: this.cesComment.trim() || undefined,
-      }),
-    );
-    this.cesComment = '';
-    this.cesDialog()?.nativeElement.close();
-    await this.load();
-    this.notice.set('شكراً لتقييمك! تم تسجيل 5 نقاط إضافية في رصيدك.');
+    if (this.cesSubmitting()) return;
+    this.cesSubmitting.set(true);
+    this.cesError.set(null);
+    try {
+      await firstValueFrom(
+        this.api.submitMemberCes({
+          touchpoint: 'MEMBER_PORTAL',
+          score: this.cesScore(),
+          comment: this.cesComment.trim() || undefined,
+        }),
+      );
+      this.cesComment = '';
+      this.cesDialog()?.nativeElement.close();
+      await this.load();
+      this.notice.set({ kind: 'ok', text: 'شكراً لتقييمك! 🎉 أُضيفت +5 نقاط إلى رصيدك.' });
+    } catch (err) {
+      this.cesError.set(this.errorText(err, 'تعذر إرسال التقييم، حاول مرة أخرى.'));
+    } finally {
+      this.cesSubmitting.set(false);
+    }
+  }
+
+  private errorText(err: unknown, fallback: string): string {
+    if (err instanceof HttpErrorResponse) {
+      if (err.status === 401) return 'انتهت الجلسة، سجّل الدخول مرة أخرى.';
+      if (err.status === 409) return 'لا يمكن تنفيذ هذا الإجراء في حالة عضويتك الحالية. تواصل مع الجمعية للمساعدة.';
+      if (err.status === 429) return 'محاولات كثيرة، انتظر قليلاً ثم حاول مرة أخرى.';
+    }
+    return fallback;
   }
 }
