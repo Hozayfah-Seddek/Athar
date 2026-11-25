@@ -39,6 +39,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -256,11 +258,13 @@ class MembershipExpiryIntegrationTest {
             membershipService.renew(id);
         };
 
-        CompletableFuture<Void> f1 = CompletableFuture.runAsync(task);
-        CompletableFuture<Void> f2 = CompletableFuture.runAsync(task);
-        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
-        start.countDown();
-        CompletableFuture.allOf(f1, f2).get(10, TimeUnit.SECONDS);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            CompletableFuture<Void> f1 = CompletableFuture.runAsync(task, pool);
+            CompletableFuture<Void> f2 = CompletableFuture.runAsync(task, pool);
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            CompletableFuture.allOf(f1, f2).get(10, TimeUnit.SECONDS);
+        }
 
         Member reloaded = txTemplate.execute(tx -> members.findById(id).orElseThrow());
         assertThat(reloaded.getStatus()).isEqualTo(Member.Status.ACTIVE);
