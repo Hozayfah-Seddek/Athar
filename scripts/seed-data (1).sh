@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PGHOST="${PGHOST:-localhost}"
+PGPORT="${PGPORT:-5433}"
+PGUSER="${PGUSER:-athar}"
+PGDATABASE="${PGDATABASE:-athar}"
+
+run_psql() {
+  if command -v docker >/dev/null 2>&1 && docker compose -f "$ROOT_DIR/docker-compose.yml" ps --status running db 2>/dev/null | grep -q db; then
+    docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T db psql -U "$PGUSER" -d "$PGDATABASE"
+  elif command -v psql >/dev/null 2>&1; then
+    psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE"
+  else
+    echo "Neither running Docker 'db' container nor local 'psql' was found." >&2
+    exit 1
+  fi
+}
+
+echo "[seed] Inserting demo organizations, members, directory profiles, badges, activities, CES pulses, and tickets into $PGDATABASE..."
+
+run_psql <<'SQL'
+-- All data below is synthetic demo data (fictional names, test IDs, test phones). Never use real PII.
+-- Demo passwords use {noop}, accepted by DelegatingPasswordEncoder (dev/demo only).
+
+-- 1. Organizations for company (SUPPORTER) accounts
+INSERT INTO organization (company_name, unified_number, representative_name, representative_mobile)
+VALUES
+    ('شركة الأفق للحلول', '7001112223', 'ماجد الزهراني', '+966555678901'),
+    ('شركة الريادة لتجربة العميل', '7001234567', 'هند العنزي', '+966559876543'),
+    ('مجموعة الخليج للخدمات', '7002223334', 'سعود الشمري', '+966553334455')
+ON CONFLICT (unified_number) DO NOTHING;
+
+-- 2. Demo members: staff, individuals, companies, and applicants across all lifecycle statuses
+INSERT INTO member (
+    membership_number, first_name_ar, last_name_ar, full_name_ar,
+    first_name_en, last_name_en, full_name_en,
+    national_id, birth_date, gender, email, phone, is_mobile_verified, password_hash,
+    role, tier_id, status, account_type, organization_id,
+    agreed_privacy, agreed_terms, newsletter_opt_in,
+    payment_reference, qr_token, points, joined_at, expires_at
+)
+SELECT
+    v.membership_number, v.first_ar, v.last_ar, v.full_ar,
+    v.first_en, v.last_en, v.full_en,
+    v.national_id, v.birth_date::date, v.gender, v.email, v.phone, v.mobile_verified, '{noop}Athar2026!',
+    v.role, t.id, v.status, v.account_type, o.id,
+    TRUE, TRUE, v.newsletter,
+    v.pay_ref, v.qr_token, v.points,
+    now() - make_interval(days => v.joined_days_ago),
+    now() + make_interval(days => v.expires_in_days)
+FROM (VALUES
+    -- membership_number, first_ar, last_ar, full_ar, first_en, last_en, full_en, national_id, birth_date, gender, email, phone, mobile_verified, role, tier_code, status, account_type, unified_number, newsletter, pay_ref, qr_token, points, joined_days_ago, expires_in_days
+    ('ATH-00000001', 'مشرف', 'عمليات أثر', 'مشرف عمليات أثر', 'Athar', 'Operations Staff', 'Athar Operations Staff', '1012345672', '1988-05-14', 'MALE', 'staff@athar.cx.sa', '+966500000001', TRUE, 'STAFF', 'AFFILIATE', 'ACTIVE', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-staff-001', 'qr-seed-staff-001', 0, 90, 275),
+    ('ATH-00001001', 'سارة', 'العتيبي', 'سارة محمد العتيبي', 'Sara', 'Al-Otaibi', 'Sara Al-Otaibi', '1023456781', '1994-09-21', 'FEMALE', 'member@athar.cx.sa', '+966551234567', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-001', 'qr-seed-member-001', 145, 30, 335),
+    ('ATH-00001002', 'نورة', 'الشهري', 'نورة سعد الشهري', 'Noura', 'Al-Shehri', 'Noura Al-Shehri', '1034567899', '1991-03-12', 'FEMALE', 'noura@athar.cx.sa', '+966552345678', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-002', 'qr-seed-member-002', 210, 60, 305),
+    ('ATH-00001003', 'فهد', 'الدوسري', 'فهد ناصر الدوسري', 'Fahad', 'Al-Dosari', 'Fahad Al-Dosari', '1045678909', '1990-11-02', 'MALE', 'fahad@athar.cx.sa', '+966553456789', TRUE, 'MEMBER', 'AMBASSADOR', 'PENDING_PAYMENT', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-member-003', 'qr-seed-member-003', 0, NULL, NULL),
+    ('ATH-00001004', 'ريم', 'الحربي', 'ريم خالد الحربي', 'Reem', 'Al-Harbi', 'Reem Al-Harbi', '1056789017', '1996-01-25', 'FEMALE', 'reem@athar.cx.sa', '+966554567890', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-004', 'qr-seed-member-004', 320, 120, 245),
+    ('ATH-00001005', 'ماجد', 'الزهراني', 'ماجد يوسف الزهراني', 'Majed', 'Al-Zahrani', 'Majed Al-Zahrani', '1067890127', '1987-06-17', 'MALE', 'majed@athar.cx.sa', '+966555678901', TRUE, 'MEMBER', 'SUPPORTER', 'ACTIVE', 'COMPANY', '7001112223', FALSE, 'seed-pay-member-005', 'qr-seed-member-005', 40, 45, 320),
+    ('ATH-00001006', 'لمى', 'السبيعي', 'لمى عبدالعزيز السبيعي', 'Lama', 'Al-Subaie', 'Lama Al-Subaie', '1078901236', '1992-08-30', 'FEMALE', 'lama@athar.cx.sa', '+966556789012', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-006', 'qr-seed-member-006', 275, 150, 215),
+    ('ATH-00001007', 'عبدالله', 'القحطاني', 'عبدالله فيصل القحطاني', 'Abdullah', 'Al-Qahtani', 'Abdullah Al-Qahtani', '1089012346', '1989-04-09', 'MALE', 'abdullah@athar.cx.sa', '+966557890123', TRUE, 'MEMBER', 'AMBASSADOR', 'GRACE_PERIOD', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-007', 'qr-seed-member-007', 120, 370, -5),
+    ('ATH-00001008', 'حصة', 'المطيري', 'حصة عبدالرحمن المطيري', 'Hessa', 'Al-Mutairi', 'Hessa Al-Mutairi', '1090123454', '1995-12-03', 'FEMALE', 'hessa@athar.cx.sa', '+966558901234', TRUE, 'MEMBER', 'AFFILIATE', 'EXPIRED', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-member-008', 'qr-seed-member-008', 60, 420, -55),
+    ('ATH-00001009', 'تركي', 'الغامدي', 'تركي بدر الغامدي', 'Turki', 'Al-Ghamdi', 'Turki Al-Ghamdi', '1101234563', '1993-02-19', 'MALE', 'turki@athar.cx.sa', '+966559012345', TRUE, 'MEMBER', 'AFFILIATE', 'SUSPENDED', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-member-009', 'qr-seed-member-009', 25, 200, 165),
+    ('ATH-00001010', 'هند', 'العنزي', 'هند صالح العنزي', 'Hind', 'Al-Anazi', 'Hind Al-Anazi', '1112345671', '1985-10-08', 'FEMALE', 'company.demo@athar.cx.sa', '+966552223344', TRUE, 'MEMBER', 'SUPPORTER', 'ACTIVE', 'COMPANY', '7001234567', TRUE, 'seed-pay-corp-010', 'qr-seed-corp-010', 90, 20, 345),
+    ('ATH-00001011', 'سعود', 'الشمري', 'سعود محمد الشمري', 'Saud', 'Al-Shammari', 'Saud Al-Shammari', '1123456780', '1984-07-22', 'MALE', 'company.pending@athar.cx.sa', '+966553334455', TRUE, 'MEMBER', 'SUPPORTER', 'PENDING_PAYMENT', 'COMPANY', '7002223334', FALSE, 'seed-pay-corp-011', 'qr-seed-corp-011', 0, NULL, NULL),
+    ('ATH-00001012', 'خالد', 'الدوسري', 'خالد عمر الدوسري', 'Khaled', 'Al-Dosari', 'Khaled Al-Dosari', '1134567898', '1993-07-08', 'MALE', 'applicant.review@athar.cx.sa', '+966554445566', FALSE, 'MEMBER', 'AFFILIATE', 'PENDING_REVIEW', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-rev-012', 'qr-seed-rev-012', 0, NULL, NULL),
+    ('ATH-00001013', 'مها', 'البقمي', 'مها أحمد البقمي', 'Maha', 'Al-Buqami', 'Maha Al-Buqami', '1145678908', '1998-05-11', 'FEMALE', 'applicant.review2@athar.cx.sa', '+966555556677', FALSE, 'MEMBER', 'AFFILIATE', 'PENDING_REVIEW', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-rev-013', 'qr-seed-rev-013', 0, NULL, NULL)
+) AS v(
+    membership_number, first_ar, last_ar, full_ar, first_en, last_en, full_en,
+    national_id, birth_date, gender, email, phone, mobile_verified,
+    role, tier_code, status, account_type, unified_number, newsletter,
+    pay_ref, qr_token, points, joined_days_ago, expires_in_days
+)
+JOIN membership_tier t ON t.code = v.tier_code
+LEFT JOIN organization o ON o.unified_number = v.unified_number
+ON CONFLICT (email) DO NOTHING;
+
+-- 3. Badges
+INSERT INTO member_badge (member_id, badge)
+SELECT m.id, b.badge
+FROM member m
+JOIN (VALUES
+    ('member@athar.cx.sa', 'WELCOME'),
+    ('member@athar.cx.sa', 'VOLUNTEER'),
+    ('member@athar.cx.sa', 'VOICE_OF_CUSTOMER'),
+    ('noura@athar.cx.sa', 'WELCOME'),
+    ('noura@athar.cx.sa', 'VOICE_OF_CUSTOMER'),
+    ('reem@athar.cx.sa', 'WELCOME'),
+    ('reem@athar.cx.sa', 'VOLUNTEER'),
+    ('majed@athar.cx.sa', 'WELCOME'),
+    ('lama@athar.cx.sa', 'WELCOME'),
+    ('lama@athar.cx.sa', 'VOLUNTEER'),
+    ('lama@athar.cx.sa', 'VOICE_OF_CUSTOMER'),
+    ('abdullah@athar.cx.sa', 'WELCOME'),
+    ('abdullah@athar.cx.sa', 'VOLUNTEER'),
+    ('hessa@athar.cx.sa', 'WELCOME'),
+    ('turki@athar.cx.sa', 'WELCOME'),
+    ('company.demo@athar.cx.sa', 'WELCOME'),
+    ('company.demo@athar.cx.sa', 'VOICE_OF_CUSTOMER')
+) AS b(email, badge) ON b.email = m.email
+ON CONFLICT DO NOTHING;
+
+-- 4. Public member directory profiles (opted in, active members only)
+INSERT INTO member_profile (member_id, bio_ar, specialties, show_in_directory, is_speaker_available)
+SELECT m.id, v.bio_ar, v.specialties, TRUE, v.speaker
+FROM (VALUES
+    ('member@athar.cx.sa',
+     'مستشارة تجربة العميل والتحول الرقمي، مهتمة ببناء رحلات المستفيدين وقياس الأثر.',
+     ARRAY['تصميم رحلة العميل', 'قياس رضا العملاء', 'حوكمة الخدمة']::text[], TRUE),
+    ('noura@athar.cx.sa',
+     'متخصصة في قياس سهولة التعامل (CES) وتحليل ملاحظات العملاء لتحسين الخدمات الحكومية.',
+     ARRAY['مؤشر جهد العميل', 'صوت العميل', 'تحليل البيانات']::text[], TRUE),
+    ('reem@athar.cx.sa',
+     'متطوعة نشطة في فعاليات الجمعية، وتعمل على تصميم تجارب الخدمة في القطاع الصحي.',
+     ARRAY['تصميم الخدمة', 'إدارة الفعاليات']::text[], FALSE),
+    ('lama@athar.cx.sa',
+     'مدربة وميسّرة ورش في تجربة الموظف والعميل، ولديها خبرة في بناء ثقافة التميز في الخدمة.',
+     ARRAY['تجربة الموظف', 'التدريب والتيسير', 'ثقافة الخدمة']::text[], TRUE)
+) AS v(email, bio_ar, specialties, speaker)
+JOIN member m ON m.email = v.email
+ON CONFLICT (member_id) DO NOTHING;
+
+-- 5. Sample activities (idempotent check by title_ar)
+INSERT INTO activity (title_ar, type, starts_at, points)
+SELECT v.title_ar, v.type, v.starts_at, v.points
+FROM (VALUES
+    ('ملتقى تجربة العميل السنوي بالرياض', 'EVENT', now() + interval '7 days', 50),
+    ('ورشة تصميم رحلة المستفيد', 'WORKSHOP', now() + interval '14 days', 30),
+    ('مبادرة التطوع لاستطلاع رضا الزوار', 'VOLUNTEER', now() + interval '21 days', 75),
+    ('لقاء تجربة العميل الإقليمي في الدمام', 'EVENT', now() + interval '10 days', 40),
+    ('ورشة قياس سهولة التعامل CES', 'WORKSHOP', now() + interval '28 days', 30),
+    ('جلسة حوارية: الذكاء الاصطناعي في خدمة العملاء', 'EVENT', now() + interval '35 days', 50),
+    ('مبادرة التطوع لدعم الفعاليات الإقليمية', 'VOLUNTEER', now() + interval '42 days', 75)
+) AS v(title_ar, type, starts_at, points)
+WHERE NOT EXISTS (SELECT 1 FROM activity a WHERE a.title_ar = v.title_ar);
+
+-- 6b. Sample activity attendance records (idempotent by activity_id + member_id)
+INSERT INTO activity_attendance (activity_id, member_id, certificate_code, attended_at)
+SELECT
+    a.id,
+    m.id,
+    'CERT-SEED-' || upper(substr(md5(a.title_ar || ':' || m.email), 1, 10)),
+    now() - interval '2 days'
+FROM (VALUES
+    ('ملتقى تجربة العميل السنوي بالرياض', 'member@athar.cx.sa'),
+    ('ملتقى تجربة العميل السنوي بالرياض', 'noura@athar.cx.sa'),
+    ('ملتقى تجربة العميل السنوي بالرياض', 'lama@athar.cx.sa'),
+    ('ورشة تصميم رحلة المستفيد', 'member@athar.cx.sa'),
+    ('ورشة تصميم رحلة المستفيد', 'reem@athar.cx.sa'),
+    ('مبادرة التطوع لاستطلاع رضا الزوار', 'reem@athar.cx.sa'),
+    ('مبادرة التطوع لاستطلاع رضا الزوار', 'lama@athar.cx.sa'),
+    ('مبادرة التطوع لاستطلاع رضا الزوار', 'abdullah@athar.cx.sa')
+) AS v(activity_title, member_email)
+JOIN activity a ON a.title_ar = v.activity_title
+JOIN member m ON m.email = v.member_email
+ON CONFLICT (activity_id, member_id) DO NOTHING;
+
+-- 7. Sample CES evaluations (idempotent check by comment)
+INSERT INTO ces_evaluation (member_id, touchpoint, score, comment)
+SELECT m.id, v.touchpoint, v.score, v.comment
+FROM (VALUES
+    ('member@athar.cx.sa', 'ONBOARDING', 7, 'عملية التسجيل واضحة وسريعة.'),
+    ('noura@athar.cx.sa', 'ONBOARDING', 6, 'التسجيل سهل لكن تمنيت شرحاً أوضح لمزايا كل فئة.'),
+    ('fahad@athar.cx.sa', 'ONBOARDING', 5, 'احتجت أكثر من محاولة لإكمال خطوة الدفع.'),
+    ('reem@athar.cx.sa', 'ONBOARDING', 7, 'تجربة سلسة وسريعة من البداية للنهاية.'),
+    ('lama@athar.cx.sa', 'ONBOARDING', 6, 'الخطوات مرتبة، وأحببت وضوح الشروط والأحكام.'),
+    ('company.demo@athar.cx.sa', 'ONBOARDING', 6, 'تسجيل الشركة واضح، وتمنيت إرشاداً أكثر حول إدخال الرقم الموحد.'),
+    ('company.pending@athar.cx.sa', 'ONBOARDING', 4, 'لم يتضح لي موعد تأكيد الدفع بعد إتمام الطلب.')
+) AS v(email, touchpoint, score, comment)
+JOIN member m ON m.email = v.email
+WHERE NOT EXISTS (SELECT 1 FROM ces_evaluation c WHERE c.comment = v.comment);
+
+INSERT INTO ces_evaluation (member_id, touchpoint, score, comment)
+SELECT NULL, v.touchpoint, v.score, v.comment
+FROM (VALUES
+    ('PUBLIC_TIERS', 6, 'المقارنة بين الفئات مفيدة.'),
+    ('PUBLIC_TIERS', 7, 'الأسعار والمزايا واضحة وسهلة المقارنة.'),
+    ('PUBLIC_TIERS', 4, 'لم أفهم الفرق بين السفير والداعم من أول نظرة.')
+) AS v(touchpoint, score, comment)
+WHERE NOT EXISTS (SELECT 1 FROM ces_evaluation c WHERE c.comment = v.comment);
+
+-- 8. Support tickets across all four departments (idempotent check by question_redacted)
+INSERT INTO support_ticket (department, intent, question_redacted, status)
+SELECT v.department, 'INFORMATIONAL', v.question_redacted, 'OPEN'
+FROM (VALUES
+    ('FINANCE', 'استفسار عن آلية استرداد الرسوم عند الترقية من منتسب إلى سفير [PHONE]'),
+    ('FINANCE', 'طلب تأكيد دفع رسوم عضوية السفير السنوية، ولم يصل إيصال الدفع [PHONE]'),
+    ('FINANCE', 'استفسار عن إمكانية تقسيط رسوم عضوية الداعم')
+) AS v(department, question_redacted)
+WHERE NOT EXISTS (SELECT 1 FROM support_ticket t WHERE t.question_redacted = v.question_redacted);
+
+-- Tickets with a summary and an optional assigned staff member (support_ticket.assigned_to)
+INSERT INTO support_ticket (department, intent, summary_ar, question_redacted, status, assigned_to)
+SELECT v.department, 'INFORMATIONAL', v.summary_ar, v.question_redacted, v.status,
+       (SELECT id FROM member WHERE email = v.assignee_email)
+FROM (VALUES
+    ('MEMBERSHIP', 'الاستفسار عن شروط عضوية الشركات', 'ما هي متطلبات تسجيل شركة في فئة الداعم؟', 'IN_PROGRESS', 'staff@athar.cx.sa'),
+    ('MEMBERSHIP', 'تجديد العضوية بعد انتهاء فترة السماح', 'انتهت فترة السماح لعضويتي، كيف أجدد العضوية؟', 'OPEN', NULL),
+    ('EVENTS', 'التسجيل في الملتقى السنوي', 'كيف أسجل في ملتقى تجربة العميل السنوي، وهل التسجيل مجاني للأعضاء؟', 'OPEN', NULL),
+    ('EVENTS', 'شهادة المشاركة في التطوع', 'متى أحصل على شهادة المشاركة بعد إنهاء مبادرة التطوع؟', 'IN_PROGRESS', 'staff@athar.cx.sa'),
+    ('LEGAL', 'الاعتراض على تعليق العضوية', 'تم تعليق عضويتي، فما إجراءات الاعتراض المنصوص عليها في اللائحة؟', 'OPEN', NULL),
+    ('LEGAL', 'سياسة حماية البيانات الشخصية', 'كيف تتعامل الجمعية مع بياناتي الشخصية، وكيف أطلب حذفها؟', 'OPEN', NULL)
+) AS v(department, summary_ar, question_redacted, status, assignee_email)
+WHERE NOT EXISTS (SELECT 1 FROM support_ticket t WHERE t.summary_ar = v.summary_ar);
+SQL
+
+echo "[seed] Complete."
