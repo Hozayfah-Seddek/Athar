@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Tier } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
+import { hasFeature, MATRIX_FEATURES, parseBenefits } from './tier-benefits';
 
 const FALLBACK_TIERS: Tier[] = [
   {
@@ -48,33 +49,6 @@ const feeFormat = new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 2 });
 /** Money arrives as integer halalas; divide only for display. */
 function feeSar(halalas: number): string {
   return feeFormat.format(halalas / 100);
-}
-
-/** Benefits are free text from the tier editor: one per line, or separated by Arabic/Latin commas. */
-function parseBenefits(text: string | null): string[] {
-  if (!text) return [];
-  return text
-    .split(/\r?\n|[،,؛;]/)
-    .map((b) => b.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
-    .filter((b) => b.length > 0);
-}
-
-/** Rows of the comparison matrix; each is matched against the tier's own benefit text so staff edits show up here. */
-const MATRIX_FEATURES: { label: string; pattern: RegExp }[] = [
-  { label: 'بطاقة عضوية رقمية', pattern: /بطاقة/ },
-  { label: 'المشاركة في أنشطة الجمعية وفعالياتها', pattern: /أنشطة|فعاليات/ },
-  { label: 'فعاليات حصرية', pattern: /حصري/ },
-  { label: 'خصومات وعروض من شركاء الجمعية', pattern: /خصوم|عروض/ },
-  { label: 'ترحيب شخصي في قنوات الجمعية', pattern: /ترحيب/ },
-  { label: 'حضور الجمعية العمومية', pattern: /الجمعية العمومية/ },
-  { label: 'حق التصويت', pattern: /تصويت/ },
-];
-
-/** A benefit that states an exclusion ("لا تشمل العضوية خصومات") must not tick a feature. */
-const NEGATION = /(?:^|\s)و?(?:لا|ليس|ليست|باستثناء|عدا|يستثنى)(?=\s|$)/;
-
-function hasFeature(benefits: string[], pattern: RegExp): boolean {
-  return benefits.some((b) => pattern.test(b) && !NEGATION.test(b));
 }
 
 interface TierView extends Tier {

@@ -48,14 +48,15 @@ const CES_MAX_LABEL = 'سهل جداً';
           >
             ملفي في دليل الأعضاء
           </a>
-          <button
-            type="button"
-            (click)="openCardDialog()"
-            [disabled]="!dashboard()"
-            class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
-          >
-            بطاقة لينكدإن
-          </button>
+          @if (canExportCard()) {
+            <button
+              type="button"
+              (click)="openCardDialog()"
+              class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"
+            >
+              بطاقة لينكدإن
+            </button>
+          }
         </div>
       </div>
 
@@ -222,7 +223,7 @@ const CES_MAX_LABEL = 'سهل جداً';
             إغلاق
           </button>
         </div>
-        @if (cardOpen() && dashboard(); as d) {
+        @if (cardOpen() && canExportCard() && dashboard(); as d) {
           <athar-linkedin-card-studio
             [membershipNumber]="d.membershipNumber"
             [tierCode]="d.tierCode"
@@ -253,6 +254,7 @@ const CES_MAX_LABEL = 'سهل جداً';
         </div>
 
         <form (submit)="submitCes($event)" class="mt-5 space-y-5">
+          <fieldset [disabled]="cesSubmitting()" class="space-y-5 disabled:opacity-60">
           <fieldset class="space-y-2">
             <legend class="mb-2 text-sm font-semibold text-slate-800">
               ما مدى سهولة استخدام بوابة العضوية اليوم؟
@@ -296,6 +298,7 @@ const CES_MAX_LABEL = 'سهل جداً';
             ></textarea>
             <p class="mt-1 text-xs text-slate-500">لا تكتب أرقام هواتف أو بيانات شخصية في الملاحظات.</p>
           </div>
+          </fieldset>
 
           @if (cesError()) {
             <p role="alert" class="rounded-lg bg-red-50 p-2 text-sm text-red-800">{{ cesError() }}</p>
@@ -355,6 +358,11 @@ export class MemberDashboardComponent implements OnInit {
     ['ACTIVE', 'EXPIRED', 'GRACE_PERIOD'].includes(this.dashboard()?.status ?? ''),
   );
 
+  /** The card is an issued credential, so it is offered only once the membership is in force. */
+  protected readonly canExportCard = computed(() =>
+    ['ACTIVE', 'GRACE_PERIOD'].includes(this.dashboard()?.status ?? ''),
+  );
+
   protected readonly expiry = computed(() => date(this.dashboard()?.expiresAt));
 
   /** Real QR of the canonical membership number (same payload staff and the AI assistant verify). */
@@ -401,6 +409,7 @@ export class MemberDashboardComponent implements OnInit {
   }
 
   protected openCardDialog(): void {
+    if (!this.canExportCard()) return;
     this.cardOpen.set(true);
     this.cardDialog()?.nativeElement.showModal();
   }
@@ -444,15 +453,17 @@ export class MemberDashboardComponent implements OnInit {
     if (this.cesSubmitting()) return;
     this.cesSubmitting.set(true);
     this.cesError.set(null);
+    const sentComment = this.cesComment;
     try {
       await firstValueFrom(
         this.api.submitMemberCes({
           touchpoint: 'MEMBER_PORTAL',
           score: this.cesScore(),
-          comment: this.cesComment.trim() || undefined,
+          comment: sentComment.trim() || undefined,
         }),
       );
-      this.cesComment = '';
+      // Inputs are disabled while sending; still only clear the text that was actually submitted.
+      if (this.cesComment === sentComment) this.cesComment = '';
       this.cesDialog()?.nativeElement.close();
       await this.load();
       this.notice.set({ kind: 'ok', text: 'شكراً لتقييمك! 🎉 أُضيفت +5 نقاط إلى رصيدك.' });
