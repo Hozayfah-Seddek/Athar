@@ -42,6 +42,12 @@ const CES_MAX_LABEL = 'سهل جداً';
           >
             تقييم تجربة الخدمة (CES 1–7)
           </button>
+          <a
+            routerLink="/directory/me"
+            class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
+          >
+            ملفي في دليل الأعضاء
+          </a>
           <button
             type="button"
             (click)="openCardDialog()"
@@ -64,6 +70,35 @@ const CES_MAX_LABEL = 'سهل جداً';
       }
 
       @if (dashboard(); as d) {
+        @if (d.status === 'PENDING_REVIEW') {
+          <div role="status" class="mt-6 rounded-xl bg-indigo-50 p-4 text-sm text-indigo-900 ring-1 ring-indigo-200">
+            <p class="font-bold">طلبك قيد المراجعة من فريق الجمعية</p>
+            <p class="mt-1">سيُفتح لك السداد هنا مباشرة بعد قبول الطلب.</p>
+          </div>
+        } @else if (d.status === 'PENDING_PAYMENT') {
+          <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+            <div>
+              <p class="font-bold">تم قبول طلبك 🎉</p>
+              <p class="mt-1">أكمل سداد الرسوم لتفعيل عضويتك وإصدار بطاقتك الرقمية.</p>
+            </div>
+            <button
+              type="button"
+              (click)="renew()"
+              [disabled]="renewing()"
+              class="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+            >
+              {{ renewing() ? 'جاري التحويل للسداد...' : 'إتمام السداد' }}
+            </button>
+          </div>
+        } @else if (d.status === 'REJECTED') {
+          <div role="status" class="mt-6 rounded-xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-rose-200">
+            لم يُقبل طلب الانضمام. للاستفسار تواصل مع الجمعية عبر Care&#64;cxa.sa.
+          </div>
+        } @else if (d.status === 'SUSPENDED') {
+          <div role="status" class="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800 ring-1 ring-red-200">
+            عضويتك موقوفة حالياً. للاستفسار تواصل مع الجمعية عبر Care&#64;cxa.sa.
+          </div>
+        }
         <div class="mt-8 grid gap-6 md:grid-cols-3">
           <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:col-span-2">
             <div class="flex flex-wrap items-start justify-between gap-4">
@@ -117,14 +152,16 @@ const CES_MAX_LABEL = 'سهل جداً';
             </div>
 
             <div class="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                (click)="renew()"
-                [disabled]="renewing()"
-                class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-              >
-                {{ renewing() ? 'جاري التجديد...' : 'تجديد العضوية لسنة إضافية' }}
-              </button>
+              @if (canRenew()) {
+                <button
+                  type="button"
+                  (click)="renew()"
+                  [disabled]="renewing()"
+                  class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {{ renewing() ? 'جاري التجديد...' : 'تجديد العضوية لسنة إضافية' }}
+                </button>
+              }
               <a routerLink="/checkin" class="text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline">
                 تسجيل حضور فعالية
               </a>
@@ -309,6 +346,11 @@ export class MemberDashboardComponent implements OnInit {
     return (status && MEMBER_STATUS[status as MemberStatus]) || { label: status ?? '—', tone: 'bg-slate-100 text-slate-700' };
   });
 
+  /** Backend only renews these statuses (others get 409); PENDING_PAYMENT pays via the banner instead. */
+  protected readonly canRenew = computed(() =>
+    ['ACTIVE', 'EXPIRED', 'GRACE_PERIOD'].includes(this.dashboard()?.status ?? ''),
+  );
+
   protected readonly expiry = computed(() => date(this.dashboard()?.expiresAt));
 
   /** Real QR of the canonical membership number (same payload staff and the AI assistant verify). */
@@ -368,6 +410,7 @@ export class MemberDashboardComponent implements OnInit {
     if (this.renewing()) return;
     this.renewing.set(true);
     this.notice.set(null);
+    const joining = this.dashboard()?.status === 'PENDING_PAYMENT';
     try {
       const res = await firstValueFrom(this.api.renewMembership());
       if (res?.checkoutUrl) {
@@ -375,9 +418,18 @@ export class MemberDashboardComponent implements OnInit {
         return;
       }
       await this.load();
-      this.notice.set({ kind: 'ok', text: 'تم تجديد العضوية بنجاح لسنة إضافية.' });
+      if (joining) {
+        // No checkout URL means a zero-fee tier or mock payment; only claim success once the server says ACTIVE.
+        this.notice.set(
+          this.dashboard()?.status === 'ACTIVE'
+            ? { kind: 'ok', text: 'تم السداد وتفعيل عضويتك بنجاح. أهلاً بك في الجمعية!' }
+            : { kind: 'ok', text: 'استلمنا طلب السداد، وستُحدَّث حالة عضويتك فور تأكيده.' },
+        );
+      } else {
+        this.notice.set({ kind: 'ok', text: 'تم تجديد العضوية بنجاح لسنة إضافية.' });
+      }
     } catch (err) {
-      this.notice.set({ kind: 'error', text: this.errorText(err, 'تعذر تجديد العضوية الآن، حاول مرة أخرى.') });
+      this.notice.set({ kind: 'error', text: this.errorText(err, joining ? 'تعذر بدء السداد الآن، حاول مرة أخرى.' : 'تعذر تجديد العضوية الآن، حاول مرة أخرى.') });
     } finally {
       this.renewing.set(false);
     }
