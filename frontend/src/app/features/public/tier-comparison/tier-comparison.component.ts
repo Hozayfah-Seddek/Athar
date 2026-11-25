@@ -43,6 +43,46 @@ const FALLBACK_TIERS: Tier[] = [
   },
 ];
 
+const feeFormat = new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 2 });
+
+/** Money arrives as integer halalas; divide only for display. */
+function feeSar(halalas: number): string {
+  return feeFormat.format(halalas / 100);
+}
+
+/** Benefits are free text from the tier editor: one per line, or separated by Arabic/Latin commas. */
+function parseBenefits(text: string | null): string[] {
+  if (!text) return [];
+  return text
+    .split(/\r?\n|[،,؛;]/)
+    .map((b) => b.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
+    .filter((b) => b.length > 0);
+}
+
+/** Rows of the comparison matrix; each is matched against the tier's own benefit text so staff edits show up here. */
+const MATRIX_FEATURES: { label: string; pattern: RegExp }[] = [
+  { label: 'بطاقة عضوية رقمية', pattern: /بطاقة/ },
+  { label: 'المشاركة في أنشطة الجمعية وفعالياتها', pattern: /أنشطة|فعاليات/ },
+  { label: 'فعاليات حصرية', pattern: /حصري/ },
+  { label: 'خصومات وعروض من شركاء الجمعية', pattern: /خصوم|عروض/ },
+  { label: 'ترحيب شخصي في قنوات الجمعية', pattern: /ترحيب/ },
+  { label: 'حضور الجمعية العمومية', pattern: /الجمعية العمومية/ },
+  { label: 'حق التصويت', pattern: /تصويت/ },
+];
+
+/** A benefit that states an exclusion ("لا تشمل العضوية خصومات") must not tick a feature. */
+const NEGATION = /(?:^|\s)و?(?:لا|ليس|ليست|باستثناء|عدا|يستثنى)(?=\s|$)/;
+
+function hasFeature(benefits: string[], pattern: RegExp): boolean {
+  return benefits.some((b) => pattern.test(b) && !NEGATION.test(b));
+}
+
+interface TierView extends Tier {
+  fee: string;
+  benefits: string[];
+  features: boolean[];
+}
+
 @Component({
   selector: 'athar-tier-comparison',
   standalone: true,
@@ -64,11 +104,11 @@ const FALLBACK_TIERS: Tier[] = [
       @for (group of tierGroups(); track group.key) {
         @if (group.items.length > 0) {
           <div class="mt-10">
-            <div class="mb-4 flex items-center justify-between border-b border-slate-200 pb-2">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
               <h2 class="text-xl font-bold text-slate-900">{{ group.title }}</h2>
               <span class="text-xs font-medium text-slate-500">{{ group.subtitle }}</span>
             </div>
-            <div class="grid gap-6 md:grid-cols-3">
+            <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               @for (tier of group.items; track tier.code) {
                 <article
                   class="flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm transition hover:shadow-md"
@@ -78,25 +118,34 @@ const FALLBACK_TIERS: Tier[] = [
                   [class.border-slate-200]="tier.code !== 'AMBASSADOR'"
                 >
                   <div>
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                       <h3 class="text-xl font-bold text-slate-900">{{ tier.nameAr }}</h3>
-                      <span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                      <span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700" dir="ltr">
                         {{ tier.nameEn }}
                       </span>
                     </div>
 
-                    <p class="mt-4 flex items-baseline gap-1 text-3xl font-extrabold text-emerald-800">
+                    <p class="mt-4 flex flex-wrap items-baseline gap-1 text-3xl font-extrabold text-emerald-800">
                       @if (tier.annualFeeHalalas === 0) {
                         <span>مجاناً</span>
                       } @else {
-                        <span>{{ tier.annualFeeHalalas / 100 }}</span>
+                        <span>{{ tier.fee }}</span>
                         <span class="text-sm font-medium text-slate-500">ر.س / سنوياً</span>
                       }
                     </p>
 
-                    <p class="mt-4 text-sm leading-relaxed text-slate-600">
-                      {{ tier.benefitsAr || 'مزايا العضوية الكاملة في جمعية تجربة العميل.' }}
-                    </p>
+                    @if (tier.benefits.length > 0) {
+                      <ul class="mt-4 space-y-2 text-start text-sm leading-relaxed text-slate-700">
+                        @for (benefit of tier.benefits; track $index) {
+                          <li class="flex items-start gap-2">
+                            <span class="mt-0.5 shrink-0 font-bold text-emerald-700" aria-hidden="true">✓</span>
+                            <span>{{ benefit }}</span>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <p class="mt-4 text-sm leading-relaxed text-slate-600">مزايا العضوية الكاملة في جمعية تجربة العميل.</p>
+                    }
                   </div>
 
                   <div class="mt-6 flex flex-col gap-2">
@@ -113,6 +162,58 @@ const FALLBACK_TIERS: Tier[] = [
             </div>
           </div>
         }
+      }
+
+      @if (tierViews().length > 1) {
+        <div class="mt-12 hidden md:block">
+          <h2 class="text-xl font-bold text-slate-900">مقارنة المزايا بين الفئات</h2>
+          <p class="mt-1 text-sm text-slate-600">حقوق التصويت، حضور الفعاليات، والخصومات لكل فئة.</p>
+          <div class="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <table class="w-full text-sm">
+              <caption class="sr-only">مقارنة مزايا فئات العضوية</caption>
+              <thead class="bg-slate-50">
+                <tr>
+                  <th scope="col" class="px-4 py-3 text-start font-semibold text-slate-600">الميزة</th>
+                  @for (tier of tierViews(); track tier.code) {
+                    <th scope="col" class="px-4 py-3 text-center font-bold text-slate-900">{{ tier.nameAr }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr>
+                  <th scope="row" class="px-4 py-3 text-start font-medium text-slate-700">الرسوم السنوية</th>
+                  @for (tier of tierViews(); track tier.code) {
+                    <td class="px-4 py-3 text-center font-semibold text-emerald-800">
+                      {{ tier.annualFeeHalalas === 0 ? 'مجاناً' : tier.fee + ' ر.س' }}
+                    </td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row" class="px-4 py-3 text-start font-medium text-slate-700">الفئة المستهدفة</th>
+                  @for (tier of tierViews(); track tier.code) {
+                    <td class="px-4 py-3 text-center text-slate-700">{{ tier.audience === 'COMPANY' ? 'الشركات والجهات' : 'الأفراد' }}</td>
+                  }
+                </tr>
+                @for (feature of features; track feature.label; let i = $index) {
+                  <tr>
+                    <th scope="row" class="px-4 py-3 text-start font-medium text-slate-700">{{ feature.label }}</th>
+                    @for (tier of tierViews(); track tier.code) {
+                      <td class="px-4 py-3 text-center">
+                        @if (tier.features[i]) {
+                          <span class="font-bold text-emerald-700" aria-hidden="true">✓</span>
+                          <span class="sr-only">متاح</span>
+                        } @else {
+                          <span class="text-slate-300" aria-hidden="true">—</span>
+                          <span class="sr-only">غير متاح</span>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
       }
 
       <div class="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6">
@@ -132,9 +233,21 @@ const FALLBACK_TIERS: Tier[] = [
 })
 export class TierComparisonComponent implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly features = MATRIX_FEATURES;
   protected readonly tiers = signal<Tier[]>(FALLBACK_TIERS);
+  protected readonly tierViews = computed<TierView[]>(() =>
+    this.tiers().map((t) => {
+      const benefits = parseBenefits(t.benefitsAr);
+      return {
+        ...t,
+        fee: feeSar(t.annualFeeHalalas),
+        benefits,
+        features: MATRIX_FEATURES.map((f) => hasFeature(benefits, f.pattern)),
+      };
+    }),
+  );
   protected readonly tierGroups = computed(() => {
-    const all = this.tiers();
+    const all = this.tierViews();
     return [
       {
         key: 'INDIVIDUAL',
