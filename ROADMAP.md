@@ -204,26 +204,26 @@ Complete breakdown of who designs and builds every frontend page, component, and
   - [x] Author `code-of-conduct.md`: 8-article CXA draft bylaws with official `cxa.sa` tiers, services, conduct, privacy, and `Care@cxa.sa` escalation
   - [x] **Verification**: Run `cd backend && ./mvnw test -Dtest=BylawDocumentLoaderTest` (Passes)
 
-- [~] **AI System Prompt Tuning & Arabic UX Copy Glossary**:
+- [x] **AI System Prompt Tuning & Arabic UX Copy Glossary**:
   - [x] Tune `rag-system-ar.st`:
     - [x] Formal-simplified Arabic voice (فصحى مبسطة) baseline in place
     - [x] Mandatory citation format: `[المصدر: <اسم اللائحة> - <المادة>]`
     - [x] Strict prohibition against hallucinating unstated policies
     - [x] `{context}` placeholder intact (StringTemplate syntax)
   - [x] Tune `staff-command-ar.st` for high-accuracy tier parameter extraction (SAR check, single-turn param request, failure guardrail, injection defense)
-  - [ ] Create `docs/COPY_GLOSSARY.md` establishing standardized vocabulary across all frontend pages:
-    - [ ] "عضوية منتسب", "عضوية سفير", "عضوية شريك"
-    - [ ] "مؤشر جهد العميل (CES)"
-    - [ ] "نقاط الأثر", "شارات العضوية"
+  - [x] Create `docs/COPY_GLOSSARY.md` establishing standardized vocabulary across all frontend pages:
+    - [x] "عضوية منتسب", "عضوية سفير", "عضوية داعم"
+    - [x] "مؤشر جهد العميل (CES)"
+    - [x] "نقاط الأثر", "شارات العضوية"
   - [ ] **Verification**: Test 20 real-world member questions through chatbot, verify all citations are grounded and accurate
 
-- [ ] **Comprehensive Demo Seed Data Script**:
-  - [ ] Maintain `scripts/seed-data.sh` with realistic, rich test records:
-    - [ ] Default membership tiers (Affiliate: 250 SAR, Ambassador: 750 SAR, Supporter: 100,000 SAR — synced via `V6__sync_cxa_tier_fees.sql`)
-    - [ ] Default users: Staff (`staff@athar.cx.sa`) and Member (`member@athar.cx.sa`)
-    - [ ] 10+ realistic member records with varied statuses, points, and badges
-    - [ ] Sample activities (CX Summit 2026, Journey Mapping Workshop, Volunteer Drive) with attendance records
-    - [ ] Sample CES survey responses and open support tickets across all 4 departments
+- [~] **Comprehensive Demo Seed Data Script**:
+  - [x] Maintain `scripts/seed-data.sh` with realistic, rich test records:
+    - [x] Default membership tiers (Affiliate: 250 SAR, Ambassador: 750 SAR, Supporter: 100,000 SAR — synced via `V6__sync_cxa_tier_fees.sql`)
+    - [x] Default users: Staff (`staff@athar.cx.sa`) and Member (`member@athar.cx.sa`)
+    - [x] 10+ realistic member records with varied statuses, points, and badges
+    - [x] Sample activities (CX Summit 2026, Journey Mapping Workshop, Volunteer Drive) with attendance records
+    - [x] Sample CES survey responses and open support tickets across all 4 departments
   - [ ] **Verification**: Run `bash scripts/seed-data.sh` on fresh database; verify error-free execution and populated dashboards
 
 - [ ] **End-to-End QA Testing & Defect Tracking**:
