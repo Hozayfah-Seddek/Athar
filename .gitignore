@@ -16,3 +16,14 @@ Thumbs.db
 .idea/
 *.iml
 *.plan.md
+
+# Secrets & K8s sensitive manifests
+*secret*.yaml
+*secret*.yml
+!*.example
+secrets/
+credentials/
+*.pem
+*.key
+kubeconfig
+*.kubeconfig

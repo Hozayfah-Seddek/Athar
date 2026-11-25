@@ -33,3 +33,12 @@ AGENTS.md
 docker-compose.yml
 .replit
 replit.nix
+k8s
+.github
+Jenkinsfile
+secrets
+**/*secret*
+*.pem
+*.key
+kubeconfig
+*.kubeconfig

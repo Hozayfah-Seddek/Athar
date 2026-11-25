@@ -1,0 +1,20 @@
+# Production (K3s): PostgreSQL connection details injected via env/secret
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${PGHOST}:${PGPORT:5432}/${PGDATABASE:athar}}
+    username: ${PGUSER}
+    password: ${PGPASSWORD}
+    hikari:
+      maximum-pool-size: 5
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+
+athar:
+  mock:
+    notifications: ${ATHAR_MOCK_NOTIFICATIONS:true}
