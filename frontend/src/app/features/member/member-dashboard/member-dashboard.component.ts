@@ -346,7 +346,11 @@ export class MemberDashboardComponent implements OnInit {
     return (status && MEMBER_STATUS[status as MemberStatus]) || { label: status ?? '—', tone: 'bg-slate-100 text-slate-700' };
   });
 
-  /** Backend only renews these statuses (others get 409); PENDING_PAYMENT pays via the banner instead. */
+  /**
+   * Statuses that show the yearly renewal button. POST /api/member/renew also accepts PENDING_PAYMENT:
+   * MembershipService.startRenewal() starts the first (JOIN) payment for it, which the "إتمام السداد" banner uses.
+   * Any other status gets 409, so no payment button is shown for it.
+   */
   protected readonly canRenew = computed(() =>
     ['ACTIVE', 'EXPIRED', 'GRACE_PERIOD'].includes(this.dashboard()?.status ?? ''),
   );
