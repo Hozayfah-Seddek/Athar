@@ -578,7 +578,7 @@ table,
   margin-block-start: 0.25rem;
 }
 
-:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) {
+:is(input, select, textarea):not(.bg-transparent):not(.\!bg-transparent):is(:user-invalid, .user-invalid-fallback) {
   border-color: #b91c1c;
   background-color: #fef2f2;
 }

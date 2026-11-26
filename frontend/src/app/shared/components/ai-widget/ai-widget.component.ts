@@ -308,11 +308,10 @@ const QUICK_CHIPS: { label: string; prompt: string }[] = [
                   id="ai-chat-input"
                   name="message"
                   rows="1"
-                  required
                   [(ngModel)]="draft"
                   (keydown)="onKeydown($event, chatFormElement)"
                   placeholder="اكتب سؤالك أو أخبرني بما تحتاج إلى شرحه..."
-                  class="max-h-24 min-h-7 w-full resize-none border-0 bg-transparent p-0 text-sm text-white placeholder-slate-400 focus:outline-none"
+                  class="max-h-24 min-h-7 w-full resize-none border-0 !bg-transparent p-0 text-sm !text-white placeholder-slate-400 focus:outline-none"
                 ></textarea>
               </div>
               <button
