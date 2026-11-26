@@ -287,6 +287,10 @@ main :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidd
   box-shadow: 0 0 0 3px rgb(50 58 137 / 0.15);
 }
 
+main .registration-fields :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']), select, textarea):not(.bg-transparent):not(:is(:user-invalid, .user-invalid-fallback)) {
+  background-color: #ffffff;
+}
+
 /* Qistas-style Engraved Sliding Switcher (Personal vs Org Memberships) */
 .qistas-sliding-switcher {
   --switcher-padding: 0.32rem;

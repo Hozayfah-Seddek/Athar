@@ -4,7 +4,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -33,12 +32,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * MVP Demo & Judge Testing Helper endpoints.
- * Strictly gated by {@code athar.demo-helper.enabled=true} (disable via {@code ATHAR_DEMO_HELPER=false}).
+ * MVP Demo & Tester Helper endpoints (always enabled for MVP testing).
  */
 @RestController
 @RequestMapping("/api/public/demo")
-@ConditionalOnProperty(name = "athar.demo-helper.enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class DemoHelperController {
 

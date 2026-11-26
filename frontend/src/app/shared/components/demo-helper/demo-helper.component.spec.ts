@@ -1,18 +1,17 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { DemoHelperService } from '../../../core/services/demo-helper.service';
 import { DemoHelperComponent } from './demo-helper.component';
 
 describe('DemoHelperComponent question tests', () => {
   let fixture: ComponentFixture<DemoHelperComponent>;
+  let router: Router;
   let writeText: ReturnType<typeof vi.fn>;
   let originalClipboard: PropertyDescriptor | undefined;
   let demo: {
-    enabled: ReturnType<typeof signal<boolean>>;
     busy: ReturnType<typeof signal<boolean>>;
-    checkEnabled: ReturnType<typeof vi.fn>;
     impersonate: ReturnType<typeof vi.fn>;
     requestAiPrompt: ReturnType<typeof vi.fn>;
   };
@@ -26,9 +25,7 @@ describe('DemoHelperComponent question tests', () => {
     });
 
     demo = {
-      enabled: signal(true),
       busy: signal(false),
-      checkEnabled: vi.fn().mockResolvedValue(undefined),
       impersonate: vi.fn().mockResolvedValue({
         authenticated: true,
         username: 'member@athar.cx.sa',
@@ -48,6 +45,10 @@ describe('DemoHelperComponent question tests', () => {
         },
       ],
     }).compileComponents();
+
+    router = TestBed.inject(Router);
+    Object.defineProperty(router, 'url', { configurable: true, get: () => '/directory/me' });
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     fixture = TestBed.createComponent(DemoHelperComponent);
     fixture.detectChanges();
@@ -107,6 +108,19 @@ describe('DemoHelperComponent question tests', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('[role="dialog"]')).not.toBeNull();
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('تعذر نسخ السؤال تلقائياً');
+  });
+
+  it('reloads the member profile page after switching the tester persona', async () => {
+    const select = (fixture.nativeElement as HTMLElement).querySelector(
+      '#demo-persona-select',
+    ) as HTMLSelectElement;
+    select.value = 'ACTIVE_MEMBER';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(demo.impersonate).toHaveBeenCalledWith('ACTIVE_MEMBER');
+    expect(router.navigateByUrl).toHaveBeenNthCalledWith(1, '/member', { skipLocationChange: true });
+    expect(router.navigateByUrl).toHaveBeenNthCalledWith(2, '/directory/me');
   });
 
   function buttonContaining(text: string): HTMLButtonElement {

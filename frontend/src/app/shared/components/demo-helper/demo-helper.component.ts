@@ -84,7 +84,7 @@ const SCENARIOS: ScenarioDef[] = [
     label: '7. المساعد الذكي + حجب البيانات الشخصية (Zero-PII)',
     hint: 'اختر سؤالاً جاهزاً بالأسفل لاختبار استرجاع اللوائح، التحقق من رقم العضوية، أو حجب الهوية والجوال وتصعيد تذكرة.',
     persona: 'ACTIVE_MEMBER',
-    route: '/tiers',
+    route: '/member',
   },
   {
     id: 'ADMIN_KPIS',
@@ -296,18 +296,6 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
             </div>
 
             <div class="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 text-xs">
-              @if (!demo.enabled()) {
-                <div role="alert" class="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-900">
-                  وضع الاختبار غير مفعّل على الخادم (ATHAR_DEMO_HELPER). الأزرار لن تعمل حتى يُفعَّل.
-                  <button
-                    type="button"
-                    (click)="demo.checkEnabled()"
-                    class="ms-1 font-bold underline"
-                  >
-                    إعادة المحاولة
-                  </button>
-                </div>
-              }
               <!-- 1. Instant Persona Switcher (No login screen needed) -->
               <div>
                 <label for="demo-persona-select" class="mb-1 block font-bold text-[#0b0e1d]">
@@ -318,7 +306,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                   id="demo-persona-select"
                   [ngModel]="selectedPersona()"
                   (ngModelChange)="onPersonaChange($event)"
-                  [disabled]="demo.busy() || !demo.enabled()"
+                  [disabled]="demo.busy()"
                   class="min-h-10 w-full rounded-xl border border-gray-300 bg-[#f8f9fa] px-3 py-2 text-xs font-semibold text-[#0b0e1d]"
                 >
                   <option value="GUEST">زائر عام (بدون تسجيل دخول)</option>
@@ -612,8 +600,7 @@ export class DemoHelperComponent implements OnInit {
     () => SCENARIOS.find((s) => s.id === this.selectedScenarioId()) ?? SCENARIOS[0],
   );
 
-  async ngOnInit(): Promise<void> {
-    await this.demo.checkEnabled();
+  ngOnInit(): void {
     this.syncPersonaFromAuth();
   }
 
@@ -692,15 +679,23 @@ export class DemoHelperComponent implements OnInit {
     await this.demo.impersonate(persona);
     this.selectedPersona.set(persona);
     const url = this.router.url;
-    if (persona === 'GUEST' && (url.startsWith('/member') || url.startsWith('/admin'))) {
+    if (persona === 'GUEST') {
       await this.router.navigateByUrl('/tiers');
-    } else if (persona === 'STAFF' && url.startsWith('/member')) {
+    } else if (persona === 'STAFF') {
       await this.router.navigateByUrl('/admin');
-    } else if (persona !== 'STAFF' && persona !== 'GUEST' && url.startsWith('/admin')) {
-      await this.router.navigateByUrl('/member');
-    } else if (url.startsWith('/member') || url.startsWith('/admin')) {
-      await this.router.navigateByUrl('/tiers', { skipLocationChange: true });
-      await this.router.navigateByUrl(url);
+    } else {
+      const onMemberPage =
+        url.startsWith('/member') ||
+        url.startsWith('/directory') ||
+        url.startsWith('/studio') ||
+        url.startsWith('/checkin');
+      if (onMemberPage) {
+        const bounce = url.startsWith('/member') ? '/studio' : '/member';
+        await this.router.navigateByUrl(bounce, { skipLocationChange: true });
+        await this.router.navigateByUrl(url);
+      } else {
+        await this.router.navigateByUrl('/member');
+      }
     }
   }
 

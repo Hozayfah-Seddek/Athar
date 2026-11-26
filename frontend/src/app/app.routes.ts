@@ -1,6 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/guards/auth.guard';
-import { roleGuard } from './core/guards/role.guard';
+import { personaGuard } from './core/guards/role.guard';
 import { MemberDashboardComponent } from './features/member/member-dashboard/member-dashboard.component';
 import { LoginComponent } from './features/public/login/login.component';
 import { RegistrationWizardComponent } from './features/public/registration-wizard/registration-wizard.component';
@@ -9,27 +8,48 @@ import { LinkedinCardStudioComponent } from './shared/components/linkedin-card-s
 
 export const routes: Routes = [
   { path: '', redirectTo: 'tiers', pathMatch: 'full' },
-  { path: 'tiers', component: TierComparisonComponent, title: 'فئات العضوية | أثر' },
-  { path: 'register', component: RegistrationWizardComponent, title: 'التسجيل | أثر' },
-  { path: 'login', component: LoginComponent, title: 'تسجيل الدخول | أثر' },
-  { path: 'studio', component: LinkedinCardStudioComponent, title: 'بطاقة لينكدإن | أثر' },
+  {
+    path: 'tiers',
+    component: TierComparisonComponent,
+    canActivate: [personaGuard('guest')],
+    title: 'فئات العضوية | أثر',
+  },
+  {
+    path: 'register',
+    component: RegistrationWizardComponent,
+    canActivate: [personaGuard('guest')],
+    title: 'التسجيل | أثر',
+  },
+  {
+    path: 'login',
+    component: LoginComponent,
+    canActivate: [personaGuard('guest')],
+    title: 'تسجيل الدخول | أثر',
+  },
+  {
+    path: 'studio',
+    component: LinkedinCardStudioComponent,
+    canActivate: [personaGuard('member')],
+    title: 'بطاقة لينكدإن | أثر',
+  },
   {
     path: 'directory',
     loadComponent: () =>
       import('./features/directory/directory.component').then((m) => m.DirectoryComponent),
+    canActivate: [personaGuard('member')],
     title: 'دليل الأعضاء | أثر',
   },
   {
     path: 'directory/me',
     loadComponent: () =>
       import('./features/directory/profile-editor.component').then((m) => m.ProfileEditorComponent),
-    canActivate: [authGuard],
+    canActivate: [personaGuard('member')],
     title: 'ملفي في الدليل | أثر',
   },
   {
     path: 'member',
     component: MemberDashboardComponent,
-    canActivate: [authGuard],
+    canActivate: [personaGuard('member')],
     title: 'لوحة العضو | أثر',
   },
   {
@@ -38,14 +58,14 @@ export const routes: Routes = [
       import('./features/member/checkin/member-checkin.component').then(
         (m) => m.MemberCheckInComponent,
       ),
-    canActivate: [authGuard],
+    canActivate: [personaGuard('member')],
     title: 'تسجيل الحضور | أثر',
   },
 
   {
     path: 'admin',
-    canActivate: [roleGuard('ROLE_STAFF')],
-    canActivateChild: [roleGuard('ROLE_STAFF')],
+    canActivate: [personaGuard('staff')],
+    canActivateChild: [personaGuard('staff')],
     loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   { path: '**', redirectTo: 'tiers' },

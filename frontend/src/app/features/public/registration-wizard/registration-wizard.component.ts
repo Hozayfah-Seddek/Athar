@@ -164,7 +164,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
           #step1Form
           (submit)="continueToTierStep($event, step1Form)"
           novalidate
-          class="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          class="registration-fields mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
         >
           <div class="border-b border-slate-100 pb-3">
             <h2 #step1Heading tabindex="-1" class="text-lg font-bold text-slate-900">
@@ -325,9 +325,6 @@ export function isValidSaudiNationalId(raw: string): boolean {
             <label for="reg-national-id" class="block text-sm font-semibold text-slate-800">
               رقم الهوية الوطنية أو الإقامة <span aria-hidden="true">*</span>
             </label>
-            <span id="reg-national-id-hint" class="mb-1 block text-xs text-slate-500">
-              10 أرقام تبدأ بـ 1–5 أو 7 أو 8 — مطلوب لتوثيق العضوية لدى الجمعية ولا يظهر للعامة.
-            </span>
             <input
               id="reg-national-id"
               name="nationalId"
@@ -341,7 +338,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
               spellcheck="false"
               pattern="^[1234578]\\d{9}$"
               maxlength="10"
-              aria-describedby="reg-national-id-hint reg-national-id-error"
+              aria-describedby="reg-national-id-error"
               [ngModel]="nationalId()"
               (ngModelChange)="nationalId.set($event)"
               (input)="onFieldInput($event)"

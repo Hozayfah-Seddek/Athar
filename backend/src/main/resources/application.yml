@@ -26,8 +26,6 @@ spring:
         model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
 
 athar:
-  demo-helper:
-    enabled: ${ATHAR_DEMO_HELPER:false}
   mock:
     notifications: true
   payment:

@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'athar-footer',
@@ -7,7 +8,7 @@ import { RouterLink } from '@angular/router';
   imports: [RouterLink],
   template: `
     <footer class="bg-[#0b0e1d] px-6 pb-8 pt-16 text-white">
-      <div class="mx-auto grid max-w-[1400px] gap-10 border-b border-white/10 pb-12 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="mx-auto grid max-w-[1400px] gap-10 border-b border-white/10 pb-12 sm:grid-cols-2 lg:grid-cols-3">
         <div class="max-w-sm">
           <img
             src="/cxa/footer-logo.png"
@@ -20,22 +21,30 @@ import { RouterLink } from '@angular/router';
         </div>
 
         <div>
-          <h3 class="mb-4 text-base font-semibold text-white">العضويات والخدمات</h3>
-          <ul class="space-y-3 text-sm text-white/65">
-            <li><a routerLink="/tiers" class="transition hover:text-white">فئات العضوية</a></li>
-            <li><a routerLink="/register" class="transition hover:text-white">طلب انضمام جديد</a></li>
-            <li><a routerLink="/directory" class="transition hover:text-white">دليل الأعضاء</a></li>
-            <li><a routerLink="/studio" class="transition hover:text-white">استوديو بطاقة العضوية</a></li>
-          </ul>
-        </div>
-
-        <div>
-          <h3 class="mb-4 text-base font-semibold text-white">بوابة الأعضاء</h3>
-          <ul class="space-y-3 text-sm text-white/65">
-            <li><a routerLink="/login" class="transition hover:text-white">تسجيل الدخول</a></li>
-            <li><a routerLink="/member" class="transition hover:text-white">لوحة العضو</a></li>
-            <li><a routerLink="/checkin" class="transition hover:text-white">تسجيل حضور الفعاليات</a></li>
-          </ul>
+          @if (!auth.isLoggedIn()) {
+            <h3 class="mb-4 text-base font-semibold text-white">العضويات</h3>
+            <ul class="space-y-3 text-sm text-white/65">
+              <li><a routerLink="/tiers" class="transition hover:text-white">فئات العضوية</a></li>
+              <li><a routerLink="/register" class="transition hover:text-white">طلب انضمام جديد</a></li>
+              <li><a routerLink="/login" class="transition hover:text-white">تسجيل الدخول</a></li>
+            </ul>
+          } @else if (auth.isStaff()) {
+            <h3 class="mb-4 text-base font-semibold text-white">لوحة العمليات</h3>
+            <ul class="space-y-3 text-sm text-white/65">
+              <li><a routerLink="/admin" class="transition hover:text-white">نظرة عامة</a></li>
+              <li><a routerLink="/admin/applications" class="transition hover:text-white">سجل العضويات</a></li>
+              <li><a routerLink="/admin/activities" class="transition hover:text-white">الفعاليات والحضور</a></li>
+              <li><a routerLink="/admin/tickets" class="transition hover:text-white">تذاكر الدعم</a></li>
+            </ul>
+          } @else {
+            <h3 class="mb-4 text-base font-semibold text-white">بوابة الأعضاء</h3>
+            <ul class="space-y-3 text-sm text-white/65">
+              <li><a routerLink="/member" class="transition hover:text-white">لوحة العضو</a></li>
+              <li><a routerLink="/directory" class="transition hover:text-white">دليل الأعضاء</a></li>
+              <li><a routerLink="/studio" class="transition hover:text-white">بطاقة العضوية</a></li>
+              <li><a routerLink="/checkin" class="transition hover:text-white">تسجيل حضور الفعاليات</a></li>
+            </ul>
+          }
         </div>
 
         <div>
@@ -55,4 +64,6 @@ import { RouterLink } from '@angular/router';
     </footer>
   `,
 })
-export class FooterComponent {}
+export class FooterComponent {
+  protected readonly auth = inject(AuthService);
+}

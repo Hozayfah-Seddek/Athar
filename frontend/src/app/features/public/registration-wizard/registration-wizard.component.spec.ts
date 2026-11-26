@@ -193,6 +193,8 @@ describe('RegistrationWizardComponent', () => {
     const nationalIdInput = root.querySelector('#reg-national-id') as HTMLInputElement;
     expect(nationalIdInput).toBeTruthy();
     expect(nationalIdInput.required).toBe(true);
+    expect(root.querySelector('#reg-national-id-hint')).toBeNull();
+    expect(nationalIdInput.getAttribute('aria-describedby')).toBe('reg-national-id-error');
     expect((root.querySelector('#reg-birth-date') as HTMLInputElement).required).toBe(true);
     expect((root.querySelector('#reg-agree-privacy') as HTMLInputElement).required).toBe(true);
     expect((root.querySelector('#reg-agree-terms') as HTMLInputElement).required).toBe(true);

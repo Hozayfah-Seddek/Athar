@@ -48,7 +48,6 @@ export class DemoHelperService {
   private readonly auth = inject(AuthService);
   private nonce = 0;
 
-  readonly enabled = signal(false);
   readonly busy = signal(false);
 
   readonly registrationFillRequest = signal<{ preset: RegistrationPreset; nonce: number } | null>(
@@ -57,17 +56,6 @@ export class DemoHelperService {
   readonly aiPromptRequest = signal<{ prompt: string; autoSend: boolean; nonce: number } | null>(
     null,
   );
-
-  async checkEnabled(): Promise<void> {
-    try {
-      const res = await firstValueFrom(
-        this.http.get<{ enabled: boolean }>('/api/public/demo/status'),
-      );
-      this.enabled.set(Boolean(res?.enabled));
-    } catch {
-      this.enabled.set(false);
-    }
-  }
 
   async seed(): Promise<{ membersCount: number; activitiesCount: number }> {
     this.busy.set(true);

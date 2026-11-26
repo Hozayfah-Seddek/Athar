@@ -4,7 +4,3 @@ spring:
     url: jdbc:postgresql://localhost:${PGPORT:5433}/athar
     username: ${PGUSER:athar}
     password: ${PGPASSWORD:athar}
-
-athar:
-  demo-helper:
-    enabled: ${ATHAR_DEMO_HELPER:true}

@@ -1,6 +1,27 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+
+interface NavLink {
+  path: string;
+  label: string;
+  exact?: boolean;
+}
+
+const MEMBER_LINKS: NavLink[] = [
+  { path: '/member', label: 'لوحة العضو' },
+  { path: '/directory', label: 'دليل الأعضاء' },
+  { path: '/studio', label: 'بطاقة العضوية' },
+];
+
+const STAFF_LINKS: NavLink[] = [
+  { path: '/admin', label: 'نظرة عامة', exact: true },
+  { path: '/admin/applications', label: 'سجل العضويات' },
+  { path: '/admin/tiers', label: 'فئات العضوية' },
+  { path: '/admin/activities', label: 'الفعاليات والحضور' },
+  { path: '/admin/tickets', label: 'تذاكر الدعم' },
+  { path: '/admin/bylaws', label: 'فهرس اللوائح' },
+];
 
 @Component({
   selector: 'athar-navbar',
@@ -10,7 +31,7 @@ import { AuthService } from '../../../core/services/auth.service';
     <header class="sticky top-0 z-50 h-[76px] bg-[#012f18] text-white shadow-sm backdrop-blur-xl">
       <div class="mx-auto flex h-full max-w-[1400px] items-center justify-between gap-6 px-4 sm:px-8">
         <!-- Right (RTL start): Official CXA White Logo -->
-        <a routerLink="/tiers" class="flex shrink-0 items-center gap-3">
+        <a [routerLink]="homeRoute()" class="flex shrink-0 items-center gap-3">
           <img
             src="/cxa/logo-En.png"
             alt="جمعية تجربة العميل السعودية — Saudi CX Association"
@@ -18,75 +39,28 @@ import { AuthService } from '../../../core/services/auth.service';
           />
         </a>
 
-        <!-- Center: CXA Navigation Links -->
-        <nav aria-label="التنقل الرئيسي" class="hidden md:flex">
-          <ul class="flex items-center gap-8 text-[0.95rem] font-medium text-white/80">
-            <li>
-              <a
-                routerLink="/tiers"
-                routerLinkActive="!text-white font-bold underline decoration-2 underline-offset-8"
-                ariaCurrentWhenActive="page"
-                class="whitespace-nowrap transition hover:text-white"
-              >
-                العضويات
-              </a>
-            </li>
-            <li>
-              <a
-                routerLink="/register"
-                routerLinkActive="!text-white font-bold underline decoration-2 underline-offset-8"
-                ariaCurrentWhenActive="page"
-                class="whitespace-nowrap transition hover:text-white"
-              >
-                الانضمام
-              </a>
-            </li>
-            <li>
-              <a
-                routerLink="/directory"
-                routerLinkActive="!text-white font-bold underline decoration-2 underline-offset-8"
-                ariaCurrentWhenActive="page"
-                class="whitespace-nowrap transition hover:text-white"
-              >
-                دليل الأعضاء
-              </a>
-            </li>
-            <li>
-              <a
-                routerLink="/studio"
-                routerLinkActive="!text-white font-bold underline decoration-2 underline-offset-8"
-                ariaCurrentWhenActive="page"
-                class="whitespace-nowrap transition hover:text-white"
-              >
-                بطاقة العضوية
-              </a>
-            </li>
-            <li>
-              <a
-                routerLink="/member"
-                routerLinkActive="!text-white font-bold underline decoration-2 underline-offset-8"
-                ariaCurrentWhenActive="page"
-                class="whitespace-nowrap transition hover:text-white"
-              >
-                لوحة العضو
-              </a>
-            </li>
-            @if (auth.isStaff()) {
-              <li>
-                <a
-                  routerLink="/admin"
-                  routerLinkActive="!text-white font-bold underline decoration-2 underline-offset-8"
-                  ariaCurrentWhenActive="page"
-                  class="whitespace-nowrap text-emerald-200 transition hover:text-white"
-                >
-                  لوحة العمليات
-                </a>
-              </li>
-            }
-          </ul>
-        </nav>
+        <!-- Center: Persona-scoped Navigation Links (empty for visitors) -->
+        @if (navLinks().length > 0) {
+          <nav aria-label="التنقل الرئيسي" class="hidden md:flex">
+            <ul class="flex items-center gap-6 text-[0.95rem] font-medium text-white/80">
+              @for (item of navLinks(); track item.path) {
+                <li>
+                  <a
+                    [routerLink]="item.path"
+                    routerLinkActive="!text-white font-bold underline decoration-2 underline-offset-8"
+                    [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                    ariaCurrentWhenActive="page"
+                    class="whitespace-nowrap transition hover:text-white"
+                  >
+                    {{ item.label }}
+                  </a>
+                </li>
+              }
+            </ul>
+          </nav>
+        }
 
-        <!-- Left (RTL end): Exact CXA White Login Button -->
+        <!-- Left (RTL end): Auth action -->
         <div class="flex items-center gap-3">
           @if (auth.isLoggedIn()) {
             <span class="hidden text-xs text-white/75 lg:inline" dir="ltr">{{ auth.me().username }}</span>
@@ -110,44 +84,61 @@ import { AuthService } from '../../../core/services/auth.service';
             </a>
           }
 
-          <button
-            type="button"
-            popovertarget="athar-mobile-nav"
-            popovertargetaction="toggle"
-            aria-controls="athar-mobile-nav"
-            aria-label="قائمة التنقل"
-            class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white md:hidden"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" />
-            </svg>
-          </button>
+          @if (navLinks().length > 0) {
+            <button
+              type="button"
+              popovertarget="athar-mobile-nav"
+              popovertargetaction="toggle"
+              aria-controls="athar-mobile-nav"
+              aria-label="قائمة التنقل"
+              class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white md:hidden"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" />
+              </svg>
+            </button>
+          }
         </div>
       </div>
 
-      <nav
-        id="athar-mobile-nav"
-        popover="auto"
-        aria-label="تنقل الجوال"
-        class="m-0 ms-auto mt-[4.5rem] w-[min(82dvw,20rem)] rounded-2xl border border-white/15 bg-[#012f18] p-3 text-sm font-medium text-white shadow-2xl md:hidden"
-      >
-        <ul class="flex flex-col gap-1">
-          <li><a routerLink="/tiers" routerLinkActive="bg-white/15 font-bold underline" ariaCurrentWhenActive="page" class="block rounded-lg px-3 py-2.5">العضويات</a></li>
-          <li><a routerLink="/register" routerLinkActive="bg-white/15 font-bold underline" ariaCurrentWhenActive="page" class="block rounded-lg px-3 py-2.5">الانضمام</a></li>
-          <li><a routerLink="/directory" routerLinkActive="bg-white/15 font-bold underline" ariaCurrentWhenActive="page" class="block rounded-lg px-3 py-2.5">دليل الأعضاء</a></li>
-          <li><a routerLink="/studio" routerLinkActive="bg-white/15 font-bold underline" ariaCurrentWhenActive="page" class="block rounded-lg px-3 py-2.5">بطاقة العضوية</a></li>
-          <li><a routerLink="/member" routerLinkActive="bg-white/15 font-bold underline" ariaCurrentWhenActive="page" class="block rounded-lg px-3 py-2.5">لوحة العضو</a></li>
-          @if (auth.isStaff()) {
-            <li><a routerLink="/admin" routerLinkActive="bg-white/15 font-bold underline" ariaCurrentWhenActive="page" class="block rounded-lg px-3 py-2.5 text-emerald-200">لوحة العمليات</a></li>
-          }
-        </ul>
-      </nav>
+      @if (navLinks().length > 0) {
+        <nav
+          id="athar-mobile-nav"
+          popover="auto"
+          aria-label="تنقل الجوال"
+          class="m-0 ms-auto mt-[4.5rem] w-[min(82dvw,20rem)] rounded-2xl border border-white/15 bg-[#012f18] p-3 text-sm font-medium text-white shadow-2xl md:hidden"
+        >
+          <ul class="flex flex-col gap-1">
+            @for (item of navLinks(); track item.path) {
+              <li>
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="bg-white/15 font-bold underline"
+                  [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                  ariaCurrentWhenActive="page"
+                  class="block rounded-lg px-3 py-2.5"
+                >
+                  {{ item.label }}
+                </a>
+              </li>
+            }
+          </ul>
+        </nav>
+      }
     </header>
   `,
 })
 export class NavbarComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+
+  protected readonly homeRoute = computed(() =>
+    !this.auth.isLoggedIn() ? '/tiers' : this.auth.isStaff() ? '/admin' : '/member',
+  );
+
+  protected readonly navLinks = computed<NavLink[]>(() =>
+    !this.auth.isLoggedIn() ? [] : this.auth.isStaff() ? STAFF_LINKS : MEMBER_LINKS,
+  );
 
   protected async onLogout(): Promise<void> {
     await this.auth.logout();
