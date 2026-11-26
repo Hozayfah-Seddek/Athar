@@ -2,16 +2,27 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# An explicit PGHOST/PGPORT (e.g. Replit, another demo DB) wins over a running Compose db.
+EXPLICIT_CONN="${PGHOST:+1}${PGPORT:+1}"
 PGHOST="${PGHOST:-localhost}"
 PGPORT="${PGPORT:-5433}"
 PGUSER="${PGUSER:-athar}"
 PGDATABASE="${PGDATABASE:-athar}"
 
+# ON_ERROR_STOP + single transaction: any failed statement aborts the whole seed (nothing half-applied)
+# and returns non-zero, so set -e stops before the completion message.
+PSQL_OPTS=(-v ON_ERROR_STOP=1 --single-transaction)
+
+compose_db_running() {
+  command -v docker >/dev/null 2>&1 &&
+    docker compose -f "$ROOT_DIR/docker-compose.yml" ps --status running db 2>/dev/null | grep -q db
+}
+
 run_psql() {
-  if command -v docker >/dev/null 2>&1 && docker compose -f "$ROOT_DIR/docker-compose.yml" ps --status running db 2>/dev/null | grep -q db; then
-    docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T db psql -U "$PGUSER" -d "$PGDATABASE"
+  if [[ -z "$EXPLICIT_CONN" ]] && compose_db_running; then
+    docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T db psql "${PSQL_OPTS[@]}" -U "$PGUSER" -d "$PGDATABASE"
   elif command -v psql >/dev/null 2>&1; then
-    psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE"
+    psql "${PSQL_OPTS[@]}" -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE"
   else
     echo "Neither running Docker 'db' container nor local 'psql' was found." >&2
     exit 1
