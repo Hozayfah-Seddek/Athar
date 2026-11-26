@@ -1,5 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { DemoHelperService } from '../../../core/services/demo-helper.service';
@@ -16,7 +18,17 @@ interface ChatMessage {
   requesterNameDraft?: string;
   requesterEmailDraft?: string;
   requesterEmailError?: string;
+  redirectPath?: string | null;
+  redirectLabel?: string | null;
+  redirectState?: 'pending' | 'accepted' | 'dismissed';
+  escalationOffered?: boolean;
+  escalationState?: 'pending' | 'accepted' | 'dismissed';
 }
+
+const AFFIRMATIVE_REPLY = /^(?:نعم|اي|إي|ايه|إيه|ايوه|أيوه|أيوة|ايوا|أكيد|اكيد|تمام|موافق|حسناً|حسنا|انتقل|ودني|خذني|انقلني|yes|y|yeah|yep|sure|ok|okay|go|take me there)[\s!.؟?]*$/i;
+const NEGATIVE_REPLY = /^(?:لا|لأ|لا شكراً|لا شكرا|مو الحين|بعدين|إلغاء|الغاء|no|n|nope|nah|cancel|not now)[\s!.؟?]*$/i;
+/** HTTP statuses guaranteed to be rejected before ticket persistence (validation, auth, rate limit). */
+const PRE_WRITE_REJECTION_STATUSES = new Set([400, 401, 403, 422, 429]);
 
 const QUICK_CHIPS: { label: string; prompt: string }[] = [
   { label: 'العضوية والخدمات', prompt: 'ما الخدمات التي تقدمها الجمعية لأعضائها، وكيف أستفيد منها؟' },
@@ -146,10 +158,55 @@ const QUICK_CHIPS: { label: string; prompt: string }[] = [
                     </ul>
                   }
 
+                  @if (msg.redirectPath && msg.redirectState === 'pending') {
+                    <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-2.5">
+                      <button
+                        type="button"
+                        (click)="confirmRedirect(msg)"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-[#2e3bff] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110"
+                      >
+                        <span>نعم، انتقل الآن</span>
+                        <span aria-hidden="true">←</span>
+                      </button>
+                      <button
+                        type="button"
+                        (click)="dismissRedirect(msg)"
+                        class="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15"
+                      >
+                        لا، شكراً
+                      </button>
+                    </div>
+                  }
+
+                  @if (msg.escalationOffered && msg.escalationState === 'pending') {
+                    <div class="mt-2.5 space-y-2 border-t border-white/10 pt-2.5">
+                      <p class="text-xs text-slate-200">هل ترغب في تصعيد الاستفسار وفتح تذكرة دعم فني؟</p>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          (click)="confirmEscalation(msg)"
+                          [disabled]="loading()"
+                          class="inline-flex items-center gap-1.5 rounded-lg bg-[#2e3bff] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50"
+                        >
+                          نعم، افتح تذكرة دعم
+                        </button>
+                        <button
+                          type="button"
+                          (click)="dismissEscalation(msg)"
+                          [disabled]="loading()"
+                          class="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 disabled:opacity-50"
+                        >
+                          لا، شكراً
+                        </button>
+                      </div>
+                    </div>
+                  }
+
                   @if (msg.handoffTicketId) {
-                    <p class="mt-2.5 rounded-lg border border-amber-400/30 bg-amber-400/15 px-2.5 py-1.5 text-xs text-amber-200">
-                      لم أجد إجابة مؤكدة، فأحلت استفسارك إلى فريق الدعم. رقم تذكرتك #{{ msg.handoffTicketId }}، وقد حُميت بياناتك الشخصية.
-                    </p>
+                    <div class="mt-2.5 inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-400/15 px-3 py-1.5 text-xs text-emerald-100">
+                      <span>رقم التذكرة:</span>
+                      <span class="font-mono font-bold" dir="ltr">#{{ msg.handoffTicketId }}</span>
+                    </div>
                   }
 
                   @if (msg.requiresRequesterDetails && msg.ticketQuestion) {
@@ -299,6 +356,7 @@ const QUICK_CHIPS: { label: string; prompt: string }[] = [
 })
 export class AiWidgetComponent {
   private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
   private readonly demoHelper = inject(DemoHelperService);
   private readonly scrollArea = viewChild<ElementRef<HTMLElement>>('scrollArea');
   private nextId = 2;
@@ -365,6 +423,34 @@ export class AiWidgetComponent {
       return;
     }
 
+    const pendingRedirect = this.findLatestPendingRedirect();
+    if (pendingRedirect && AFFIRMATIVE_REPLY.test(text)) {
+      this.draft = '';
+      this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
+      this.confirmRedirect(pendingRedirect);
+      return;
+    }
+    if (pendingRedirect && NEGATIVE_REPLY.test(text)) {
+      this.draft = '';
+      this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
+      this.dismissRedirect(pendingRedirect);
+      return;
+    }
+
+    const pendingEscalation = this.findLatestPendingEscalation();
+    if (pendingEscalation && AFFIRMATIVE_REPLY.test(text)) {
+      this.draft = '';
+      this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
+      await this.confirmEscalation(pendingEscalation);
+      return;
+    }
+    if (pendingEscalation && NEGATIVE_REPLY.test(text)) {
+      this.draft = '';
+      this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
+      this.dismissEscalation(pendingEscalation);
+      return;
+    }
+
     this.draft = '';
     this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
     this.loading.set(true);
@@ -417,7 +503,7 @@ export class AiWidgetComponent {
     this.loading.set(true);
     this.scrollToBottom();
     try {
-      const res = await firstValueFrom(this.api.chat(msg.ticketQuestion, name, email));
+      const res = await firstValueFrom(this.api.chat(msg.ticketQuestion, name, email, true));
       this.messages.update((list) =>
         list.map((message) =>
           message.id === msg.id
@@ -446,7 +532,117 @@ export class AiWidgetComponent {
     }
   }
 
+  protected confirmRedirect(msg: ChatMessage): void {
+    const path = msg.redirectPath;
+    if (!path || !path.startsWith('/')) return;
+    const label = msg.redirectLabel || path;
+    this.messages.update((list) => [
+      ...list.map((m) => (m.id === msg.id ? { ...m, redirectState: 'accepted' as const } : m)),
+      {
+        id: this.nextId++,
+        sender: 'assistant',
+        text: `جارٍ نقلك إلى «${label}»…`,
+      },
+    ]);
+    this.scrollToBottom();
+    if (this.expanded()) {
+      this.expanded.set(false);
+    }
+    void this.router.navigateByUrl(path);
+  }
+
+  protected dismissRedirect(msg: ChatMessage): void {
+    this.messages.update((list) => [
+      ...list.map((m) => (m.id === msg.id ? { ...m, redirectState: 'dismissed' as const } : m)),
+      {
+        id: this.nextId++,
+        sender: 'assistant',
+        text: 'حسناً، أخبرني إذا احتجت أي مساعدة أخرى.',
+      },
+    ]);
+    this.scrollToBottom();
+  }
+
+  protected async confirmEscalation(msg: ChatMessage): Promise<void> {
+    if (!msg.ticketQuestion || this.loading()) return;
+    this.loading.set(true);
+    this.scrollToBottom();
+    try {
+      const res = await firstValueFrom(this.api.chat(msg.ticketQuestion, undefined, undefined, true));
+      this.messages.update((list) =>
+        list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'accepted' as const } : m)),
+      );
+      this.appendAssistantResponse(res, msg.ticketQuestion);
+    } catch (err) {
+      const confirmedRejection = err instanceof HttpErrorResponse && PRE_WRITE_REJECTION_STATUSES.has(err.status);
+      if (confirmedRejection) {
+        const text =
+          err.status === 429
+            ? 'تم تجاوز حد الطلبات مؤقتاً. لم تُفتح التذكرة بعد، ويمكنك إعادة المحاولة بعد لحظات.'
+            : 'تعذر فتح تذكرة الدعم حالياً. لم تُفتح التذكرة، ويمكنك إعادة المحاولة.';
+        this.messages.update((list) => [
+          ...list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'dismissed' as const } : m)),
+          {
+            id: this.nextId++,
+            sender: 'assistant',
+            text,
+            escalationOffered: true,
+            escalationState: 'pending',
+            ticketQuestion: msg.ticketQuestion,
+          },
+        ]);
+      } else {
+        this.messages.update((list) => [
+          ...list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'dismissed' as const } : m)),
+          {
+            id: this.nextId++,
+            sender: 'assistant',
+            text: 'حدث انقطاع أثناء معالجة طلب التذكرة. يرجى التحقق من صفحة التذاكر قبل إعادة المحاولة لتجنب تكرار التذكرة.',
+          },
+        ]);
+      }
+    } finally {
+      this.loading.set(false);
+      this.scrollToBottom();
+    }
+  }
+
+  protected dismissEscalation(msg: ChatMessage): void {
+    this.messages.update((list) => [
+      ...list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'dismissed' as const } : m)),
+      {
+        id: this.nextId++,
+        sender: 'assistant',
+        text: 'حسناً، أخبرني إذا احتجت أي مساعدة أخرى.',
+      },
+    ]);
+    this.scrollToBottom();
+  }
+
+  private findLatestPendingEscalation(): ChatMessage | undefined {
+    const list = this.messages();
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].sender === 'assistant') {
+        return list[i].escalationOffered && list[i].escalationState === 'pending' ? list[i] : undefined;
+      }
+    }
+    return undefined;
+  }
+
+  private findLatestPendingRedirect(): ChatMessage | undefined {
+    const list = this.messages();
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].sender === 'assistant') {
+        return list[i].redirectPath && list[i].redirectState === 'pending' ? list[i] : undefined;
+      }
+    }
+    return undefined;
+  }
+
   private appendAssistantResponse(res: ChatResponse, question: string): void {
+    const redirectPath = res.redirectPath && res.redirectPath.startsWith('/') ? res.redirectPath : null;
+    const autoRedirect = Boolean(redirectPath && res.autoRedirect);
+    const escalationOffered = Boolean(res.escalationOffered);
     this.messages.update((list) => [
       ...list,
       {
@@ -456,9 +652,20 @@ export class AiWidgetComponent {
         citations: res.citations,
         handoffTicketId: res.handoffTicketId,
         requiresRequesterDetails: res.requesterDetailsRequired,
-        ticketQuestion: res.requesterDetailsRequired ? question : undefined,
+        ticketQuestion: res.requesterDetailsRequired || escalationOffered ? question : undefined,
+        redirectPath,
+        redirectLabel: redirectPath ? (res.redirectLabel ?? redirectPath) : null,
+        redirectState: redirectPath ? (autoRedirect ? 'accepted' : 'pending') : undefined,
+        escalationOffered,
+        escalationState: escalationOffered ? 'pending' : undefined,
       },
     ]);
+    if (autoRedirect && redirectPath) {
+      if (this.expanded()) {
+        this.expanded.set(false);
+      }
+      void this.router.navigateByUrl(redirectPath);
+    }
   }
 
   private scrollToBottom(): void {

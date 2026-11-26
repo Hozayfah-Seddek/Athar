@@ -99,11 +99,12 @@ export class ApiService {
     return this.http.get<SupportTicket[]>('/api/admin/tickets');
   }
 
-  chat(message: string, requesterName?: string, requesterEmail?: string): Observable<ChatResponse> {
+  chat(message: string, requesterName?: string, requesterEmail?: string, escalate?: boolean): Observable<ChatResponse> {
     const req: ChatRequest = {
       message,
       ...(requesterName ? { requesterName } : {}),
       ...(requesterEmail ? { requesterEmail } : {}),
+      ...(escalate ? { escalate: true } : {}),
     };
     return this.http.post<ChatResponse>('/api/ai/chat', req);
   }

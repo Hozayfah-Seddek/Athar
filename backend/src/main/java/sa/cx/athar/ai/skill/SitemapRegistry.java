@@ -47,8 +47,20 @@ public class SitemapRegistry {
         if (query == null || query.isBlank()) return Optional.empty();
         String q = query.toLowerCase(Locale.ROOT);
 
+        // Direct path match (longest path first so /admin/tickets beats /admin)
+        SitemapEntry directMatch = entries.values().stream()
+                .filter(e -> q.contains(e.path().toLowerCase(Locale.ROOT)))
+                .max((a, b) -> Integer.compare(a.path().length(), b.path().length()))
+                .orElse(null);
+        if (directMatch != null) {
+            return Optional.of(directMatch);
+        }
+
         if (q.contains("تسجيل دخول") || q.contains("تسجيل الدخول") || q.contains("دخول") || q.contains("login") || q.contains("signin") || q.contains("sign in")) {
             return Optional.of(entries.get("nav.login"));
+        }
+        if (q.contains("طلبات الانتساب") || q.contains("طلبات العضوية") || q.contains("applications")) {
+            return Optional.of(entries.get("nav.admin_applications"));
         }
         if (q.contains("سجل") || q.contains("تسجيل") || q.contains("register") || q.contains("انضمام") || q.contains("اشتراك") || q.contains("signup") || q.contains("sign up")) {
             return Optional.of(entries.get("nav.register"));
