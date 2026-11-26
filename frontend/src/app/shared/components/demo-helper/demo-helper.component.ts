@@ -371,9 +371,9 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                       (ngModelChange)="regPreset.set($event)"
                       class="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
                     >
-                      <option value="INDIVIDUAL_AMBASSADOR">فرد — فئة سفير (750 ر.س)</option>
-                      <option value="INDIVIDUAL_AFFILIATE">فرد — فئة منتسب (250 ر.س)</option>
-                      <option value="COMPANY_SUPPORTER">شركة / جهة — فئة داعم (100,000 ر.س)</option>
+                      <option value="INDIVIDUAL_AMBASSADOR">فرد — فئة سفير (750 ريال)</option>
+                      <option value="INDIVIDUAL_AFFILIATE">فرد — فئة منتسب (250 ريال)</option>
+                      <option value="COMPANY_SUPPORTER">شركة / جهة — فئة داعم (100,000 ريال)</option>
                     </select>
                       <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                     </div>

@@ -310,7 +310,8 @@ describe('RegistrationWizardComponent', () => {
     advanceToStep2({ newsletterOptIn: true });
 
     expect(root.querySelector('fieldset legend')?.textContent).toContain('فئة العضوية');
-    expect(root.textContent).toContain('300 ر.س');
+    expect(root.textContent).toContain('300');
+    expect(root.querySelector('img[src="/cxa/Currency-Symbol.svg"]')).not.toBeNull();
     expect(root.textContent).toContain('خالد الحربي');
 
     const affiliateRadio = root.querySelector('input[type="radio"][value="AFFILIATE"]') as HTMLInputElement;
@@ -476,13 +477,15 @@ describe('RegistrationWizardComponent', () => {
     let root = fixture.nativeElement as HTMLElement;
     advanceToStep2();
     expect((root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement).value).toBe('AMBASSADOR');
-    expect(root.textContent).toContain('300 ر.س');
+    expect(root.textContent).toContain('300');
+    expect(root.querySelector('img[src="/cxa/Currency-Symbol.svg"]')).not.toBeNull();
 
     await setup('NON_EXISTENT', 'error');
     root = fixture.nativeElement as HTMLElement;
     advanceToStep2();
     expect((root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement).value).toBe('AMBASSADOR');
-    expect(root.textContent).toContain('750 ر.س');
+    expect(root.textContent).toContain('750');
+    expect(root.querySelector('img[src="/cxa/Currency-Symbol.svg"]')).not.toBeNull();
 
     await setup('supporter', 'error');
     root = fixture.nativeElement as HTMLElement;
@@ -492,7 +495,8 @@ describe('RegistrationWizardComponent', () => {
     setInputValue(root.querySelector('#reg-rep-mobile') as HTMLInputElement, '0559876543');
     advanceToStep2();
     expect((root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement).value).toBe('SUPPORTER');
-    expect(root.textContent).toContain('100000 ر.س');
+    expect(root.textContent).toContain('100000');
+    expect(root.querySelector('img[src="/cxa/Currency-Symbol.svg"]')).not.toBeNull();
   });
 
   it('displays PENDING_REVIEW confirmation step without redirecting to Tap', async () => {

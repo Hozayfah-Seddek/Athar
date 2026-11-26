@@ -50,7 +50,10 @@ import { AdminKpis, TicketRow } from '../admin.models';
 
         <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5 transition hover:border-[#323A89]/30 hover:bg-white">
           <h2 class="text-xs font-semibold text-[#666666]">الإيراد السنوي للعضويات النشطة</h2>
-          <p class="mt-3 text-3xl font-extrabold text-[#0b0e1d] tabular-nums">{{ sar(k.annualRevenueHalalas) }}</p>
+          <p class="mt-3 flex items-center gap-1.5 text-3xl font-extrabold text-[#0b0e1d] tabular-nums">
+            <span dir="ltr">{{ sar(k.annualRevenueHalalas) }}</span>
+            <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="h-5 w-auto" />
+          </p>
           <p class="mt-2 text-xs text-[#666666]">مجموع رسوم فئات الأعضاء النشطين</p>
         </article>
 

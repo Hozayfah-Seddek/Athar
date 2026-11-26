@@ -41,9 +41,14 @@ function toHalalas(value: FormDataEntryValue | null): number {
               </div>
               <span class="rounded-md px-2.5 py-0.5 text-xs font-bold" [class]="TIER_STATUS[t.status].tone">{{ TIER_STATUS[t.status].label }}</span>
             </div>
-            <p class="mt-4 text-2xl font-extrabold text-[#0b0e1d] tabular-nums">
-              {{ t.annualFeeHalalas === 0 ? 'مجانية' : sar(t.annualFeeHalalas) }}
-              @if (t.annualFeeHalalas > 0) { <span class="text-sm font-medium text-[#666666]">/ سنوياً</span> }
+            <p class="mt-4 flex items-center gap-1.5 text-2xl font-extrabold text-[#0b0e1d] tabular-nums">
+              @if (t.annualFeeHalalas === 0) {
+                <span>مجانية</span>
+              } @else {
+                <span dir="ltr">{{ sar(t.annualFeeHalalas) }}</span>
+                <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="h-5 w-auto" />
+                <span class="text-sm font-medium text-[#666666]">/ سنوياً</span>
+              }
             </p>
             <p class="mt-3 flex-1 text-sm leading-relaxed text-[#666666]">{{ t.benefitsAr || 'لم تُضف مزايا بعد.' }}</p>
             <div class="mt-4 flex items-center justify-between gap-3 border-t border-[#f0f2f7] pt-4">
@@ -79,7 +84,10 @@ function toHalalas(value: FormDataEntryValue | null): number {
               <span class="error-msg">الاسم بالإنجليزية مطلوب.</span>
             </div>
             <div class="sm:col-span-2">
-              <label for="t-fee" class="block text-sm font-semibold text-slate-800">الرسوم السنوية (ريال سعودي)</label>
+              <label for="t-fee" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                <span>الرسوم السنوية</span>
+                <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
+              </label>
               <p id="t-fee-hint" class="text-xs text-slate-500">اكتب 0 للفئة المجانية. تُحفظ داخلياً بالهللة.</p>
               <input id="t-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required [value]="t.annualFeeHalalas / 100" aria-describedby="t-fee-hint" class="mt-1 w-full rounded-xl border border-slate-300 px-3 sm:w-60" dir="ltr" />
               <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
@@ -151,7 +159,10 @@ function toHalalas(value: FormDataEntryValue | null): number {
             <span class="error-msg">الاسم بالإنجليزية مطلوب.</span>
           </div>
           <div>
-            <label for="n-fee" class="block text-sm font-semibold text-slate-800">الرسوم السنوية (ريال سعودي)</label>
+            <label for="n-fee" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+              <span>الرسوم السنوية</span>
+              <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
+            </label>
             <input id="n-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required value="0" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3 sm:w-60" />
             <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
           </div>

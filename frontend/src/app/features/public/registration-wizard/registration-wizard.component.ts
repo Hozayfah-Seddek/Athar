@@ -759,8 +759,14 @@ export function isValidSaudiNationalId(raw: string): boolean {
                       </span>
                     }
                   </span>
-                  <span class="text-sm font-bold text-emerald-800">
-                    {{ tier.annualFeeHalalas === 0 ? 'مجاناً' : (tier.annualFeeHalalas / 100) + ' ر.س / سنوياً' }}
+                  <span class="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-800 tabular-nums">
+                    @if (tier.annualFeeHalalas === 0) {
+                      <span>مجاناً</span>
+                    } @else {
+                      <span dir="ltr">{{ tier.annualFeeHalalas / 100 }}</span>
+                      <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
+                      <span>/ سنوياً</span>
+                    }
                   </span>
                 </div>
 
@@ -821,7 +827,11 @@ export function isValidSaudiNationalId(raw: string): boolean {
                     @if (tier.annualFeeHalalas === 0) {
                       مجاناً (تُفعّل بعد مراجعة وقبول الطلب)
                     } @else {
-                      {{ tier.annualFeeHalalas / 100 }} ر.س (تُدفع بعد مراجعة وقبول الطلب)
+                      <span class="inline-flex items-center gap-1 tabular-nums">
+                        <span dir="ltr">{{ tier.annualFeeHalalas / 100 }}</span>
+                        <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
+                        <span>(تُدفع بعد مراجعة وقبول الطلب)</span>
+                      </span>
                     }
                   } @else {
                     غير محددة

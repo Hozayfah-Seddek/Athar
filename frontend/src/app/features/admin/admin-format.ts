@@ -13,7 +13,7 @@ const dateTimeFormat = new Intl.DateTimeFormat('ar-SA-u-ca-gregory', {
 
 /** Money arrives as integer halalas; only divide at display time. */
 export function sar(halalas: number): string {
-  return `${sarFormat.format(halalas / 100)} ر.س`;
+  return sarFormat.format(halalas / 100);
 }
 
 export function num(n: number): string {
