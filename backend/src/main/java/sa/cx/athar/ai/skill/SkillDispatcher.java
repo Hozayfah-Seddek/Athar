@@ -14,7 +14,6 @@ import sa.cx.athar.ai.intent.IntentClassifier;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -99,6 +98,15 @@ public class SkillDispatcher {
      * Dispatches user message to the appropriate skill, checking authorization and handling fallbacks.
      */
     public ChatResponseDTO dispatch(String rawMessage, Authentication auth) {
+        return dispatch(rawMessage, auth, null, null);
+    }
+
+    public ChatResponseDTO dispatch(String rawMessage, Authentication auth, String requesterName) {
+        return dispatch(rawMessage, auth, requesterName, null);
+    }
+
+    public ChatResponseDTO dispatch(String rawMessage, Authentication auth,
+                                    String requesterName, String requesterEmail) {
         IntentClassificationDTO classification = classifier.classify(rawMessage);
         String intentKey = classification.intent().name().toUpperCase(Locale.ROOT);
         boolean isArabic = isArabicText(rawMessage);
@@ -165,13 +173,22 @@ public class SkillDispatcher {
         }
 
         try {
-            return skill.execute(classification, auth);
+            return skill.execute(classification, auth, requesterName, requesterEmail);
         } catch (Exception e) {
             log.warn("Skill execution failed for {}", skill.getName(), e);
-            UUID ticketId = handoff.open(classification);
+            HandoffTicketService.Result result = handoff.open(classification, auth, requesterName, requesterEmail);
+            String answer;
+            if (result.requesterDetailsRequired()) {
+                answer = isArabic
+                        ? BylawRagSkill.REQUESTER_DETAILS_REQUIRED_MSG
+                        : "I could not find a verified answer. Enter your name and email to refer your question to technical support and open a ticket.";
+            } else {
+                answer = isArabic ? BylawRagSkill.HANDOFF_MSG
+                        : "Unable to process your request. A ticket has been opened for staff.";
+            }
             return new ChatResponseDTO(
-                    isArabic ? BylawRagSkill.HANDOFF_MSG : "Unable to process your request. A ticket has been opened for staff.",
-                    List.of(), classification.intent().name(), classification.department().name(), ticketId
+                    answer, List.of(), classification.intent().name(), classification.department().name(),
+                    result.ticketId(), result.requesterDetailsRequired()
             );
         }
     }

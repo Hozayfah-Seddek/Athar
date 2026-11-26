@@ -32,7 +32,6 @@ describe('encodeQr', () => {
     expect(qr.size).toBe(21);
     expect(qr.modules[13][8]).toBe(true);
     expect(decodeQrMatrix(qr)).toBe(payload);
-    // Top-left, top-right, bottom-left finder centers & borders
     for (const [r0, c0] of [
       [0, 0],
       [0, 14],
@@ -43,7 +42,6 @@ describe('encodeQr', () => {
       expect(qr.modules[r0 + 3][c0 + 3]).toBe(true);
       expect(qr.modules[r0 + 6][c0 + 6]).toBe(true);
     }
-    // Top-left separator
     for (let i = 0; i <= 7; i++) {
       expect(qr.modules[7][i]).toBe(false);
       expect(qr.modules[i][7]).toBe(false);
@@ -105,7 +103,6 @@ describe('encodeQr', () => {
       ...repeat(1, s),
     ];
 
-    // 2x (2:2:6:2:2) fits Version 1 (21x21) with a 4-light margin on either side
     const v1 = checkerboard(21);
     const row2xTrailing = [...core(2), 0, 0, 0, 0, 1, 0, 1];
     const row2xBrokenTrailing = [...core(2), 0, 0, 0, 1, 1, 0, 1];
@@ -116,7 +113,6 @@ describe('encodeQr', () => {
     expect(penalty(applyRow(v1, row2xLeading)) - penalty(applyRow(v1, row2xBrokenLeading))).toBe(40);
     expect(penalty(applyCol(v1, row2xLeading)) - penalty(applyCol(v1, row2xBrokenLeading))).toBe(40);
 
-    // Core bordered on both sides by >= 4 light modules scores 40 once, not 80 (1x and 2x)
     const v15 = checkerboard(15);
     const oneSided1x = [0, 0, 0, 0, ...core(1), 0, 1, 0, 1];
     const twoSided1x = [0, 0, 0, 0, ...core(1), 0, 0, 0, 0];
@@ -131,7 +127,6 @@ describe('encodeQr', () => {
     expect(penalty(applyRow(m22, twoSided2x))).toBe(penalty(applyRow(m22, oneSided2x)));
     expect(penalty(applyCol(m22, twoSided2x))).toBe(penalty(applyCol(m22, oneSided2x)));
 
-    // Matches starting/ending inside longer outer dark runs (3:2:6:2:2 or 2:2:6:2:3) must not trigger +40
     const extendedLeadDark = [1, ...core(2), 0, 0, 0, 0, 1, 0, 1];
     const extendedTrailDark = [1, 0, 1, 0, 0, 0, 0, ...core(2), 1];
     expect(penalty(applyRow(m22, extendedLeadDark))).toBeLessThan(40);
@@ -139,7 +134,6 @@ describe('encodeQr', () => {
     expect(penalty(applyRow(m22, extendedTrailDark))).toBeLessThan(40);
     expect(penalty(applyCol(m22, extendedTrailDark))).toBeLessThan(40);
 
-    // 3x (3:3:9:3:3) fits Version 2 (25x25) and 4x (4:4:12:4:4) fits Version 4 (33x33)
     const v2 = checkerboard(25);
     const row3x = [...core(3), 0, 0, 0, 0];
     const row3xBroken = [...core(3), 0, 0, 0, 1];
@@ -203,52 +197,96 @@ describe('LinkedinCardStudioComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders 1200x627 RTL-safe SVG overlay, locked membership details, and QR modules', () => {
-    const svg = host.querySelector('svg');
+  it('renders 1080x1080 official CXA welcome SVG overlay with honorific, name, and tier welcome headline', () => {
+    const svg = host.querySelector('svg[role="img"]');
     expect(svg).toBeTruthy();
-    expect(svg?.getAttribute('viewBox')).toBe('0 0 1200 627');
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 1080 1080');
     expect(svg?.getAttribute('direction')).toBe('ltr');
-    expect(svg?.textContent).toContain('ATH-00001001');
-    expect(svg?.textContent).toContain('سفير تجربة العميل');
-    expect(svg?.querySelectorAll('g[shape-rendering="crispEdges"] rect').length).toBeGreaterThan(100);
+    expect(svg?.textContent).toContain('نرحب بعضو الجمعية في');
+    expect(svg?.textContent).toContain('عضوية السفير');
+    expect(svg?.textContent).toContain('الاستاذ / عيد الأغا');
+    expect(host.textContent).toContain('ATH-00001001');
   });
 
-  it('exposes only the 3 editable inputs in the form', () => {
+  it('exposes honorific selector, editable name spelling input, and photo upload input', () => {
+    const honorificSelect = host.querySelector('select[name="honorific"]') as HTMLSelectElement;
+    expect(honorificSelect).toBeTruthy();
+    expect(honorificSelect.value).toBe('الاستاذ');
+
     const inputs = Array.from(host.querySelectorAll('form input'));
-    expect(inputs.map((el) => el.getAttribute('name'))).toEqual([
-      'fullNameAr',
-      'fullNameEn',
-      'headlineAr',
-    ]);
+    expect(inputs.map((el) => el.getAttribute('name'))).toEqual(['fullNameAr', 'photo']);
   });
 
-  it('accepts MemberDashboard-compatible inputs including custom tierCode and null fullNameEn', async () => {
+  it('accepts MemberDashboard-compatible inputs including custom tierCode and female default honorific', async () => {
     fixture.componentRef.setInput('membershipNumber', 'ATH-00009999');
     fixture.componentRef.setInput('tierCode', 'CUSTOM');
     fixture.componentRef.setInput('tierNameAr', 'فئة مخصصة');
+    fixture.componentRef.setInput('fullNameAr', 'سارة محمد العتيبي');
     fixture.componentRef.setInput('fullNameEn', null);
     await fixture.whenStable();
 
-    const svg = host.querySelector('svg');
-    expect(svg?.textContent).toContain('ATH-00009999');
+    const svg = host.querySelector('svg[role="img"]');
+    expect(host.textContent).toContain('ATH-00009999');
     expect(svg?.textContent).toContain('فئة مخصصة');
-    const enInput = host.querySelector('input[name="fullNameEn"]') as HTMLInputElement;
-    expect(enInput.value).toBe('');
+    expect(svg?.textContent).toContain('الاستاذة / سارة محمد العتيبي');
   });
 
-  it('updates SVG text immediately when editable inputs change', async () => {
+  it('updates SVG text immediately when honorific or name spelling changes', async () => {
+    const honorificSelect = host.querySelector('select[name="honorific"]') as HTMLSelectElement;
+    honorificSelect.value = 'الدكتور';
+    honorificSelect.dispatchEvent(new Event('change'));
+
     const arInput = host.querySelector('input[name="fullNameAr"]') as HTMLInputElement;
-    arInput.value = 'نورة السبيعي';
+    arInput.value = 'خالد العبدالله';
     arInput.dispatchEvent(new Event('input'));
 
-    const headlineInput = host.querySelector('input[name="headlineAr"]') as HTMLInputElement;
-    headlineInput.value = 'مديرة تجربة العملاء';
-    headlineInput.dispatchEvent(new Event('input'));
-
     await fixture.whenStable();
-    const svgText = host.querySelector('svg')?.textContent ?? '';
-    expect(svgText).toContain('نورة السبيعي');
-    expect(svgText).toContain('مديرة تجربة العملاء');
+    const svgText = host.querySelector('svg[role="img"]')?.textContent ?? '';
+    expect(svgText).toContain('الدكتور / خالد العبدالله');
+
+    // Empty honorific ("بدون لقب") omits the slash
+    honorificSelect.value = '';
+    honorificSelect.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    const noPrefixText = host.querySelector('svg[role="img"]')?.textContent ?? '';
+    expect(noPrefixText).toContain('خالد العبدالله');
+    expect(noPrefixText).not.toContain('/ خالد العبدالله');
+  });
+
+  it('embeds uploaded photo inside the circular SVG clip-path and supports clearing it', async () => {
+    const photoInput = host.querySelector('input[name="photo"]') as HTMLInputElement;
+    expect(host.querySelector('svg image')).toBeNull();
+    const comp = fixture.componentInstance as unknown as {
+      loadImage: (src: string) => Promise<HTMLImageElement>;
+    };
+    vi.spyOn(comp, 'loadImage').mockResolvedValue(new Image());
+
+    const pngBytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAF/wJ/AHc3WQAAAABJRU5ErkJggg=='), (char) => char.charCodeAt(0));
+    const fakePhoto = new File([pngBytes], 'avatar.png', {
+      type: 'image/png',
+    });
+    Object.defineProperty(photoInput, 'files', {
+      configurable: true,
+      value: [fakePhoto],
+    });
+    photoInput.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('svg image')).toBeTruthy();
+    });
+    const svgImage = host.querySelector('svg image') as SVGImageElement;
+    expect(svgImage.getAttribute('href')).toContain('data:image/png;base64,');
+    const clipPath = svgImage.getAttribute('clip-path') ?? '';
+    expect(clipPath).toMatch(/^url\(#athar-card-avatar-clip-/);
+    const clipId = clipPath.match(/^url\(#(.+)\)$/)?.[1];
+    expect(clipId).toBeTruthy();
+    expect(host.querySelector(`clipPath#${clipId}`)).toBeTruthy();
+
+    const clearBtn = host.querySelector('#clear-photo-btn') as HTMLButtonElement;
+    expect(clearBtn).toBeTruthy();
+    clearBtn.click();
+    await fixture.whenStable();
+    expect(host.querySelector('svg image')).toBeNull();
   });
 
   it('prepares share card before click, keeps busy true during share, uses captured membershipNumber, and releases busy in finally', async () => {
@@ -264,7 +302,7 @@ describe('LinkedinCardStudioComponent', () => {
       download: (file: File) => void;
     };
 
-    const shareBtn = host.querySelector('button[type="button"]') as HTMLButtonElement;
+    const shareBtn = host.querySelector('#share-card-btn') as HTMLButtonElement;
     expect(shareBtn.disabled).toBe(true);
 
     const rasterizeSpy = vi.spyOn(comp, 'rasterize');
@@ -326,7 +364,7 @@ describe('LinkedinCardStudioComponent', () => {
     expect(host.querySelector('[role="status"]')?.textContent).toContain('المشاركة غير متاحة');
   });
 
-  it('rasterizes fallback gradient + SVG overlay at 1200x627 and triggers PNG download on exportPng', async () => {
+  it('rasterizes fallback gradient + SVG overlay at 1080x1080 and triggers PNG download on exportPng', async () => {
     const gradientMock = { addColorStop: vi.fn() };
     const ctxMock = {
       createLinearGradient: vi.fn().mockReturnValue(gradientMock),
@@ -366,8 +404,8 @@ describe('LinkedinCardStudioComponent', () => {
     class StubImage {
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
-      naturalWidth = 1200;
-      naturalHeight = 627;
+      naturalWidth = 1080;
+      naturalHeight = 1080;
       set src(value: string) {
         queueMicrotask(() => {
           if (value.startsWith('blob:')) this.onload?.();
@@ -393,11 +431,11 @@ describe('LinkedinCardStudioComponent', () => {
 
     expect(createdCanvases).toHaveLength(1);
     const [canvas] = createdCanvases;
-    expect(canvas.width).toBe(1200);
-    expect(canvas.height).toBe(627);
-    expect(ctxMock.createLinearGradient).toHaveBeenCalledWith(0, 0, 1200, 627);
-    expect(ctxMock.fillRect).toHaveBeenCalledWith(0, 0, 1200, 627);
-    expect(ctxMock.drawImage).toHaveBeenCalledWith(expect.any(StubImage), 0, 0, 1200, 627);
+    expect(canvas.width).toBe(1080);
+    expect(canvas.height).toBe(1080);
+    expect(ctxMock.createLinearGradient).toHaveBeenCalledWith(0, 0, 1080, 1080);
+    expect(ctxMock.fillRect).toHaveBeenCalledWith(0, 0, 1080, 1080);
+    expect(ctxMock.drawImage).toHaveBeenCalledWith(expect.any(StubImage), 0, 0, 1080, 1080);
     expect(clickedAnchor).toEqual({
       href: 'blob:mock-2',
       download: 'athar-membership-card.png',
@@ -407,53 +445,14 @@ describe('LinkedinCardStudioComponent', () => {
     );
   });
 
-  it('omits QR for blank membershipNumber and trims nonblank membershipNumber', async () => {
-    fixture.componentRef.setInput('membershipNumber', '   ');
-    await fixture.whenStable();
-    expect(host.querySelector('svg g[shape-rendering="crispEdges"]')).toBeNull();
-
-    fixture.componentRef.setInput('membershipNumber', '  ATH-00001001  ');
-    await fixture.whenStable();
-    expect(host.querySelectorAll('svg g[shape-rendering="crispEdges"] rect').length).toBeGreaterThan(100);
-  });
-
   it('falls back to AMBASSADOR theme for inherited Object prototype tierCode keys', async () => {
     for (const key of ['constructor', 'toString']) {
       fixture.componentRef.setInput('tierCode', key);
       await fixture.whenStable();
-      const svg = host.querySelector('svg');
-      expect(svg?.textContent).toContain('سفير تجربة العميل');
-      expect(svg?.querySelector('rect[rx="24"]')?.getAttribute('fill')).toBe('#b45309');
+      const svg = host.querySelector('svg[role="img"]');
+      expect(svg?.textContent).toContain('عضوية السفير');
+      expect(svg?.querySelector('circle[fill="none"]')?.getAttribute('stroke')).toBe('#5250a3');
     }
-  });
-
-  it('preserves 26px for short English names, scales down long ones, and wraps ultra-long ones', async () => {
-    const getNameEnEl = () => host.querySelector('svg text[lang="en"]') as SVGTextElement;
-    const getHeadlineEl = () => {
-      const texts = Array.from(host.querySelectorAll('svg text'));
-      return texts.find((t) => t.textContent?.includes('قائدة تجربة العميل')) as SVGTextElement;
-    };
-
-    expect(getNameEnEl().getAttribute('font-size')).toBe('26');
-    expect(getNameEnEl().querySelectorAll('tspan').length).toBe(0);
-
-    fixture.componentRef.setInput(
-      'fullNameEn',
-      'Dr. Mohammed Abdulrahman Al-Qahtani Senior Enterprise Experience Leader',
-    );
-    await fixture.whenStable();
-    const scaledSize = Number(getNameEnEl().getAttribute('font-size'));
-    expect(scaledSize).toBeLessThan(26);
-    expect(scaledSize).toBeGreaterThanOrEqual(16);
-    expect(getNameEnEl().querySelectorAll('tspan').length).toBe(0);
-
-    fixture.componentRef.setInput(
-      'fullNameEn',
-      'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    );
-    await fixture.whenStable();
-    expect(getNameEnEl().querySelectorAll('tspan').length).toBe(2);
-    expect(Number(getHeadlineEl().getAttribute('y'))).toBeGreaterThan(396);
   });
 
   it('bounds loadBackground wait so stalled requests fall back to gradient and release busy', async () => {
@@ -490,8 +489,8 @@ describe('LinkedinCardStudioComponent', () => {
     class StalledBgImage {
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
-      naturalWidth = 1200;
-      naturalHeight = 627;
+      naturalWidth = 1080;
+      naturalHeight = 1080;
       set src(value: string) {
         if (value.startsWith('blob:')) {
           queueMicrotask(() => this.onload?.());
@@ -519,7 +518,7 @@ describe('LinkedinCardStudioComponent', () => {
     await exportPromise;
     fixture.detectChanges();
 
-    expect(ctxMock.createLinearGradient).toHaveBeenCalledWith(0, 0, 1200, 627);
+    expect(ctxMock.createLinearGradient).toHaveBeenCalledWith(0, 0, 1080, 1080);
     expect(comp.busy()).toBe(false);
     expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'تم تنزيل البطاقة (athar-membership-card.png).',
@@ -543,7 +542,7 @@ describe('LinkedinCardStudioComponent', () => {
         file: fakeFile,
         membershipNumber: 'ATH-00001001',
       }));
-    const shareBtn = host.querySelector('button[type="button"]') as HTMLButtonElement;
+    const shareBtn = host.querySelector('#share-card-btn') as HTMLButtonElement;
 
     comp.busy.set(true);
     fixture.detectChanges();
@@ -567,41 +566,39 @@ describe('LinkedinCardStudioComponent', () => {
     expect(shareBtn.disabled).toBe(false);
   });
 
-  it('fits or wraps Arabic names cleanly, preserves 48px when fitting, and blocks export when too long', async () => {
+  it('fits or wraps Arabic names cleanly, preserves 44px when fitting, and blocks export when too long', async () => {
     const getNameArEl = () =>
       Array.from(host.querySelectorAll('svg text')).find(
         (t) => t.getAttribute('font-weight') === '800',
       ) as SVGTextElement;
-    const getNameEnEl = () => host.querySelector('svg text[lang="en"]') as SVGTextElement;
     const comp = fixture.componentInstance as unknown as {
       exportPng: () => Promise<void>;
       download: (file: File) => void;
     };
     const downloadSpy = vi.spyOn(comp, 'download').mockImplementation(() => {});
 
-    expect(getNameArEl().getAttribute('font-size')).toBe('48');
+    expect(getNameArEl().getAttribute('font-size')).toBe('44');
     expect(getNameArEl().querySelectorAll('tspan').length).toBe(0);
     expect(host.querySelector('#card-name-ar-error')).toBeNull();
 
     fixture.componentRef.setInput('fullNameAr', 'عبدالرحمن بن محمد بن عبدالعزيز القحطاني');
     await fixture.whenStable();
     const scaledSize = Number(getNameArEl().getAttribute('font-size'));
-    expect(scaledSize).toBeLessThan(48);
-    expect(scaledSize).toBeGreaterThanOrEqual(28);
+    expect(scaledSize).toBeLessThan(44);
+    expect(scaledSize).toBeGreaterThanOrEqual(26);
     expect(getNameArEl().querySelectorAll('tspan').length).toBe(0);
 
     fixture.componentRef.setInput(
       'fullNameAr',
-      'الأستاذ الدكتور عبدالرحمن بن محمد بن عبدالعزيز آل سعود القحطاني',
+      'عبدالرحمن بن محمد بن عبدالعزيز آل سعود القحطاني التميمي النجدي',
     );
     await fixture.whenStable();
     expect(getNameArEl().querySelectorAll('tspan').length).toBe(2);
-    expect(Number(getNameEnEl().getAttribute('y'))).toBeGreaterThan(334);
 
-    fixture.componentRef.setInput('fullNameAr', 'محمد '.repeat(26));
+    fixture.componentRef.setInput('fullNameAr', 'محمد '.repeat(45));
     await fixture.whenStable();
     expect(host.querySelector('#card-name-ar-error')?.textContent).toContain('أطول من المساحة المتاحة');
-    expect((host.querySelector('button[type="button"]') as HTMLButtonElement).disabled).toBe(true);
+    expect((host.querySelector('#share-card-btn') as HTMLButtonElement).disabled).toBe(true);
 
     await comp.exportPng();
     await fixture.whenStable();
@@ -701,7 +698,7 @@ describe('LinkedinCardStudioComponent', () => {
         file: fakeFile,
         membershipNumber: 'ATH-00001001',
       }));
-    const shareBtn = host.querySelector('button[type="button"]') as HTMLButtonElement;
+    const shareBtn = host.querySelector('#share-card-btn') as HTMLButtonElement;
 
     fixture.componentRef.setInput('fullNameAr', 'محاولة إعادة');
     fixture.detectChanges();
@@ -778,8 +775,8 @@ describe('LinkedinCardStudioComponent', () => {
     class ControlledBgImage {
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
-      naturalWidth = 1200;
-      naturalHeight = 627;
+      naturalWidth = 1080;
+      naturalHeight = 1080;
       set src(value: string) {
         if (value.startsWith('blob:')) {
           queueMicrotask(() => this.onload?.());
@@ -880,7 +877,6 @@ describe('LinkedinCardStudioComponent', () => {
     };
     const loadBgSpy = vi.spyOn(comp, 'loadBackground');
 
-    // Step 1: gradient PNG prepared while bgState is loading
     fixture.componentRef.setInput('fullNameAr', 'اختبار الخلفية');
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(80);
@@ -888,10 +884,9 @@ describe('LinkedinCardStudioComponent', () => {
     expect(comp.shareReady()).toBe(true);
     expect(ctxMock.createLinearGradient).toHaveBeenCalledTimes(1);
 
-    // Step 2: preview <img> finishes loading -> invalidates gradient PNG and regenerates using loaded <img>
     const previewImg = host.querySelector('img') as HTMLImageElement;
-    Object.defineProperty(previewImg, 'naturalWidth', { configurable: true, value: 1200 });
-    Object.defineProperty(previewImg, 'naturalHeight', { configurable: true, value: 627 });
+    Object.defineProperty(previewImg, 'naturalWidth', { configurable: true, value: 1080 });
+    Object.defineProperty(previewImg, 'naturalHeight', { configurable: true, value: 1080 });
     previewImg.dispatchEvent(new Event('load'));
     fixture.detectChanges();
     expect(comp.shareReady()).toBe(false);
@@ -901,9 +896,8 @@ describe('LinkedinCardStudioComponent', () => {
     fixture.detectChanges();
     expect(loadBgSpy).not.toHaveBeenCalled();
     expect(comp.shareReady()).toBe(true);
-    expect(ctxMock.drawImage).toHaveBeenCalledWith(previewImg, 0, 0, 1200, 627, 0, 0, 1200, 627);
+    expect(ctxMock.drawImage).toHaveBeenCalledWith(previewImg, 0, 0, 1080, 1080, 0, 0, 1080, 1080);
 
-    // Step 3: preview <img> errors -> gradient state used without invoking loadBackground
     ctxMock.createLinearGradient.mockClear();
     loadBgSpy.mockClear();
     previewImg.dispatchEvent(new Event('error'));

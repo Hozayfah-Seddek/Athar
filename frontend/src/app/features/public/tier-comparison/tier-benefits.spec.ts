@@ -3,7 +3,7 @@ import { hasFeature, parseBenefits } from './tier-benefits';
 const has = (text: string, pattern: RegExp) => hasFeature(parseBenefits(text), pattern);
 
 const SUPPORTER =
-  'بطاقة عضوية الداعم، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية، الحق في حضور الجمعية العمومية والتصويت فيها';
+  'بطاقة عضوية الداعم، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية، ترحيب رسمي على وسائل التواصل الاجتماعي والبريد الإلكتروني وبوابة الجمعية، الحق في حضور الجمعية العمومية والتصويت فيها';
 
 describe('tier benefits', () => {
   it('splits benefits on commas and new lines and strips bullets', () => {
@@ -14,6 +14,7 @@ describe('tier benefits', () => {
     expect(has(SUPPORTER, /تصويت/)).toBe(true);
     expect(has(SUPPORTER, /الجمعية العمومية/)).toBe(true);
     expect(has(SUPPORTER, /خصوم|عروض/)).toBe(true);
+    expect(has(SUPPORTER, /ترحيب/)).toBe(true);
     expect(has('حق التصويت', /تصويت/)).toBe(true);
   });
 

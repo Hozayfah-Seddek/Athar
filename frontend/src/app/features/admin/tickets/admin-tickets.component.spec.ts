@@ -17,6 +17,8 @@ const ASSIGNED_TICKET: TicketRow = {
   summaryAr: 'استفسار عضوية',
   questionRedacted: 'سؤال منقح',
   membershipNumber: 'ATH-00001001',
+  requesterName: 'سارة الزهراني',
+  requesterEmail: 'sara@example.sa',
   status: 'OPEN',
   staffNote: 'ملاحظة أولية',
   createdAt: '2026-06-01T10:00:00Z',
@@ -85,6 +87,16 @@ describe('AdminTicketsComponent', () => {
     fixture.detectChanges();
     return root;
   }
+
+  it('shows a requester name separately from the redacted ticket question', async () => {
+    await setup();
+    const root = openFirstTicket();
+
+    expect(root.textContent).toContain('الاسم المدخل للدعم');
+    expect(root.textContent).toContain('سارة الزهراني');
+    expect(root.textContent).toContain('sara@example.sa');
+    expect(root.textContent).toContain('سؤال منقح');
+  });
 
   it('preserves existing assignee option and omits assignedTo on note-only save when staff fails to load', async () => {
     await setup({ staffBehavior: 'error' });

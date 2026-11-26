@@ -15,9 +15,7 @@ import sa.cx.athar.ai.intent.Intent;
 import sa.cx.athar.ai.intent.IntentClassifier;
 import sa.cx.athar.ai.skill.annotation.RequiresRole;
 import sa.cx.athar.model.SupportTicket.Department;
-
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -121,7 +119,7 @@ class SkillDispatcherTest {
     void dispatch_shouldHandleSkillExceptionAndCreateHandoffTicket() {
         Skill failingSkill = mock(Skill.class);
         when(failingSkill.getName()).thenReturn("MEMBER_VERIFICATION");
-        when(failingSkill.execute(any(), any())).thenThrow(new RuntimeException("DB down"));
+        when(failingSkill.execute(any(), any(), any(), any())).thenThrow(new RuntimeException("DB down"));
 
         SkillDispatcher faultyDispatcher = new SkillDispatcher(
                 List.of(failingSkill, new InformationalSkillStub()),
@@ -134,7 +132,7 @@ class SkillDispatcherTest {
                 Intent.MEMBER_VERIFICATION, Department.MEMBERSHIP, "تحقق من ATH-00001001");
         UUID ticketId = UUID.fromString("00000000-0000-0000-0000-000000000042");
         when(classifier.classify(any())).thenReturn(dto);
-        when(handoff.open(dto)).thenReturn(ticketId);
+        when(handoff.open(dto, null, null, null)).thenReturn(new HandoffTicketService.Result(ticketId, false));
 
         ChatResponseDTO response = faultyDispatcher.dispatch("تحقق من ATH-00001001", null);
 

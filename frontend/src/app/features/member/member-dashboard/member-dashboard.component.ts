@@ -28,37 +28,42 @@ const CES_MAX_LABEL = 'سهل جداً';
   standalone: true,
   imports: [FormsModule, RouterLink, LinkedinCardStudioComponent],
   template: `
-    <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 class="text-3xl font-bold text-slate-900">لوحة العضو</h1>
-          <p class="mt-1 text-sm text-slate-600">بطاقة العضوية، نقاط الأثر، وتجديد الاشتراك.</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button
-            type="button"
-            (click)="openCesDialog()"
-            class="rounded-xl border border-emerald-700 px-4 py-2.5 text-sm font-bold text-emerald-800 hover:bg-emerald-50"
-          >
-            تقييم تجربة الخدمة (CES 1–7)
-          </button>
-          <a
-            routerLink="/directory/me"
-            class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
-          >
-            ملفي في دليل الأعضاء
-          </a>
-          @if (canExportCard()) {
+    <div class="cxa-page-shell">
+      <div class="cxa-page-hero">
+        <div class="mx-auto flex max-w-5xl flex-wrap items-end justify-between gap-4 sm:px-2">
+          <div>
+            <span class="cxa-eyebrow">بوابة الأعضاء</span>
+            <h1 class="mt-3 text-3xl font-extrabold text-white sm:text-4xl">لوحة العضو</h1>
+            <p class="mt-1.5 text-sm text-white/75">بطاقة العضوية، نقاط الأثر، وتجديد الاشتراك السنوي.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
             <button
               type="button"
-              (click)="openCardDialog()"
-              class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"
+              (click)="openCesDialog()"
+              class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
             >
-              بطاقة لينكدإن
+              تقييم تجربة الخدمة (CES 1–7)
             </button>
-          }
+            <a
+              routerLink="/directory/me"
+              class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
+            >
+              ملفي في دليل الأعضاء
+            </a>
+            @if (canExportCard()) {
+              <button
+                type="button"
+                (click)="openCardDialog()"
+                class="rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#0b0e1d] shadow-sm transition hover:bg-white/90"
+              >
+                بطاقة لينكدإن
+              </button>
+            }
+          </div>
         </div>
       </div>
+
+      <section class="mx-auto max-w-5xl px-4 pt-8 sm:px-6">
 
       @if (notice(); as n) {
         <div
@@ -322,7 +327,8 @@ const CES_MAX_LABEL = 'سهل جداً';
           </div>
         </form>
       </dialog>
-    </section>
+      </section>
+    </div>
   `,
 })
 export class MemberDashboardComponent implements OnInit {

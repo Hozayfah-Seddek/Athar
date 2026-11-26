@@ -24,6 +24,16 @@ public interface Skill {
      */
     ChatResponseDTO execute(IntentClassificationDTO classification, Authentication auth);
 
+    default ChatResponseDTO execute(IntentClassificationDTO classification, Authentication auth,
+                                    String requesterName) {
+        return execute(classification, auth);
+    }
+
+    default ChatResponseDTO execute(IntentClassificationDTO classification, Authentication auth,
+                                    String requesterName, String requesterEmail) {
+        return execute(classification, auth, requesterName);
+    }
+
     /**
      * Optional description of what this skill does.
      */

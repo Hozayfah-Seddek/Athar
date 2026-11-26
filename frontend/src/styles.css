@@ -1,8 +1,43 @@
 @import 'tailwindcss';
 
+/*
+ * Exact CXA.sa Visual Design System
+ * Header Emerald: #012f18 | Hero Emerald: #01200d -> #010f03
+ * Cosmic Plans / Footer: #0b0e1d | Brand Indigo: #323A89 | Featured Electric Blue: #2E3BFF
+ * Inner Pages: Crisp White (#ffffff) & Soft Gray (#f8f9fa)
+ */
+:root {
+  color-scheme: light;
+  --cxa-nav-h: 76px;
+
+  --cxa-green: #012f18;
+  --cxa-green-deep: #01200d;
+  --cxa-dark: #0b0e1d;
+  --cxa-dark-secondary: #141829;
+  --cxa-indigo: #323A89;
+  --cxa-indigo-hover: #252c6d;
+  --cxa-electric: #2e3bff;
+  --cxa-surface: #ffffff;
+  --cxa-canvas: #f8f9fa;
+  --cxa-text: #0b0e1d;
+  --cxa-muted: #666666;
+  --cxa-border: #e5e7eb;
+}
+
 @layer base {
   html {
-    font-family: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+    accent-color: var(--cxa-indigo);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--cxa-surface);
+    color: var(--cxa-text);
+    line-height: 1.65;
+    overflow-x: clip;
   }
 
   input,
@@ -12,11 +47,37 @@
     font: inherit;
   }
 
+  /* Restore pointer cursor across all clickable elements (Tailwind v4 Preflight resets buttons to default) */
+  a[href],
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  [role='button']:not([aria-disabled='true']),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='submit']:not(:disabled),
+  input[type='button']:not(:disabled),
+  input[type='reset']:not(:disabled),
+  input[type='file']:not(:disabled),
+  label[for],
+  label:has(input:not(:disabled), select:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
   input:not([type='checkbox']):not([type='radio']),
   select,
   textarea {
     font-size: max(1rem, 1em);
     min-height: 48px;
+    background-color: #ffffff;
+    color: var(--cxa-text);
   }
 
   button:focus-visible,
@@ -24,8 +85,473 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 3px solid #047857;
+    outline: 3px solid var(--cxa-electric);
     outline-offset: 2px;
+  }
+}
+
+/* Map inner-page emerald utilities to CXA's brand indigo/emerald so all pages match cxa.sa */
+@layer utilities {
+  .bg-emerald-700 {
+    background-color: var(--cxa-indigo);
+    color: #ffffff;
+  }
+  .hover\:bg-emerald-800:hover {
+    background-color: var(--cxa-indigo-hover);
+  }
+  .bg-emerald-800 {
+    background-color: var(--cxa-green);
+    color: #ffffff;
+  }
+  .text-emerald-800,
+  .text-emerald-700 {
+    color: var(--cxa-indigo);
+  }
+  .border-emerald-700,
+  .border-emerald-600 {
+    border-color: var(--cxa-indigo);
+  }
+  .bg-emerald-50,
+  .bg-emerald-100 {
+    background-color: rgba(50, 58, 137, 0.08);
+    color: var(--cxa-indigo);
+  }
+}
+
+/* Exact CXA Hero Section (Screenshot 1): Header + Hero = 100dvh */
+.cxa-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: calc(100dvh - var(--cxa-nav-h));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(2.5rem, 6dvh, 4.5rem) 1.5rem clamp(1.5rem, 3dvh, 2.5rem);
+  color: #ffffff;
+}
+
+.cxa-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    url('/cxa/head.png') left center / cover no-repeat,
+    linear-gradient(174.1deg, #01200d 50.23%, #010f03 94.56%);
+}
+
+/* Exact CXA Cosmic Membership Plans Section (Screenshot 4) */
+.cxa-plans-section {
+  scroll-margin-top: var(--cxa-nav-h);
+  min-height: calc(100dvh - var(--cxa-nav-h));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background:
+    url('/cxa/Membership-Section-Container.png') center center / cover no-repeat,
+    #0b0e1d;
+  color: #ffffff;
+  padding: clamp(3.5rem, 7dvh, 5.5rem) 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.cxa-plans-section::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 200px;
+  background: linear-gradient(to right, rgba(99, 102, 241, 0.2), rgba(139, 92, 246, 0.2));
+  filter: blur(50px);
+  pointer-events: none;
+}
+
+/* Exact CXA Inner-Page Executive Dark Banner + Crisp Light Workspace */
+.cxa-page-shell {
+  min-height: calc(100dvh - var(--cxa-nav-h));
+  background-color: var(--cxa-canvas);
+  padding-bottom: 4rem;
+}
+
+.cxa-page-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    url('/cxa/about-bg.png') center center / cover no-repeat,
+    linear-gradient(135deg, #012f18 0%, #0b0e1d 70%);
+  color: #ffffff;
+  padding: clamp(2.5rem, 5dvh, 4rem) 1.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cxa-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  padding: 0.3rem 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #e5e7eb;
+}
+
+dialog .cxa-page-hero {
+  display: none;
+}
+
+dialog .cxa-page-shell {
+  min-height: auto;
+  background: transparent;
+  padding-bottom: 0;
+}
+
+/* Exact CXA 162x258 Glossy Vertical Membership Card (elevates when clickable parent plan card is hovered) */
+.cxa-v-card {
+  width: 176px;
+  height: 276px;
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.15rem 1rem;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
+}
+
+.cxa-plan-col:hover .cxa-v-card,
+.cxa-plan-col:focus-visible .cxa-v-card {
+  transform: translateY(-6px);
+  box-shadow: 0 28px 65px rgba(46, 59, 255, 0.36);
+}
+
+/* Qistas-style custom select: native arrow removed, chevron sibling rotates when focused/open */
+.select-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.select-wrapper > select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  padding-inline-end: 2.5rem;
+  text-overflow: ellipsis;
+}
+
+.select-arrow {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 1rem;
+  translate: 0 -50%;
+  pointer-events: none;
+  color: #6b7280;
+  transition: rotate 0.3s ease, color 0.2s ease;
+}
+
+.select-wrapper > select:focus + .select-arrow {
+  rotate: 180deg;
+  color: var(--cxa-indigo);
+}
+
+.select-wrapper > select:open + .select-arrow {
+  rotate: 180deg;
+  color: var(--cxa-indigo);
+}
+
+.select-wrapper > select:disabled + .select-arrow {
+  opacity: 0.35;
+}
+
+/* Qistas-style layered fields: inputs sit a touch off the white card surface (unlayered so it beats utilities) */
+main :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']), select, textarea):not(.bg-transparent):not(:invalid) {
+  background-color: #f4f6fb;
+  border-color: #dfe3ee;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+main :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']), select, textarea):not(.bg-transparent):not(:invalid):hover:not(:disabled) {
+  background-color: #eef1f9;
+}
+
+main :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']), select, textarea):not(.bg-transparent):not(:invalid):focus {
+  background-color: #ffffff;
+  border-color: var(--cxa-indigo);
+  box-shadow: 0 0 0 3px rgb(50 58 137 / 0.15);
+}
+
+/* Qistas-style Engraved Sliding Switcher (Personal vs Org Memberships) */
+.qistas-sliding-switcher {
+  --switcher-padding: 0.32rem;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  background: rgba(3, 5, 14, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.9rem;
+  padding: var(--switcher-padding);
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.78),
+    inset 0 1px 2px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+  user-select: none;
+  max-width: 100%;
+}
+
+.qistas-sliding-switcher .switcher-indicator {
+  position: absolute;
+  top: var(--switcher-padding);
+  bottom: var(--switcher-padding);
+  left: 0;
+  box-sizing: border-box;
+  background-color: #2e3bff;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.02) 50%,
+    rgba(0, 0, 0, 0.06) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0.65rem;
+  box-shadow:
+    0 4px 16px rgba(46, 59, 255, 0.45),
+    0 2px 5px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition:
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, width;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.qistas-sliding-switcher .switcher-buttons {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+}
+
+.qistas-sliding-switcher button {
+  background: transparent;
+  border: none;
+  border-radius: 0.65rem;
+  color: #9ca3af;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.62rem 1.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  transition: color 0.18s ease-in-out;
+}
+
+.qistas-sliding-switcher button:hover:not(.active) {
+  color: #e5e7eb;
+}
+
+.qistas-sliding-switcher:not(.is-sliding) button.active,
+.qistas-sliding-switcher button.pill-covered {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Qistas-style AI widget genie open/close: panel morphs out of / back into the FAB corner */
+.ai-panel {
+  transform-origin: bottom left;
+  will-change: transform, opacity;
+  animation: aiMiniIn 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.ai-panel:dir(rtl) {
+  transform-origin: bottom left;
+}
+.ai-panel:dir(ltr) {
+  transform-origin: bottom right;
+}
+.ai-panel.ai-closing {
+  animation: aiMiniOut 0.45s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+.ai-panel-expanded {
+  transform-origin: center center;
+  animation: aiModalIn 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.ai-panel-expanded.ai-closing {
+  animation: aiModalOut 0.45s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+.ai-backdrop {
+  animation: aiFadeIn 0.45s ease both;
+}
+.ai-backdrop.ai-closing {
+  animation: aiFadeOut 0.45s ease both;
+}
+.ai-fab {
+  animation: aiFabJump 0.55s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+}
+
+@keyframes aiMiniIn {
+  0% { opacity: 0; transform: translate3d(-1rem, 1.5rem, 0) scale(0.112) skew(-6deg, -3deg); }
+  30% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes aiMiniOut {
+  0% { opacity: 1; transform: none; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(-1rem, 1.5rem, 0) scale(0.112) skew(-6deg, -3deg); }
+}
+@keyframes aiModalIn {
+  0% { opacity: 0; transform: translate3d(calc(-50dvw + 5rem), calc(50dvh - 4.5rem), 0) scale(0.045) skew(-6deg, -3deg); }
+  30% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes aiModalOut {
+  0% { opacity: 1; transform: none; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(calc(-50dvw + 5rem), calc(50dvh - 4.5rem), 0) scale(0.045) skew(-6deg, -3deg); }
+}
+@keyframes aiFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes aiFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes aiFabJump {
+  0% { opacity: 0; transform: translateY(12px) scale(0.6); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Smooth page-to-page transitions (Angular withViewTransitions): only <main> animates, chrome stays put */
+main#main-content {
+  view-transition-name: athar-page;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(athar-page) {
+  animation: pageOut 0.22s ease-in both;
+}
+::view-transition-new(athar-page) {
+  animation: pageIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes pageOut {
+  to { opacity: 0; transform: translateY(-8px); }
+}
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+/* Qistas-style AI Chatbot Widget */
+@keyframes qistasDotPulse {
+  0%, 80%, 100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.qistas-typing-dot {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background-color: #93c5fd;
+  animation: qistasDotPulse 1.3s infinite ease-in-out both;
+}
+.qistas-typing-dot:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.qistas-typing-dot:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+.qistas-chat-fab {
+  background-color: #2e3bff;
+  background-image:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.38) 0%, transparent 60%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.12) 0%, transparent 100%);
+  box-shadow: 0 12px 32px rgba(11, 14, 29, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.16) inset;
+  transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease;
+}
+
+.qistas-chat-fab:hover {
+  transform: translateY(-4px) scale(1.05);
+  box-shadow: 0 18px 40px rgba(46, 59, 255, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+}
+
+.demo-fab {
+  background-color: #047857;
+  box-shadow: 0 12px 32px rgba(11, 14, 29, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.16) inset;
+}
+.demo-fab:hover {
+  box-shadow: 0 18px 40px rgba(4, 120, 87, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+}
+
+.cxa-v-card--affiliate {
+  background: url('/cxa/affiliate-card-back-ground.png') center / cover no-repeat, #0a0d12;
+}
+
+.cxa-v-card--ambassador {
+  background:
+    url('/cxa/ambassador-card-back-ground.png') center / cover no-repeat,
+    linear-gradient(180deg, #1e3bf7, #122391);
+  background-blend-mode: overlay;
+}
+
+.cxa-v-card--supporter {
+  background:
+    url('/cxa/supporter-card-back-ground.png') center / cover no-repeat,
+    linear-gradient(180deg, #122391, #1e3bf7);
+  background-blend-mode: overlay;
+}
+
+table,
+.tabular-nums {
+  font-feature-settings: 'tnum';
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .cxa-v-card,
+  .cxa-bento-card {
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .cxa-plan-col:hover .cxa-v-card,
+  .qistas-chat-fab:hover {
+    transform: none;
+  }
+  .qistas-typing-dot {
+    animation: none;
+  }
+  .qistas-sliding-switcher .switcher-indicator,
+  .select-arrow {
+    transition: none;
+  }
+  .ai-panel,
+  .ai-panel-expanded,
+  .ai-backdrop,
+  .ai-fab {
+    animation-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 
@@ -58,10 +584,10 @@
 }
 
 :is(input, select, textarea):user-valid {
-  border-color: #047857;
+  border-color: var(--cxa-indigo);
 }
 
 dialog::backdrop {
-  background: rgb(15 23 42 / 0.6);
-  backdrop-filter: blur(2px);
+  background: rgb(11 14 29 / 0.65);
+  backdrop-filter: blur(3px);
 }

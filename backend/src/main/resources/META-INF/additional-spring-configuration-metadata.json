@@ -78,5 +78,10 @@
     "name": "athar.ai.openai.embedding-model",
     "type": "java.lang.String",
     "description": "Model name for vector embeddings."
+  },
+  {
+    "name": "athar.demo-helper.enabled",
+    "type": "java.lang.String",
+    "description": "A description for 'athar.demo-helper.enabled'"
   }
 ]}

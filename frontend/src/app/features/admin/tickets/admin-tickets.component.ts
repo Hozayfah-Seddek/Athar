@@ -68,6 +68,8 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
               <p class="text-xs text-slate-500">
                 {{ dateTime(t.createdAt) }} · {{ intentLabel(t.intent) }}
                 @if (t.membershipNumber) { · عضوية <span class="font-mono" dir="ltr">{{ t.membershipNumber }}</span> }
+                @if (t.requesterName) { · مقدم الطلب: <span class="font-semibold text-slate-700">{{ t.requesterName }}</span> }
+                @if (t.requesterEmail) { · <span dir="ltr">{{ t.requesterEmail }}</span> }
                 @if (assigneeName(t.assignedTo); as owner) { · المسؤول: <span class="font-semibold text-slate-700">{{ owner }}</span> }
                 @if (t.staffNote) { · <span class="text-slate-700">📝 يوجد ملاحظة</span> }
               </p>
@@ -106,12 +108,18 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
             <div><dt class="text-xs text-slate-500">الأولوية</dt><dd class="font-semibold">{{ priorityBadge(t.priority).label }}</dd></div>
             <div><dt class="text-xs text-slate-500">النوع</dt><dd class="font-semibold">{{ intentLabel(t.intent) }}</dd></div>
             <div><dt class="text-xs text-slate-500">رقم العضوية</dt><dd class="font-mono font-semibold" dir="ltr">{{ t.membershipNumber ?? '—' }}</dd></div>
+            @if (t.requesterName) {
+              <div class="col-span-2"><dt class="text-xs text-slate-500">الاسم المدخل للدعم</dt><dd class="font-semibold">{{ t.requesterName }}</dd></div>
+            }
+            @if (t.requesterEmail) {
+              <div class="col-span-2"><dt class="text-xs text-slate-500">البريد الإلكتروني للتواصل</dt><dd class="font-mono" dir="ltr">{{ t.requesterEmail }}</dd></div>
+            }
             <div class="col-span-2"><dt class="text-xs text-slate-500">أُنشئت</dt><dd>{{ dateTime(t.createdAt) }}</dd></div>
             <div class="col-span-2"><dt class="text-xs text-slate-500">آخر تحديث</dt><dd>{{ dateTime(t.updatedAt) }}</dd></div>
           </dl>
 
           <section class="mt-4 rounded-xl bg-slate-50 p-4">
-            <h3 class="text-xs font-semibold text-slate-500">سؤال العضو (منقّح)</h3>
+            <h3 class="text-xs font-semibold text-slate-500">سؤال صاحب الطلب (منقّح)</h3>
             <p class="mt-1 whitespace-pre-line text-slate-900">{{ t.questionRedacted }}</p>
             <p class="mt-2 text-xs text-slate-500">
               الرموز مثل [PHONE] و[EMAIL] و[NATIONAL_ID] و[IBAN] تعني أن المساعد حجب بيانات شخصية قبل الحفظ.
@@ -132,18 +140,21 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
 
           <div class="mt-4">
             <label for="ticket-assignee" class="block text-sm font-semibold text-slate-800">المسؤول عن التذكرة</label>
-            <select
+            <div class="select-wrapper mt-1">
+              <select
               id="ticket-assignee"
               name="assignedTo"
               [value]="selectedAssignee()"
               (change)="onAssigneeChange($any($event.target).value)"
-              class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
             >
               <option value="" [selected]="selectedAssignee() === ''">غير مسند</option>
               @for (s of assigneeOptions(); track s.id) {
                 <option [value]="s.id" [selected]="selectedAssignee() === s.id">{{ s.fullNameAr }}</option>
               }
             </select>
+              <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </div>
           </div>
 
           <div class="mt-4">

@@ -28,38 +28,40 @@ type State =
   selector: 'athar-member-checkin',
   imports: [RouterLink],
   template: `
-    <main dir="rtl" class="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center p-6 text-center">
-      @switch (state().kind) {
-        @case ('loading') {
-          <div class="mx-auto h-16 w-16 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-700" aria-hidden="true"></div>
-          <p class="mt-4 font-semibold text-slate-700" aria-live="polite">جارٍ تسجيل حضورك…</p>
-        }
-        @case ('ok') {
-          @if (result(); as r) {
-            <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full text-4xl text-white" [class]="r.alreadyCheckedIn ? 'bg-amber-500' : 'bg-emerald-600'" aria-hidden="true">
-              {{ r.alreadyCheckedIn ? '!' : '✓' }}
-            </div>
-            <h1 class="mt-4 text-2xl font-extrabold text-slate-900" aria-live="polite">
-              {{ r.alreadyCheckedIn ? 'حضورك مسجّل مسبقاً' : 'تم تسجيل حضورك' }}
-            </h1>
-            <p class="mt-2 text-slate-600">أهلاً {{ r.fullNameAr }}</p>
-            @if (!r.alreadyCheckedIn) {
-              <p class="mt-4 rounded-2xl bg-emerald-50 p-4 font-bold text-emerald-900 ring-1 ring-emerald-200">
-                +{{ r.pointsAwarded }} نقطة · رصيدك الآن {{ r.totalPoints }} نقطة
-              </p>
-            } @else {
-              <p class="mt-4 text-sm text-slate-500">لا تُضاف نقاط عند المسح مرة ثانية.</p>
+    <div class="cxa-page-shell flex items-center justify-center px-4 py-12">
+      <main dir="rtl" class="w-full max-w-md rounded-3xl border border-[#e5e7eb] bg-white p-8 text-center shadow-lg">
+        @switch (state().kind) {
+          @case ('loading') {
+            <div class="mx-auto h-16 w-16 animate-spin rounded-full border-4 border-[#323A89]/20 border-t-[#323A89]" aria-hidden="true"></div>
+            <p class="mt-4 font-semibold text-slate-700" aria-live="polite">جارٍ تسجيل حضورك…</p>
+          }
+          @case ('ok') {
+            @if (result(); as r) {
+              <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full text-4xl text-white shadow-md" [class]="r.alreadyCheckedIn ? 'bg-amber-500' : 'bg-[#012f18]'" aria-hidden="true">
+                {{ r.alreadyCheckedIn ? '!' : '✓' }}
+              </div>
+              <h1 class="mt-5 text-2xl font-extrabold text-[#0b0e1d]" aria-live="polite">
+                {{ r.alreadyCheckedIn ? 'حضورك مسجّل مسبقاً' : 'تم تسجيل حضورك بنجاح' }}
+              </h1>
+              <p class="mt-2 text-sm text-[#666666]">أهلاً {{ r.fullNameAr }} ({{ r.tierNameAr }})</p>
+              @if (!r.alreadyCheckedIn) {
+                <p class="mt-5 rounded-2xl border border-[#323A89]/20 bg-[#323A89]/8 p-4 font-bold text-[#323A89]">
+                  +{{ r.pointsAwarded }} نقطة أثر · رصيدك الآن {{ r.totalPoints }} نقطة
+                </p>
+              } @else {
+                <p class="mt-4 text-sm text-slate-500">لا تُضاف نقاط عند المسح مرة ثانية.</p>
+              }
             }
           }
+          @case ('error') {
+            <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-red-600 text-4xl text-white shadow-md" aria-hidden="true">✕</div>
+            <h1 class="mt-5 text-2xl font-extrabold text-[#0b0e1d]">تعذر تسجيل الحضور</h1>
+            <p role="alert" class="mt-2 text-sm leading-relaxed text-[#666666]">{{ errorText() }}</p>
+          }
         }
-        @case ('error') {
-          <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-red-600 text-4xl text-white" aria-hidden="true">✕</div>
-          <h1 class="mt-4 text-2xl font-extrabold text-slate-900">تعذر تسجيل الحضور</h1>
-          <p role="alert" class="mt-2 text-slate-700">{{ errorText() }}</p>
-        }
-      }
-      <a routerLink="/member" class="mt-8 inline-block rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white hover:bg-slate-800">الذهاب إلى لوحتي</a>
-    </main>
+        <a routerLink="/member" class="mt-8 inline-flex w-full items-center justify-center rounded-xl bg-[#323A89] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#252c6d]">الذهاب إلى لوحة العضو</a>
+      </main>
+    </div>
   `,
 })
 export class MemberCheckInComponent implements OnInit {

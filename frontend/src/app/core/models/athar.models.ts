@@ -149,6 +149,8 @@ export interface KpiSnapshot {
 
 export interface ChatRequest {
   message: string;
+  requesterName?: string;
+  requesterEmail?: string;
 }
 
 export interface ChatResponse {
@@ -157,6 +159,7 @@ export interface ChatResponse {
   intent: string;
   department: string;
   handoffTicketId: string | null;
+  requesterDetailsRequired: boolean;
 }
 
 export interface AuthMe {
@@ -170,6 +173,8 @@ export interface SupportTicket {
   department: 'MEMBERSHIP' | 'FINANCE' | 'EVENTS' | 'LEGAL';
   intent: string;
   questionRedacted: string;
+  requesterName?: string | null;
+  requesterEmail?: string | null;
   status: 'OPEN' | 'IN_PROGRESS' | 'CLOSED';
   createdAt: string;
 }

@@ -45,7 +45,7 @@ class AiAssistantControllerTest {
     void chat_shouldResolveClientIpFromXForwardedForWhenBehindTrustedProxy() {
         when(request.getRemoteAddr()).thenReturn("127.0.0.1"); // trusted proxy
 
-        when(dispatcher.dispatch(any(), any())).thenReturn(
+        when(dispatcher.dispatch(any(), any(), any(), any())).thenReturn(
                 new ChatResponseDTO("ok", List.of(), "INFORMATIONAL", "LEGAL", null));
 
         // Request 1: Spoofed prefix 1.1.1.1, real client 203.0.113.195
@@ -78,7 +78,7 @@ class AiAssistantControllerTest {
         when(request.getRemoteAddr()).thenReturn("127.0.0.1");
         when(request.getHeader("X-Forwarded-For")).thenReturn(",,");
 
-        when(dispatcher.dispatch(any(), any())).thenReturn(
+        when(dispatcher.dispatch(any(), any(), any(), any())).thenReturn(
                 new ChatResponseDTO("ok", List.of(), "INFORMATIONAL", "LEGAL", null));
 
         // Must not throw ArrayIndexOutOfBoundsException
@@ -90,7 +90,7 @@ class AiAssistantControllerTest {
     void chat_shouldRejectWith429WhenRateLimitExceeded() {
         when(request.getRemoteAddr()).thenReturn("198.51.100.5");
 
-        when(dispatcher.dispatch(any(), any())).thenReturn(
+        when(dispatcher.dispatch(any(), any(), any(), any())).thenReturn(
                 new ChatResponseDTO("ok", List.of(), "INFORMATIONAL", "LEGAL", null));
 
         controller.chat(new ChatRequestDTO("test 1"), null, request);
@@ -100,5 +100,16 @@ class AiAssistantControllerTest {
         assertThatThrownBy(() -> controller.chat(test3, null, request))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
+    }
+
+    @Test
+    void chat_shouldPassRequesterNameSeparatelyFromMessage() {
+        when(request.getRemoteAddr()).thenReturn("198.51.100.5");
+        when(dispatcher.dispatch(any(), any(), any(), any())).thenReturn(
+                new ChatResponseDTO("ok", List.of(), "INFORMATIONAL", "LEGAL", null));
+
+        controller.chat(new ChatRequestDTO("سؤالي عن العضوية", "نورة", "noura@example.sa"), null, request);
+
+        verify(dispatcher).dispatch("سؤالي عن العضوية", null, "نورة", "noura@example.sa");
     }
 }

@@ -15,10 +15,10 @@ Complete breakdown of who designs and builds every frontend page, component, and
 
 | Route / Component | Page / Feature Description | Assigned Owner | Notes / Technologies | Status |
 |---|---|---|---|---|
-| `/` & `/tiers` | **Public Landing & Membership Tier Comparison** | **Person 2 (Salma)** | Pricing cards, benefits matrix, SAR currency formatting | `[ ]` Not started |
+| `/` & `/tiers` | **Public Landing & Membership Tier Comparison** | **Person 2 (Salma)** | Pricing cards, benefits matrix, SAR currency formatting | `[x]` Complete |
 | `/register` | **Multi-step Registration Onboarding Wizard** | **Person 1 (Hozayfah)** | Accessible forms (`<fieldset>`, `:user-invalid`), Signals | `[x]` Complete |
 | `/login` | **Member & Staff Authentication Page** | **Person 1 (Hozayfah)** | Spring Security Session login, CSRF priming via `/api/auth/me` | `[x]` Complete |
-| `/member` | **Member Profile Dashboard & QR Badge** | **Person 2 (Salma)** | Profile Signal, QR badge encoding canonical ATH-########, native `<dialog>` CES pulse | `[ ]` Not started |
+| `/member` | **Member Profile Dashboard & QR Badge** | **Person 2 (Salma)** | Profile Signal, QR badge encoding canonical ATH-########, native `<dialog>` CES pulse | `[x]` Complete |
 | Floating Widget | **Floating AI Chatbot Widget (`<athar-ai-widget>`)** | **Person 2 (Salma)** | Expandable chat panel (`shared/components/ai-widget/`), IME-safe Enter, citations | `[x]` Complete |
 | Card Studio | **LinkedIn Card Studio (`<linkedin-card-studio>`)** | **Person 1 (Hozayfah)** | Technical utility: Canvas SVG-to-PNG 1200x627 export engine | `[x]` Complete |
 | `/admin` | **Staff Operations & Executive KPI Dashboard** | **Person 2 (Salma)** | Metric cards, active members, revenue, CES score | `[x]` Complete |
@@ -35,7 +35,7 @@ Complete breakdown of who designs and builds every frontend page, component, and
 
 - [x] **Day 1–2**: Core AI Architecture & Semantic Router, Baseline Bylaws & Seed Data Draft
 - [~] **Day 3–4**: Tap Payment Gateway & HMAC Webhook Security | Public Landing (`/tiers`) & Registration Wizard (`/register`)
-- [ ] **Day 5–6**: Membership State Machine & Event Bus | Member Dashboard (`/member`) & Digital QR Badge
+- [x] **Day 5–6**: Membership State Machine & Event Bus | Member Dashboard (`/member`) & Digital QR Badge
 - [ ] **Day 7–8**: Staff KPI Dashboard (`/admin`) & Activities (`/admin/activities`) | Floating AI Chat Widget Polish
 - [~] **Day 9**: LinkedIn Membership Card Studio (Technical SVG->PNG export) | AI Ticket Triage View (`/admin/tickets`)
 - [ ] **Day 10**: Full Integration Test Suite, Single-Port Replit Bundle (`build-all.sh`), E2E QA Testing
@@ -123,24 +123,24 @@ Complete breakdown of who designs and builds every frontend page, component, and
 > **Ownership**: `frontend/src/app/features/admin/`, `frontend/src/app/features/public/tier-comparison/`, `frontend/src/app/features/member/`, `frontend/src/app/shared/components/ai-widget/`, `backend/src/main/java/sa/cx/athar/controller/{AdminController,ActivityController}.java`, `backend/src/main/java/sa/cx/athar/ai/`.
 > **Frontend Scope**: All staff and operations admin dashboard pages (`/admin`, `/admin/applications`, `/admin/tiers`, `/admin/activities`, `/admin/tickets`, `/admin/bylaws`), floating AI chatbot widget, Public Tier Comparison (`/tiers`), and Member Dashboard (`/member`).
 
-- [ ] **Public Landing & Membership Tier Comparison (`/` and `/tiers`)**:
-  - [ ] Fetch published tiers from `GET /api/public/tiers` using Angular Signals
-  - [ ] Build responsive pricing cards displaying SAR fee (`annualFeeHalalas / 100`) and parsed benefit bullets
-  - [ ] Build desktop feature comparison matrix comparing voting rights, event access, and discounts
-  - [ ] Enforce Tailwind v4 logical utilities (`ms-*`, `me-*`, `text-start`, `text-end`) and RTL layout
-  - [ ] Add direct onboarding CTA buttons linking to `/register?tier=<code\>`
-  - [ ] **Verification**: `CI=true npx ng build` and mobile viewport testing (375px to 1440px)
+- [x] **Public Landing & Membership Tier Comparison (`/` and `/tiers`)**:
+  - [x] Fetch published tiers from `GET /api/public/tiers` using Angular Signals
+  - [x] Build responsive pricing cards displaying SAR fee (`annualFeeHalalas / 100`) and parsed benefit bullets
+  - [x] Build desktop feature comparison matrix comparing voting rights, event access, and discounts
+  - [x] Enforce Tailwind v4 logical utilities (`ms-*`, `me-*`, `text-start`, `text-end`) and RTL layout
+  - [x] Add direct onboarding CTA buttons linking to `/register?tier=<code\>`
+  - [x] **Verification**: `CI=true npx ng build` and mobile viewport testing (375px to 1440px)
 
-- [ ] **Member Profile Dashboard, Digital QR Badge & CES Pulse (`/member`)**:
-  - [ ] Fetch profile via `GET /api/member/me` into Signals
-  - [ ] Display digital membership badge with active/expired status and Riyadh-formatted expiry date
-  - [ ] Display gamification statistics: total points and earned badges (`WELCOME`, `VOLUNTEER`, etc.)
-  - [ ] Render digital QR code encoding canonical membership number ATH-######## (shared payload format for staff event check-in and conversational AI verification)
-  - [ ] Embed `<linkedin-card-studio>` button for certificate export
-  - [ ] Add 1-click renewal button calling `POST /api/member/renew`
-  - [ ] Implement native `<dialog #cesModal closedby="any">` for CES 1–7 pulse:
-    - [ ] Rating scale from 1 (صعب جداً) to 7 (سهل جداً)
-    - [ ] Submit to `POST /api/member/ces` and display `+5` points celebration toast
+- [x] **Member Profile Dashboard, Digital QR Badge & CES Pulse (`/member`)**:
+  - [x] Fetch profile via `GET /api/member/me` into Signals
+  - [x] Display digital membership badge with active/expired status and Riyadh-formatted expiry date
+  - [x] Display gamification statistics: total points and earned badges (`WELCOME`, `VOLUNTEER`, etc.)
+  - [x] Render digital QR code encoding canonical membership number ATH-######## (shared payload format for staff event check-in and conversational AI verification)
+  - [x] Embed `<linkedin-card-studio>` button for certificate export
+  - [x] Add 1-click renewal button calling `POST /api/member/renew`
+  - [x] Implement native `<dialog #cesModal closedby="any">` for CES 1–7 pulse:
+    - [x] Rating scale from 1 (صعب جداً) to 7 (سهل جداً)
+    - [x] Submit to `POST /api/member/ces` and display `+5` points celebration toast
   - [ ] **Verification**: Log in as `member@athar.cx.sa`, check badge, trigger renewal, submit CES survey
 
 - [x] **Page 1: Staff Operations & Executive KPI Dashboard (`/admin`)**:
@@ -248,7 +248,7 @@ Complete breakdown of who designs and builds every frontend page, component, and
 - [x] Tap payment webhook securely verifies HMAC signatures and idempotently activates memberships.
 - [x] Membership lifecycle state machine correctly transitions states, awards points/badges, and auto-expires memberships.
 - [ ] Public pages (`/tiers`, `/register`, `/login`) built with accessible form validation.
-- [ ] Member dashboard (`/member`) built with digital QR badge and native `<dialog>` CES pulse modal.
+- [x] Member dashboard (`/member`) built with digital QR badge and native `<dialog>` CES pulse modal.
 - [x] LinkedIn membership card studio technical export (SVG -> 1200x627 PNG) built by Hozayfah.
 - [x] Staff admin pages (`/admin/**`) built by Salma with real-time KPIs, application triage, and QR attendance check-in.
 - [x] Platform packages into a single-port Replit runnable JAR (`bash scripts/build-all.sh`) with 100% test pass rate.

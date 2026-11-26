@@ -14,30 +14,46 @@ interface NavItem {
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
-    <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:py-10">
-      <nav aria-label="أقسام لوحة العمليات" class="lg:w-60 lg:shrink-0">
-        <p class="mb-3 hidden px-3 text-xs font-semibold tracking-wide text-slate-500 lg:block">لوحة العمليات</p>
-        <ul class="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:sticky lg:top-6 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
-          @for (item of items; track item.path) {
-            <li class="shrink-0">
-              <a
-                [routerLink]="item.path"
-                routerLinkActive="bg-emerald-700 text-white shadow-sm hover:bg-emerald-700"
-                [routerLinkActiveOptions]="{ exact: item.exact }"
-                ariaCurrentWhenActive="page"
-                class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold whitespace-nowrap text-slate-700 transition hover:bg-slate-200/70"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path [attr.d]="item.icon" />
-                </svg>
-                {{ item.label }}
-              </a>
-            </li>
-          }
-        </ul>
-      </nav>
-      <div class="min-w-0 flex-1">
-        <router-outlet />
+    <div class="cxa-page-shell">
+      <div class="cxa-page-hero !py-6">
+        <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 sm:px-2">
+          <div>
+            <span class="cxa-eyebrow">بوابة موظفي الجمعية</span>
+            <h2 class="mt-2 text-xl font-extrabold text-white sm:text-2xl">مركز عمليات أثر التنفيذي</h2>
+          </div>
+          <span class="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85" dir="ltr">
+            STAFF OPERATIONS
+          </span>
+        </div>
+      </div>
+
+      <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 pt-6 sm:px-6 lg:flex-row lg:pt-8">
+        <nav aria-label="أقسام لوحة العمليات" class="lg:w-64 lg:shrink-0">
+          <div class="rounded-2xl border border-[#e5e7eb] bg-white p-2 shadow-xs lg:sticky lg:top-24">
+            <p class="mb-2 hidden px-3 pt-2 text-xs font-bold tracking-wide text-[#666666] lg:block">الأقسام التشغيلية</p>
+            <ul class="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+              @for (item of items; track item.path) {
+                <li class="shrink-0">
+                  <a
+                    [routerLink]="item.path"
+                    routerLinkActive="!bg-[#0b0e1d] !text-white shadow-sm"
+                    [routerLinkActiveOptions]="{ exact: item.exact }"
+                    ariaCurrentWhenActive="page"
+                    class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap text-[#0b0e1d] transition hover:bg-[#f8f9fa]"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path [attr.d]="item.icon" />
+                    </svg>
+                    {{ item.label }}
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        </nav>
+        <div class="min-w-0 flex-1 rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-xs sm:p-7">
+          <router-outlet />
+        </div>
       </div>
     </div>
   `,

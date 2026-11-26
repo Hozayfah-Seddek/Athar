@@ -143,6 +143,8 @@ export interface TicketRow {
   summaryAr: string | null;
   questionRedacted: string;
   membershipNumber: string | null;
+  requesterName?: string | null;
+  requesterEmail?: string | null;
   status: TicketStatus;
   staffNote: string | null;
   createdAt: string;

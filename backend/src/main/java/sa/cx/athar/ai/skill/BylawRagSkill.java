@@ -26,7 +26,9 @@ import java.util.List;
 public class BylawRagSkill implements Skill {
 
     public static final String HANDOFF_MSG =
-            "لم أجد إجابة موثقة في لوائح الجمعية. تم تحويل سؤالك إلى الفريق المختص وسيتواصل معك قريباً.";
+            "لم أجد إجابة موثوقة. إحالة استفسارك للدعم الفني وفتح تذكرة بذلك.";
+    public static final String REQUESTER_DETAILS_REQUIRED_MSG =
+            "لم أجد إجابة موثوقة. أدخل اسمك وبريدك الإلكتروني لإحالة استفسارك للدعم الفني وفتح تذكرة بذلك.";
 
     private final SemanticSearchService search;
     private final ConfidenceEvaluator confidence;
@@ -45,19 +47,38 @@ public class BylawRagSkill implements Skill {
 
     @Override
     public ChatResponseDTO execute(IntentClassificationDTO c, Authentication auth) {
+        return execute(c, auth, null, null);
+    }
+
+    @Override
+    public ChatResponseDTO execute(IntentClassificationDTO c, Authentication auth, String requesterName) {
+        return execute(c, auth, requesterName, null);
+    }
+
+    @Override
+    public ChatResponseDTO execute(IntentClassificationDTO c, Authentication auth,
+                                   String requesterName, String requesterEmail) {
         if (props.mockMode()) {
-            return new ChatResponseDTO(HANDOFF_MSG, List.of(), c.intent().name(), c.department().name(), handoff.open(c));
+            return handoff(c, auth, requesterName, requesterEmail);
         }
         try {
             List<Document> matches = search.search(c.redactedText());
             if (!confidence.isConfident(matches)) {
-                return new ChatResponseDTO(HANDOFF_MSG, List.of(), c.intent().name(), c.department().name(), handoff.open(c));
+                return handoff(c, auth, requesterName, requesterEmail);
             }
             SemanticSearchService.Answer a = search.answer(c.redactedText(), confidence.confidentOnly(matches));
             return new ChatResponseDTO(a.text(), a.citations(), c.intent().name(), c.department().name(), null);
         } catch (RuntimeException e) {
             log.warn("RAG pipeline failed, handing off", e);
-            return new ChatResponseDTO(HANDOFF_MSG, List.of(), c.intent().name(), c.department().name(), handoff.open(c));
+            return handoff(c, auth, requesterName, requesterEmail);
         }
+    }
+
+    private ChatResponseDTO handoff(IntentClassificationDTO c, Authentication auth,
+                                    String requesterName, String requesterEmail) {
+        HandoffTicketService.Result result = handoff.open(c, auth, requesterName, requesterEmail);
+        String answer = result.requesterDetailsRequired() ? REQUESTER_DETAILS_REQUIRED_MSG : HANDOFF_MSG;
+        return new ChatResponseDTO(answer, List.of(), c.intent().name(), c.department().name(),
+                result.ticketId(), result.requesterDetailsRequired());
     }
 }

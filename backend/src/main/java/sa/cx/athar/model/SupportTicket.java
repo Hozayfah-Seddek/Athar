@@ -53,6 +53,14 @@ public class SupportTicket {
     /** Public certificate id (ATH-########) if the user mentioned one; never email/phone/name. */
     private String membershipNumber;
 
+    /** Name entered separately by an anonymous visitor for staff ticket triage; never sent to the AI. */
+    @Column(name = "requester_name", length = 120)
+    private String requesterName;
+
+    /** Email entered separately by an anonymous visitor for staff follow-up; never sent to the AI. */
+    @Column(name = "requester_email", length = 254)
+    private String requesterEmail;
+
     /** Internal staff note written while handling the ticket. */
     private String staffNote;
 

@@ -5,14 +5,16 @@ import sa.cx.athar.model.SupportTicket;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Row in the staff ticket triage table. Every text field is Zero-PII (redacted question, derived summary). */
+/** Staff ticket row; question/summary are redacted, while requester details are separate handoff fields. */
 public record TicketRowDTO(UUID id, String department, String intent, String priority, String summaryAr,
-                           String questionRedacted, String membershipNumber, String status, String staffNote,
+                           String questionRedacted, String membershipNumber, String requesterName, String requesterEmail,
+                           String status, String staffNote,
                            Instant createdAt, Instant updatedAt, UUID assignedTo) {
 
     public static TicketRowDTO of(SupportTicket t) {
         return new TicketRowDTO(t.getId(), name(t.getDepartment()), t.getIntent(), name(t.getPriority()),
-                t.getSummaryAr(), t.getQuestionRedacted(), t.getMembershipNumber(), name(t.getStatus()),
+                t.getSummaryAr(), t.getQuestionRedacted(), t.getMembershipNumber(), t.getRequesterName(),
+                t.getRequesterEmail(), name(t.getStatus()),
                 t.getStaffNote(), t.getCreatedAt(), t.getUpdatedAt(), t.getAssignedTo());
     }
 

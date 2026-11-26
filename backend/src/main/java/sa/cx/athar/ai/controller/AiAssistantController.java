@@ -43,7 +43,7 @@ public class AiAssistantController {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                     "Too many requests. Please wait a moment before trying again.");
         }
-        return dispatcher.dispatch(req.message(), auth);
+        return dispatcher.dispatch(req.message(), auth, req.requesterName(), req.requesterEmail());
     }
 
     @GetMapping("/admin/bylaws")

@@ -16,5 +16,7 @@ server:
         same-site: lax
 
 athar:
+  demo-helper:
+    enabled: ${ATHAR_DEMO_HELPER:false}
   mock:
     notifications: ${ATHAR_MOCK_NOTIFICATIONS:true}

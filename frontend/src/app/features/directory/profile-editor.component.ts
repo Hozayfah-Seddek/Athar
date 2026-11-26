@@ -9,18 +9,23 @@ import { AuthService } from '../../core/services/auth.service';
   standalone: true,
   imports: [RouterLink],
   template: `
-    <section class="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 class="text-2xl font-extrabold text-slate-900">ملفي في دليل الأعضاء</h1>
-          <p class="mt-1 text-sm text-slate-600">
-            تحكّم بظهور خبراتك المهنية في الدليل العام وفق تفضيلات الخصوصية.
-          </p>
+    <div class="cxa-page-shell">
+      <div class="cxa-page-hero">
+        <div class="mx-auto flex max-w-2xl flex-wrap items-end justify-between gap-3">
+          <div>
+            <span class="cxa-eyebrow">دليل الأعضاء — PDPL</span>
+            <h1 class="mt-3 text-2xl font-extrabold text-white sm:text-3xl">ملفي في دليل الأعضاء</h1>
+            <p class="mt-1.5 text-sm text-white/75">
+              تحكّم بظهور خبراتك المهنية في الدليل العام وفق تفضيلات الخصوصية.
+            </p>
+          </div>
+          <a routerLink="/directory" class="rounded-lg border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20">
+            عرض الدليل العام ←
+          </a>
         </div>
-        <a routerLink="/directory" class="text-sm font-semibold text-emerald-700 hover:underline">
-          عرض الدليل العام ←
-        </a>
       </div>
+
+      <section class="mx-auto max-w-2xl px-4 pt-8 sm:px-6">
 
       @if (notice()) {
         <p role="status" class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">
@@ -126,7 +131,8 @@ import { AuthService } from '../../core/services/auth.service';
           </div>
         </form>
       }
-    </section>
+      </section>
+    </div>
   `,
 })
 export class ProfileEditorComponent implements OnInit {

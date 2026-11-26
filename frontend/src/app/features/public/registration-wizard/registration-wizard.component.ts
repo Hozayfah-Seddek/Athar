@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -12,6 +12,11 @@ import {
 } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import {
+  DemoHelperService,
+  generateValidSaudiNationalId,
+  RegistrationPreset,
+} from '../../../core/services/demo-helper.service';
 
 const DEFAULT_TIERS: Tier[] = [
   {
@@ -45,7 +50,7 @@ const DEFAULT_TIERS: Tier[] = [
     nameEn: 'Supporter',
     annualFeeHalalas: 10000000,
     benefitsAr:
-      'بطاقة عضوية الداعم، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية، الحق في حضور الجمعية العمومية والتصويت فيها',
+      'بطاقة عضوية الداعم، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية، ترحيب رسمي على وسائل التواصل الاجتماعي والبريد الإلكتروني وبوابة الجمعية، الحق في حضور الجمعية العمومية والتصويت فيها',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
     audience: 'COMPANY',
@@ -79,19 +84,20 @@ export function isValidSaudiNationalId(raw: string): boolean {
   standalone: true,
   imports: [FormsModule, RouterLink],
   template: `
-    <section class="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <div class="text-start">
-        <span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-          عضوية جمعية تجربة العميل السعودية
-        </span>
-        <h1 class="mt-2 text-3xl font-bold text-slate-900">التسجيل وإصدار العضوية</h1>
-        <p class="mt-1 text-sm text-slate-600">
-          أكمل الخطوات الثلاث للانضمام إلى منصة أثر وإصدار رقم عضويتك الرسمي.
-        </p>
+    <div class="cxa-page-shell">
+      <div class="cxa-page-hero">
+        <div class="mx-auto max-w-2xl text-start">
+          <span class="cxa-eyebrow">عضوية جمعية تجربة العميل السعودية</span>
+          <h1 class="mt-3 text-3xl font-extrabold text-white sm:text-4xl">التسجيل وإصدار العضوية</h1>
+          <p class="mt-2 text-sm text-white/75 sm:text-base">
+            أكمل الخطوات الثلاث للانضمام إلى منصة أثر وإصدار رقم عضويتك الرسمي.
+          </p>
+        </div>
       </div>
 
-      <!-- Wizard Progress Stepper -->
-      <nav aria-label="مراحل التسجيل" class="mt-6">
+      <section class="mx-auto max-w-2xl px-4 pt-8 sm:px-6">
+        <!-- Wizard Progress Stepper -->
+        <nav aria-label="مراحل التسجيل">
         <ol class="grid grid-cols-3 gap-2 text-center text-xs font-semibold">
           <li>
             <button
@@ -445,7 +451,8 @@ export function isValidSaudiNationalId(raw: string): boolean {
               <span id="reg-gender-hint" class="mb-1 block text-xs text-slate-500">
                 يساعد الجمعية في تخصيص المبادرات
               </span>
-              <select
+              <div class="select-wrapper">
+                <select
                 id="reg-gender"
                 name="gender"
                 aria-describedby="reg-gender-hint"
@@ -457,6 +464,8 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 <option value="MALE">ذكر</option>
                 <option value="FEMALE">أنثى</option>
               </select>
+                <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </div>
             </div>
           </div>
 
@@ -1001,13 +1010,25 @@ export function isValidSaudiNationalId(raw: string): boolean {
           }
         </div>
       }
-    </section>
+      </section>
+    </div>
   `,
 })
 export class RegistrationWizardComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly demoHelper = inject(DemoHelperService);
+  private lastFillNonce = 0;
+
+  constructor() {
+    effect(() => {
+      const req = this.demoHelper.registrationFillRequest();
+      if (!req || req.nonce === this.lastFillNonce) return;
+      this.lastFillNonce = req.nonce;
+      untracked(() => this.applyDemoPreset(req.preset));
+    });
+  }
 
   private readonly step1Heading = viewChild<ElementRef<HTMLElement>>('step1Heading');
   private readonly step2Heading = viewChild<ElementRef<HTMLElement>>('step2Heading');
@@ -1129,6 +1150,56 @@ export class RegistrationWizardComponent implements OnInit {
     if (this.submitting()) return;
     this.tierTouched = true;
     this.selectedTier.set(code);
+  }
+
+  private applyDemoPreset(preset: RegistrationPreset): void {
+    if (this.submitting()) {
+      this.errorMsg.set('لا يمكن تعبئة النموذج أثناء إرسال الطلب. انتظر اكتمال العملية.');
+      return;
+    }
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    const isCompany = preset === 'COMPANY_SUPPORTER';
+    const tierCode =
+      preset === 'COMPANY_SUPPORTER'
+        ? 'SUPPORTER'
+        : preset === 'INDIVIDUAL_AFFILIATE'
+          ? 'AFFILIATE'
+          : 'AMBASSADOR';
+
+    this.errorMsg.set(null);
+    this.result.set(null);
+    this.step1Submitted.set(false);
+    this.step.set(1);
+    this.tierTouched = true;
+    this.accountType.set(isCompany ? 'COMPANY' : 'INDIVIDUAL');
+    this.selectedTier.set(tierCode);
+
+    this.firstNameAr.set(isCompany ? 'فيصل' : 'سلطان');
+    this.lastNameAr.set(isCompany ? 'الراجحي' : 'الغامدي');
+    this.firstNameEn.set(isCompany ? 'Faisal' : 'Sultan');
+    this.lastNameEn.set(isCompany ? 'Al-Rajhi' : 'Al-Ghamdi');
+    this.nationalId.set(generateValidSaudiNationalId('10'));
+    this.email.set(`demo.${rand}@athar.cx.sa`);
+    this.phone.set(`055${Math.floor(1000000 + Math.random() * 8999999)}`);
+    this.birthDate.set('1993-04-18');
+    this.gender.set('MALE');
+    this.password.set('Athar2026!#');
+    this.confirmPassword.set('Athar2026!#');
+    this.agreedPrivacy.set(true);
+    this.agreedTerms.set(true);
+    this.newsletterOptIn.set(true);
+
+    if (isCompany) {
+      this.companyName.set(`شركة أثر المتقدمة ${rand}`);
+      this.unifiedNumber.set(`700${Math.floor(1000000 + Math.random() * 8999999)}`);
+      this.representativeName.set('فيصل الراجحي');
+      this.representativeMobile.set('0554321987');
+    } else {
+      this.companyName.set('');
+      this.unifiedNumber.set('');
+      this.representativeName.set('');
+      this.representativeMobile.set('');
+    }
   }
 
   private applyInitialTier(available: Tier[], queryTier: string | null): void {

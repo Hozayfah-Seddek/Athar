@@ -12,23 +12,20 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { encodeQr } from './qr-matrix';
 
-const CARD_W = 1200;
-const CARD_H = 627;
-const BG_URL = '/assets/linkedin-card-bg.png';
+const CARD_W = 1080;
+const CARD_H = 1080;
+const BG_URL = '/cxa/welcome-card-bg.png';
 const BG_LOAD_TIMEOUT_MS = 5000;
 const MAX_PREPARE_RETRIES = 2;
 const PREPARE_RETRY_DELAY_MS = 250;
 const EXPORT_NAME = 'athar-membership-card.png';
-const QR_QUIET = 4;
-const NAME_AR_FONT_SIZE = 48;
-const NAME_AR_MIN_SINGLE_LINE_SIZE = 28;
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+
+const NAME_AR_FONT_SIZE = 44;
+const NAME_AR_MIN_SINGLE_LINE_SIZE = 26;
 const NAME_AR_WRAP_MAX_SIZE = 32;
 const NAME_AR_WRAP_MIN_SIZE = 20;
-const NAME_EN_FONT_SIZE = 26;
-const NAME_EN_MIN_SINGLE_LINE_SIZE = 16;
-const NAME_EN_WRAP_MIN_SIZE = 12;
 const NAME_AR_TOO_LONG_ERROR =
   'الاسم بالعربية أطول من المساحة المتاحة في البطاقة؛ يرجى اختصاره قبل التصدير.';
 
@@ -50,9 +47,10 @@ interface CardFields {
   membershipNumber: string;
   tierCode: string;
   tierNameAr: string;
+  honorific: string;
   nameAr: string;
-  nameEn: string;
-  headline: string;
+  photoDataUrl: string | null;
+  photoRevision: number;
 }
 
 interface FitOptions {
@@ -63,24 +61,31 @@ interface FitOptions {
   fontWeight: number;
 }
 
+export const HONORIFIC_OPTIONS: { value: string; label: string }[] = [
+  { value: 'الاستاذ', label: 'الاستاذ /' },
+  { value: 'الاستاذة', label: 'الاستاذة /' },
+  { value: 'الدكتور', label: 'الدكتور /' },
+  { value: 'الدكتورة', label: 'الدكتورة /' },
+  { value: 'المهندس', label: 'المهندس /' },
+  { value: 'المهندسة', label: 'المهندسة /' },
+  { value: 'سعادة', label: 'سعادة /' },
+  { value: 'شركة', label: 'شركة /' },
+  { value: '', label: 'بدون لقب' },
+];
+
 const SLOT = {
-  BRAND: { x: 72, y: 104, maxWidth: 360 },
-  TIER: { x: 1128, y: 74, maxWidth: 280 },
-  NAME_AR: { x: 1128, y: 268, maxWidth: 760 },
-  NAME_EN: { x: 1128, y: 334, maxWidth: 760 },
-  HEADLINE: { x: 1128, y: 396, maxWidth: 760 },
-  MEMBERSHIP: { x: 72, y: 568, maxWidth: 320 },
-  QR: { x: 72, y: 348, size: 174, maxWidth: 174 },
+  HEADLINE: { x: 540, y: 258, maxWidth: 880 },
+  AVATAR: { cx: 540, cy: 533, r: 210, ringR: 213 },
+  NAME_AR: { x: 540, y: 826, maxWidth: 840 },
 } as const;
 
-const THEMES: Record<CardTier, { labelAr: string; accent: string; badgeFill: string }> = {
-  AFFILIATE: { labelAr: 'عضو منتسب', accent: '#38bdf8', badgeFill: '#0284c7' },
-  AMBASSADOR: { labelAr: 'سفير تجربة العميل', accent: '#fbbf24', badgeFill: '#b45309' },
-  SUPPORTER: { labelAr: 'داعم استراتيجي', accent: '#fde68a', badgeFill: '#92400e' },
+const THEMES: Record<CardTier, { welcomeAr: string; ringStroke: string }> = {
+  AFFILIATE: { welcomeAr: 'عضوية المنتسب', ringStroke: '#4b5563' },
+  AMBASSADOR: { welcomeAr: 'عضوية السفير', ringStroke: '#5250a3' },
+  SUPPORTER: { welcomeAr: 'عضوية الداعم', ringStroke: '#5250a3' },
 };
 
-const FONT_SANS = "'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif";
-const FONT_MONO = "'JetBrains Mono', Consolas, ui-monospace, monospace";
+const FONT_SANS = "'IBM Plex Sans Arabic', 'Tajawal', 'Noto Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif";
 
 let measureCtx: CanvasRenderingContext2D | null | undefined;
 
@@ -101,7 +106,7 @@ function measureTextWidth(
   let units = 0;
   for (const ch of text) {
     if ('WMGOQD@'.includes(ch)) units += 0.9;
-    else if ("ilI1 .-,!'|".includes(ch)) units += 0.34;
+    else if ("ilI1 .-,!'|/".includes(ch)) units += 0.34;
     else if (ch >= 'A' && ch <= 'Z') units += 0.72;
     else if (ch >= '\u0600' && ch <= '\u06FF') units += 0.6;
     else units += 0.58;
@@ -163,262 +168,324 @@ function fitSlotText(rawText: string, maxWidth: number, opts: FitOptions): Fitte
   return { fontSize: opts.wrapMinSize, lines, fits: false };
 }
 
+function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
+  if (tierCode === 'SUPPORTER') return 'شركة';
+  const first = fullNameAr.trim().split(/\s+/)[0] ?? '';
+  if (['سارة', 'نورة', 'هند', 'أمل', 'فاطمة', 'مها', 'ريم'].includes(first)) {
+    return 'الاستاذة';
+  }
+  return 'الاستاذ';
+}
+
 @Component({
   selector: 'athar-linkedin-card-studio',
   standalone: true,
   imports: [FormsModule],
   template: `
-    <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <h1 class="text-3xl font-bold text-slate-900">استوديو بطاقة لينكدإن</h1>
-      <p class="mt-2 max-w-2xl text-slate-600">
-        عدّل الاسم والمسمى، ثم صدّر البطاقة بصيغة PNG بحجم 1200 × 627.
-      </p>
-
-      <div class="mt-8 grid gap-8 lg:grid-cols-12">
-        <form
-          (submit)="onSubmit($event)"
-          class="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-4"
-        >
-          <fieldset class="space-y-4">
-            <legend class="text-sm font-semibold text-slate-800">نصوص قابلة للتعديل</legend>
-            <div>
-              <label for="card-name-ar" class="block text-sm font-semibold text-slate-800">الاسم بالعربية</label>
-              <input
-                id="card-name-ar"
-                name="fullNameAr"
-                type="text"
-                autocomplete="name"
-                enterkeyhint="next"
-                maxlength="80"
-                [attr.aria-invalid]="nameArTooLong() ? 'true' : null"
-                [attr.aria-describedby]="nameArTooLong() ? 'card-name-ar-error' : null"
-                [ngModel]="nameAr()"
-                (ngModelChange)="nameAr.set($event)"
-                class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-              />
-              @if (nameArTooLong()) {
-                <p id="card-name-ar-error" role="alert" class="mt-1 text-sm text-red-700">
-                  {{ nameArTooLongError }}
-                </p>
-              }
-            </div>
-            <div>
-              <label for="card-name-en" class="block text-sm font-semibold text-slate-800">الاسم بالإنجليزية</label>
-              <input
-                id="card-name-en"
-                name="fullNameEn"
-                type="text"
-                dir="ltr"
-                lang="en"
-                autocomplete="name"
-                enterkeyhint="next"
-                maxlength="80"
-                [ngModel]="nameEn()"
-                (ngModelChange)="nameEn.set($event)"
-                class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-              />
-            </div>
-            <div>
-              <label for="card-headline" class="block text-sm font-semibold text-slate-800">المسمى المهني</label>
-              <input
-                id="card-headline"
-                name="headlineAr"
-                type="text"
-                autocomplete="organization-title"
-                enterkeyhint="done"
-                maxlength="100"
-                [ngModel]="headline()"
-                (ngModelChange)="headline.set($event)"
-                class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
-              />
-            </div>
-          </fieldset>
-
-          <div class="flex flex-col gap-2">
-            <button
-              type="submit"
-              [disabled]="busy()"
-              class="w-full rounded-xl bg-emerald-700 px-5 py-3 text-base font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
-            >
-              تحميل البطاقة (PNG)
-            </button>
-            <button
-              type="button"
-              (click)="sharePng()"
-              [disabled]="busy() || !shareReady()"
-              class="w-full rounded-xl border border-emerald-700 px-5 py-3 text-base font-bold text-emerald-800 hover:bg-emerald-50 disabled:opacity-60"
-            >
-              مشاركة البطاقة
-            </button>
-          </div>
-          <p role="status" aria-live="polite" aria-atomic="true" class="min-h-5 text-sm text-slate-600">
-            {{ status() ?? '' }}
+    <div class="cxa-page-shell">
+      <div class="cxa-page-hero">
+        <div class="mx-auto max-w-6xl sm:px-2">
+          <span class="cxa-eyebrow">الهوية الرقمية للأعضاء</span>
+          <h1 class="mt-3 text-3xl font-extrabold text-white sm:text-4xl">استوديو بطاقة الترحيب (لينكدإن)</h1>
+          <p class="mt-2 max-w-2xl text-sm text-white/75 sm:text-base">
+            ارفع صورتك الشخصية، اختر اللقب المناسب، وعدّل تهجئة الاسم لتصدير بطاقة الترحيب الرسمية بمقاس 1080 × 1080.
           </p>
-        </form>
-
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-8">
-          <p class="mb-3 text-sm font-semibold text-slate-700">المعاينة (1200 × 627)</p>
-          <div
-            class="relative aspect-[1200/627] w-full overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-emerald-950 via-emerald-900 to-amber-900"
-          >
-            @if (bgState() !== 'error') {
-              <img
-                [src]="bgUrl"
-                width="1200"
-                height="627"
-                alt=""
-                class="block h-full w-full object-cover"
-                [class.invisible]="!bgVisible()"
-                (load)="onBgLoad($event)"
-                (error)="onBgError()"
-              />
-            }
-            <svg
-              #overlaySvg
-              xmlns="http://www.w3.org/2000/svg"
-              [attr.viewBox]="'0 0 ' + cardW + ' ' + cardH"
-              [attr.width]="cardW"
-              [attr.height]="cardH"
-              direction="ltr"
-              role="img"
-              [attr.aria-label]="'بطاقة عضوية ' + membershipNumber()"
-              class="absolute inset-0 h-full w-full"
-            >
-              <defs>
-                <clipPath [attr.id]="textClipId">
-                  <rect
-                    [attr.x]="SLOT.NAME_AR.x - SLOT.NAME_AR.maxWidth"
-                    y="0"
-                    [attr.width]="SLOT.NAME_AR.maxWidth"
-                    [attr.height]="cardH"
-                  />
-                </clipPath>
-              </defs>
-              <rect
-                [attr.x]="SLOT.TIER.x - SLOT.TIER.maxWidth"
-                [attr.y]="SLOT.TIER.y"
-                [attr.width]="SLOT.TIER.maxWidth"
-                height="48"
-                rx="24"
-                [attr.fill]="theme().badgeFill"
-              />
-              <text
-                [attr.x]="SLOT.TIER.x - SLOT.TIER.maxWidth / 2"
-                [attr.y]="SLOT.TIER.y + 31"
-                direction="rtl"
-                text-anchor="middle"
-                fill="#ffffff"
-                font-size="20"
-                font-weight="700"
-                [attr.font-family]="fontSans"
-              >
-                {{ tierLabel() }}
-              </text>
-              <text
-                [attr.x]="SLOT.BRAND.x"
-                [attr.y]="SLOT.BRAND.y"
-                direction="ltr"
-                text-anchor="start"
-                fill="#ffffff"
-                font-size="28"
-                font-weight="700"
-                [attr.font-family]="fontSans"
-              >
-                ATHAR | أثر
-              </text>
-              <text
-                [attr.x]="SLOT.NAME_AR.x"
-                [attr.y]="nameArY()"
-                direction="rtl"
-                text-anchor="start"
-                [attr.clip-path]="'url(#' + textClipId + ')'"
-                fill="#ffffff"
-                [attr.font-size]="nameArLayout().fontSize"
-                font-weight="800"
-                [attr.font-family]="fontSans"
-              >
-                @if (nameArLayout().lines.length === 1) {
-                  {{ nameArLayout().lines[0] }}
-                } @else {
-                  @for (line of nameArLayout().lines; track $index) {
-                    <tspan [attr.x]="SLOT.NAME_AR.x" [attr.dy]="$first ? 0 : nameArLayout().fontSize + 10">{{ line }}</tspan>
-                  }
-                }
-              </text>
-              <text
-                [attr.x]="SLOT.NAME_EN.x"
-                [attr.y]="nameEnY()"
-                direction="ltr"
-                lang="en"
-                text-anchor="end"
-                [attr.clip-path]="'url(#' + textClipId + ')'"
-                [attr.fill]="theme().accent"
-                [attr.font-size]="nameEnLayout().fontSize"
-                font-weight="600"
-                [attr.font-family]="fontSans"
-              >
-                @if (nameEnLayout().lines.length === 1) {
-                  {{ nameEnLayout().lines[0] }}
-                } @else {
-                  @for (line of nameEnLayout().lines; track $index) {
-                    <tspan [attr.x]="SLOT.NAME_EN.x" [attr.dy]="$first ? 0 : nameEnLayout().fontSize + 6">{{ line }}</tspan>
-                  }
-                }
-              </text>
-              <text
-                [attr.x]="SLOT.HEADLINE.x"
-                [attr.y]="headlineY()"
-                direction="rtl"
-                text-anchor="start"
-                [attr.clip-path]="'url(#' + textClipId + ')'"
-                fill="#e2e8f0"
-                font-size="22"
-                [attr.font-family]="fontSans"
-              >
-                {{ headline() }}
-              </text>
-              <text
-                [attr.x]="SLOT.MEMBERSHIP.x"
-                [attr.y]="SLOT.MEMBERSHIP.y"
-                direction="ltr"
-                text-anchor="start"
-                fill="#e2e8f0"
-                font-size="20"
-                [attr.font-family]="fontMono"
-              >
-                {{ membershipNumber() }}
-              </text>
-              @if (qr(); as q) {
-                <rect
-                  [attr.x]="SLOT.QR.x"
-                  [attr.y]="SLOT.QR.y"
-                  [attr.width]="SLOT.QR.size"
-                  [attr.height]="SLOT.QR.size"
-                  rx="12"
-                  fill="#ffffff"
-                />
-                <g shape-rendering="crispEdges">
-                  @let cell = SLOT.QR.size / (q.size + qrQuiet * 2);
-                  @for (row of q.modules; track $index; let r = $index) {
-                    @for (on of row; track $index; let c = $index) {
-                      @if (on) {
-                        <rect
-                          [attr.x]="SLOT.QR.x + (c + qrQuiet) * cell"
-                          [attr.y]="SLOT.QR.y + (r + qrQuiet) * cell"
-                          [attr.width]="cell"
-                          [attr.height]="cell"
-                          fill="#064e3b"
-                        />
-                      }
-                    }
-                  }
-                </g>
-              }
-            </svg>
-          </div>
         </div>
       </div>
-    </section>
+
+      <section class="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
+        <div class="grid items-start gap-8 lg:grid-cols-12">
+          <form
+            (submit)="onSubmit($event)"
+            class="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-5"
+          >
+            <fieldset class="space-y-4">
+              <legend class="text-sm font-bold text-[#0b0e1d]">بيانات بطاقة الترحيب</legend>
+
+              <!-- 1. Honorific Title Selector ("الاستاذ /", "الدكتور /", etc.) -->
+              <div>
+                <label for="card-honorific" class="block text-sm font-semibold text-slate-800">اللقب</label>
+                <div class="select-wrapper mt-1">
+                  <select
+                  id="card-honorific"
+                  name="honorific"
+                  [ngModel]="honorific()"
+                  (ngModelChange)="honorific.set($event)"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                >
+                  @for (opt of honorificOptions; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+                  <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </div>
+              </div>
+
+              <!-- 2. Editable Name Spelling -->
+              <div>
+                <label for="card-name-ar" class="block text-sm font-semibold text-slate-800">تهجئة الاسم على البطاقة</label>
+                <input
+                  id="card-name-ar"
+                  name="fullNameAr"
+                  type="text"
+                  autocomplete="name"
+                  enterkeyhint="done"
+                  maxlength="80"
+                  [attr.aria-invalid]="nameArTooLong() ? 'true' : null"
+                  [attr.aria-describedby]="nameArTooLong() ? 'card-name-ar-error' : null"
+                  [ngModel]="nameAr()"
+                  (ngModelChange)="nameAr.set($event)"
+                  class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                />
+                @if (nameArTooLong()) {
+                  <p id="card-name-ar-error" role="alert" class="mt-1 text-sm text-red-700">
+                    {{ nameArTooLongError }}
+                  </p>
+                }
+              </div>
+
+              <!-- 3. Personal Photo Upload -->
+              <div>
+                <span class="block text-sm font-semibold text-slate-800">الصورة الشخصية</span>
+                <label
+                  for="card-photo"
+                  class="mt-1.5 flex items-center justify-between gap-3 rounded-xl border border-dashed border-[#323A89]/40 bg-[#f8f9fa] px-4 py-3 text-sm transition hover:border-[#2e3bff] hover:bg-[#323A89]/5 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#2e3bff]"
+                >
+                  <div class="flex min-w-0 items-center gap-3">
+                    @if (photoDataUrl()) {
+                      <img
+                        [src]="photoDataUrl()"
+                        alt="معاينة الصورة الشخصية"
+                        class="h-11 w-11 shrink-0 rounded-full border border-[#5250a3] bg-white object-cover"
+                      />
+                    } @else {
+                      <span
+                        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#323A89]/10 text-[#323A89]"
+                        aria-hidden="true"
+                      >
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                          <polyline points="17 8 12 3 7 8" />
+                          <line x1="12" y1="3" x2="12" y2="15" />
+                        </svg>
+                      </span>
+                    }
+                    <div class="min-w-0">
+                      <p class="truncate font-semibold text-[#0b0e1d]">
+                        {{ photoFileName() ?? 'اختر صورة شخصية (PNG أو JPG)' }}
+                      </p>
+                      <p class="text-xs text-slate-500">تُقصّ تلقائياً داخل الإطار الدائري الرسمي</p>
+                    </div>
+                  </div>
+                  <span class="shrink-0 rounded-lg bg-[#323A89] px-3 py-1.5 text-xs font-bold text-white">
+                    {{ photoDataUrl() ? 'تغيير' : 'رفع صورة' }}
+                  </span>
+                  <input
+                    #photoInput
+                    id="card-photo"
+                    name="photo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    class="sr-only"
+                    (change)="onPhotoSelected($event)"
+                  />
+                </label>
+
+                @if (photoDataUrl()) {
+                  <button
+                    id="clear-photo-btn"
+                    type="button"
+                    (click)="clearPhoto(photoInput)"
+                    class="mt-2 text-xs font-semibold text-red-700 hover:underline"
+                  >
+                    إزالة الصورة المرفوعة
+                  </button>
+                }
+              </div>
+            </fieldset>
+
+            <div class="flex flex-col gap-2.5 pt-1">
+              <button
+                type="submit"
+                [disabled]="busy() || photoSelectionPending()"
+                class="w-full rounded-xl bg-emerald-700 px-5 py-3 text-base font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+              >
+                تحميل البطاقة (PNG)
+              </button>
+              <button
+                id="share-card-btn"
+                type="button"
+                (click)="sharePng()"
+                [disabled]="busy() || photoSelectionPending() || !shareReady()"
+                class="w-full rounded-xl border border-emerald-700 px-5 py-3 text-base font-bold text-emerald-800 hover:bg-emerald-50 disabled:opacity-60"
+              >
+                مشاركة البطاقة
+              </button>
+            </div>
+            <p role="status" aria-live="polite" aria-atomic="true" class="min-h-5 text-sm text-slate-600">
+              {{ status() ?? '' }}
+            </p>
+          </form>
+
+          <!-- Official 1:1 Square CXA Social Welcome Card Preview (1080 x 1080) -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-7">
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <p class="text-sm font-bold text-slate-800">المعاينة الحية (1080 × 1080)</p>
+              <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600" dir="ltr">
+                {{ membershipNumber() }}
+              </span>
+            </div>
+
+            <div
+              class="relative mx-auto aspect-square w-full max-w-[34rem] overflow-hidden rounded-2xl border border-slate-200 bg-[radial-gradient(circle_at_50%_48%,#2b1236_0%,#12091e_55%,#050308_100%)] shadow-xl"
+            >
+              @if (bgState() !== 'error') {
+                <img
+                  [src]="bgUrl"
+                  width="1080"
+                  height="1080"
+                  alt=""
+                  class="block h-full w-full object-cover"
+                  [class.invisible]="!bgVisible()"
+                  (load)="onBgLoad($event)"
+                  (error)="onBgError()"
+                />
+              }
+              <svg
+                #overlaySvg
+                xmlns="http://www.w3.org/2000/svg"
+                [attr.viewBox]="'0 0 ' + cardW + ' ' + cardH"
+                [attr.width]="cardW"
+                [attr.height]="cardH"
+                direction="ltr"
+                role="img"
+                [attr.aria-label]="'بطاقة عضوية ' + membershipNumber()"
+                class="absolute inset-0 h-full w-full"
+              >
+                <defs>
+                  <clipPath [attr.id]="avatarClipId">
+                    <circle
+                      [attr.cx]="SLOT.AVATAR.cx"
+                      [attr.cy]="SLOT.AVATAR.cy"
+                      [attr.r]="SLOT.AVATAR.r"
+                    />
+                  </clipPath>
+                  <clipPath [attr.id]="textClipId">
+                    <rect
+                      [attr.x]="SLOT.NAME_AR.x - SLOT.NAME_AR.maxWidth / 2"
+                      y="0"
+                      [attr.width]="SLOT.NAME_AR.maxWidth"
+                      [attr.height]="cardH"
+                    />
+                  </clipPath>
+                </defs>
+
+                <!-- Fallback Header & Footer Branding when background image hasn't loaded -->
+                @if (!bgVisible()) {
+                  <text
+                    x="540"
+                    y="148"
+                    direction="rtl"
+                    text-anchor="middle"
+                    fill="#ffffff"
+                    font-size="26"
+                    font-weight="700"
+                    [attr.font-family]="fontSans"
+                  >
+                    جمعية تجربة العميل السعودية
+                  </text>
+                  <text
+                    x="540"
+                    y="996"
+                    direction="ltr"
+                    text-anchor="middle"
+                    fill="#d1d5db"
+                    font-size="22"
+                    font-weight="500"
+                    [attr.font-family]="fontSans"
+                  >
+                    cxa.sa · CXSaudi
+                  </text>
+                }
+
+                <!-- Official CXA Welcome Headline: "نرحب بعضو الجمعية في عضوية السفير" -->
+                <text
+                  [attr.x]="SLOT.HEADLINE.x"
+                  [attr.y]="SLOT.HEADLINE.y"
+                  direction="rtl"
+                  text-anchor="middle"
+                  fill="#ffffff"
+                  font-size="38"
+                  [attr.font-family]="fontSans"
+                >
+                  <tspan font-weight="400" fill="#f3f4f6">نرحب بعضو الجمعية في </tspan>
+                  <tspan font-weight="800" fill="#ffffff">{{ welcomeTierPhrase() }}</tspan>
+                </text>
+
+                <!-- Central Portrait Circle + Uploaded Photo / Default Silhouette + Indigo Ring -->
+                @if (photoDataUrl(); as photo) {
+                  <circle
+                    [attr.cx]="SLOT.AVATAR.cx"
+                    [attr.cy]="SLOT.AVATAR.cy"
+                    [attr.r]="SLOT.AVATAR.r"
+                    fill="#ffffff"
+                  />
+                  <image
+                    [attr.href]="photo"
+                    [attr.x]="SLOT.AVATAR.cx - SLOT.AVATAR.r"
+                    [attr.y]="SLOT.AVATAR.cy - SLOT.AVATAR.r"
+                    [attr.width]="SLOT.AVATAR.r * 2"
+                    [attr.height]="SLOT.AVATAR.r * 2"
+                    preserveAspectRatio="xMidYMid slice"
+                    [attr.clip-path]="'url(#' + avatarClipId + ')'"
+                  />
+                } @else {
+                  <circle
+                    [attr.cx]="SLOT.AVATAR.cx"
+                    [attr.cy]="SLOT.AVATAR.cy"
+                    [attr.r]="SLOT.AVATAR.r"
+                    fill="#161438"
+                  />
+                  <g [attr.clip-path]="'url(#' + avatarClipId + ')'" fill="#ffffff" fill-opacity="0.22">
+                    <circle [attr.cx]="SLOT.AVATAR.cx" [attr.cy]="SLOT.AVATAR.cy - 44" r="68" />
+                    <ellipse [attr.cx]="SLOT.AVATAR.cx" [attr.cy]="SLOT.AVATAR.cy + 148" rx="138" ry="108" />
+                  </g>
+                }
+                <circle
+                  [attr.cx]="SLOT.AVATAR.cx"
+                  [attr.cy]="SLOT.AVATAR.cy"
+                  [attr.r]="SLOT.AVATAR.ringR"
+                  fill="none"
+                  [attr.stroke]="theme().ringStroke"
+                  stroke-width="8"
+                />
+
+                <!-- Honorific + Member Name: e.g. "الاستاذ / عيد الأغا" -->
+                <text
+                  [attr.x]="SLOT.NAME_AR.x"
+                  [attr.y]="nameArY()"
+                  direction="rtl"
+                  text-anchor="middle"
+                  [attr.clip-path]="'url(#' + textClipId + ')'"
+                  fill="#ffffff"
+                  [attr.font-size]="nameArLayout().fontSize"
+                  font-weight="800"
+                  [attr.font-family]="fontSans"
+                >
+                  @if (nameArLayout().lines.length === 1) {
+                    {{ nameArLayout().lines[0] }}
+                  } @else {
+                    @for (line of nameArLayout().lines; track $index) {
+                      <tspan [attr.x]="SLOT.NAME_AR.x" [attr.dy]="$first ? 0 : nameArLayout().fontSize + 12">{{ line }}</tspan>
+                    }
+                  }
+                </text>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
   `,
 })
 export class LinkedinCardStudioComponent {
@@ -428,27 +495,34 @@ export class LinkedinCardStudioComponent {
   private prepareSeq = 0;
   private prepareTimer: ReturnType<typeof setTimeout> | null = null;
   private loadedBgImg: HTMLImageElement | null = null;
+  private readonly instanceId = ++LinkedinCardStudioComponent.nextId;
 
   protected readonly cardW = CARD_W;
   protected readonly cardH = CARD_H;
   protected readonly bgUrl = BG_URL;
   protected readonly SLOT = SLOT;
-  protected readonly qrQuiet = QR_QUIET;
   protected readonly fontSans = FONT_SANS;
-  protected readonly fontMono = FONT_MONO;
+  protected readonly honorificOptions = HONORIFIC_OPTIONS;
   protected readonly nameArTooLongError = NAME_AR_TOO_LONG_ERROR;
-  protected readonly textClipId = `athar-card-text-clip-${++LinkedinCardStudioComponent.nextId}`;
+  protected readonly textClipId = `athar-card-text-clip-${this.instanceId}`;
+  protected readonly avatarClipId = `athar-card-avatar-clip-${this.instanceId}`;
 
   readonly membershipNumber = input('ATH-00001001');
   readonly tierCode = input<string>('AMBASSADOR');
   readonly tierNameAr = input<string | null | undefined>(undefined);
-  readonly fullNameAr = input('سارة محمد العتيبي');
-  readonly fullNameEn = input<string | null>('Sara Al-Otaibi');
-  readonly headlineAr = input('قائدة تجربة العميل والتحول الرقمي');
+  readonly fullNameAr = input('عيد الأغا');
+  readonly fullNameEn = input<string | null>(null);
+  readonly headlineAr = input('');
 
   protected readonly nameAr = linkedSignal(() => this.fullNameAr());
-  protected readonly nameEn = linkedSignal(() => this.fullNameEn() ?? '');
-  protected readonly headline = linkedSignal(() => this.headlineAr());
+  protected readonly honorific = linkedSignal(() =>
+    defaultHonorificFor(this.tierCode(), this.fullNameAr()),
+  );
+  protected readonly photoDataUrl = signal<string | null>(null);
+  protected readonly photoFileName = signal<string | null>(null);
+  protected readonly photoSelectionPending = signal(false);
+  protected readonly photoRevision = signal(0);
+  private activePhotoReader: FileReader | null = null;
 
   protected readonly bgState = signal<'loading' | 'loaded' | 'error'>('loading');
   protected readonly bgVisible = computed(() => this.bgState() === 'loaded');
@@ -460,9 +534,27 @@ export class LinkedinCardStudioComponent {
     const code = this.tierCode();
     return Object.hasOwn(THEMES, code) ? THEMES[code as CardTier] : THEMES.AMBASSADOR;
   });
-  protected readonly tierLabel = computed(() => this.tierNameAr() || this.theme().labelAr);
+
+  protected readonly welcomeTierPhrase = computed(() => {
+    const custom = this.tierNameAr()?.trim();
+    if (custom) {
+      if (custom === 'سفير') return 'عضوية السفير';
+      if (custom === 'منتسب') return 'عضوية المنتسب';
+      if (custom === 'داعم') return 'عضوية الداعم';
+      return custom;
+    }
+    return this.theme().welcomeAr;
+  });
+
+  protected readonly displayFullName = computed(() => {
+    const n = this.nameAr().trim();
+    if (!n) return '';
+    const h = this.honorific().trim();
+    return h ? `${h} / ${n}` : n;
+  });
+
   protected readonly nameArLayout = computed(() =>
-    fitSlotText(this.nameAr(), SLOT.NAME_AR.maxWidth, {
+    fitSlotText(this.displayFullName(), SLOT.NAME_AR.maxWidth, {
       baseSize: NAME_AR_FONT_SIZE,
       minSingleLineSize: NAME_AR_MIN_SINGLE_LINE_SIZE,
       wrapMaxSize: NAME_AR_WRAP_MAX_SIZE,
@@ -470,45 +562,22 @@ export class LinkedinCardStudioComponent {
       fontWeight: 800,
     }),
   );
+
   protected readonly nameArTooLong = computed(() => !this.nameArLayout().fits);
   protected readonly nameArY = computed(() =>
-    this.nameArLayout().lines.length > 1 ? SLOT.NAME_AR.y - 28 : SLOT.NAME_AR.y,
+    this.nameArLayout().lines.length > 1 ? SLOT.NAME_AR.y - 22 : SLOT.NAME_AR.y,
   );
-  protected readonly nameEnLayout = computed(() =>
-    fitSlotText(this.nameEn(), SLOT.NAME_EN.maxWidth, {
-      baseSize: NAME_EN_FONT_SIZE,
-      minSingleLineSize: NAME_EN_MIN_SINGLE_LINE_SIZE,
-      wrapMaxSize: 20,
-      wrapMinSize: NAME_EN_WRAP_MIN_SIZE,
-      fontWeight: 600,
-    }),
-  );
-  protected readonly nameEnY = computed(
-    () => SLOT.NAME_EN.y + (this.nameArLayout().lines.length > 1 ? 8 : 0),
-  );
-  protected readonly headlineY = computed(
-    () =>
-      SLOT.HEADLINE.y +
-      (this.nameArLayout().lines.length > 1 ? 8 : 0) +
-      (this.nameEnLayout().lines.length > 1 ? 24 : 0),
-  );
-  protected readonly qr = computed(() => {
-    const id = this.membershipNumber().trim();
-    if (!id) return null;
-    try {
-      return encodeQr(id);
-    } catch {
-      return null;
-    }
-  });
+
   private readonly currentFields = computed<CardFields>(() => ({
     membershipNumber: this.membershipNumber(),
     tierCode: this.tierCode(),
     tierNameAr: this.tierNameAr() ?? '',
+    honorific: this.honorific(),
     nameAr: this.nameAr(),
-    nameEn: this.nameEn(),
-    headline: this.headline(),
+    photoDataUrl: this.photoDataUrl(),
+    photoRevision: this.photoRevision(),
   }));
+
   protected readonly cardKey = computed(() => this.buildCardKey(this.currentFields(), this.bgVisible()));
   protected readonly shareReady = computed(
     () => !this.nameArTooLong() && this.preparedCard()?.key === this.cardKey(),
@@ -534,6 +603,79 @@ export class LinkedinCardStudioComponent {
     });
   }
 
+  protected onPhotoSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement | null;
+    const file = inputEl?.files?.[0];
+    if (!file) return;
+
+    this.invalidateActivePhotoReader();
+    if (!file.type.startsWith('image/')) {
+      this.status.set('يرجى اختيار ملف صورة صالح (PNG أو JPG أو WebP).');
+      this.photoSelectionPending.set(false);
+      if (inputEl) inputEl.value = '';
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      this.status.set('حجم الصورة يتجاوز الحد المسموح (8 ميجابايت).');
+      this.photoSelectionPending.set(false);
+      if (inputEl) inputEl.value = '';
+      return;
+    }
+
+    this.photoSelectionPending.set(true);
+    this.status.set(null);
+    const reader = new FileReader();
+    this.activePhotoReader = reader;
+    reader.onload = async () => {
+      if (reader !== this.activePhotoReader || typeof reader.result !== 'string') return;
+      try {
+        await this.loadImage(reader.result);
+        if (reader !== this.activePhotoReader) return;
+        this.photoDataUrl.set(reader.result);
+        this.photoFileName.set(file.name);
+        this.photoRevision.update((revision) => revision + 1);
+        this.status.set(null);
+      } catch {
+        if (reader !== this.activePhotoReader) return;
+        this.status.set('تعذر قراءة الصورة. يرجى اختيار ملف PNG أو JPG صالحاً.');
+      } finally {
+        if (reader === this.activePhotoReader) {
+          this.activePhotoReader = null;
+          this.photoSelectionPending.set(false);
+          this.cdr.markForCheck();
+        }
+      }
+    };
+    reader.onerror = () => {
+      if (reader !== this.activePhotoReader) return;
+      this.status.set('تعذر قراءة ملف الصورة.');
+      this.activePhotoReader = null;
+      this.photoSelectionPending.set(false);
+      this.cdr.markForCheck();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  protected clearPhoto(inputEl?: HTMLInputElement): void {
+    this.invalidateActivePhotoReader();
+    this.photoDataUrl.set(null);
+    this.photoFileName.set(null);
+    this.photoSelectionPending.set(false);
+    this.photoRevision.update((revision) => revision + 1);
+    if (inputEl) {
+      inputEl.value = '';
+    }
+  }
+
+  private invalidateActivePhotoReader(): void {
+    if (this.activePhotoReader) {
+      this.activePhotoReader.onload = null;
+      this.activePhotoReader.onerror = null;
+      this.activePhotoReader.abort();
+    }
+    this.activePhotoReader = null;
+  }
+
   protected onBgLoad(event: Event): void {
     const img = event.target as HTMLImageElement | null;
     if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -553,7 +695,7 @@ export class LinkedinCardStudioComponent {
   }
 
   protected async exportPng(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || this.photoSelectionPending()) return;
     this.busy.set(true);
     this.status.set(null);
     try {
@@ -579,7 +721,7 @@ export class LinkedinCardStudioComponent {
   }
 
   protected async sharePng(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || this.photoSelectionPending()) return;
     if (this.nameArTooLong()) {
       this.status.set(NAME_AR_TOO_LONG_ERROR);
       return;
@@ -621,9 +763,9 @@ export class LinkedinCardStudioComponent {
       fields.membershipNumber,
       fields.tierCode,
       fields.tierNameAr,
+      fields.honorific,
       fields.nameAr,
-      fields.nameEn,
-      fields.headline,
+      fields.photoRevision,
       bgVisible,
     ]);
   }
@@ -664,7 +806,6 @@ export class LinkedinCardStudioComponent {
     if (!overlay) return null;
     const fields = this.currentFields();
     const membershipNumber = fields.membershipNumber;
-    const svg = new XMLSerializer().serializeToString(overlay);
     try {
       if ('fonts' in document) {
         await document.fonts.ready;
@@ -673,6 +814,8 @@ export class LinkedinCardStudioComponent {
       const bg = await this.resolveBackground();
       if (isCurrent && !isCurrent()) return null;
       const bgUsed = Boolean(bg && bg.naturalWidth > 0 && bg.naturalHeight > 0);
+      this.cdr.detectChanges();
+      const svg = new XMLSerializer().serializeToString(overlay);
       const key = this.buildCardKey(fields, bgUsed);
       const canvas = document.createElement('canvas');
       canvas.width = CARD_W;
@@ -688,9 +831,9 @@ export class LinkedinCardStudioComponent {
         ctx.drawImage(bg, sx, sy, sw, sh, 0, 0, CARD_W, CARD_H);
       } else {
         const grad = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-        grad.addColorStop(0, '#022c22');
-        grad.addColorStop(0.55, '#064e3b');
-        grad.addColorStop(1, '#78350f');
+        grad.addColorStop(0, '#050308');
+        grad.addColorStop(0.5, '#241033');
+        grad.addColorStop(1, '#050308');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, CARD_W, CARD_H);
       }

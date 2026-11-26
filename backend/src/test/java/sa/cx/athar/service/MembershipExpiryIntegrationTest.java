@@ -28,7 +28,6 @@ import sa.cx.athar.model.Payment;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.OrganizationRepository;
-
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
@@ -42,9 +41,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -258,12 +255,46 @@ class MembershipExpiryIntegrationTest {
             membershipService.renew(id);
         };
 
-        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
-            CompletableFuture<Void> f1 = CompletableFuture.runAsync(task, pool);
-            CompletableFuture<Void> f2 = CompletableFuture.runAsync(task, pool);
+        ExecutorService pool = Executors.newFixedThreadPool(2, runnable -> {
+            Thread thread = new Thread(runnable, "membership-renew-test");
+            thread.setDaemon(true);
+            return thread;
+        });
+        CompletableFuture<Void> f1 = null;
+        CompletableFuture<Void> f2 = null;
+        Throwable testFailure = null;
+        try {
+            f1 = CompletableFuture.runAsync(task, pool);
+            f2 = CompletableFuture.runAsync(task, pool);
             assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
             start.countDown();
             CompletableFuture.allOf(f1, f2).get(10, TimeUnit.SECONDS);
+        } catch (Exception | Error failure) {
+            testFailure = failure;
+            throw failure;
+        } finally {
+            start.countDown();
+            if (f1 != null) f1.cancel(true);
+            if (f2 != null) f2.cancel(true);
+            pool.shutdownNow();
+            try {
+                if (!pool.awaitTermination(5, TimeUnit.SECONDS)) {
+                    IllegalStateException cleanupFailure =
+                            new IllegalStateException("Renewal executor did not terminate within five seconds");
+                    if (testFailure != null) {
+                        testFailure.addSuppressed(cleanupFailure);
+                    } else {
+                        throw cleanupFailure;
+                    }
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                if (testFailure != null) {
+                    testFailure.addSuppressed(interrupted);
+                } else {
+                    throw interrupted;
+                }
+            }
         }
 
         Member reloaded = txTemplate.execute(tx -> members.findById(id).orElseThrow());

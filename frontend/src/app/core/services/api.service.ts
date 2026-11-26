@@ -7,6 +7,7 @@ import {
   BylawSummary,
   CESScoreRequest,
   ChatResponse,
+  ChatRequest,
   CreateActivityRequest,
   DirectoryEntry,
   KpiSnapshot,
@@ -98,8 +99,13 @@ export class ApiService {
     return this.http.get<SupportTicket[]>('/api/admin/tickets');
   }
 
-  chat(message: string): Observable<ChatResponse> {
-    return this.http.post<ChatResponse>('/api/ai/chat', { message });
+  chat(message: string, requesterName?: string, requesterEmail?: string): Observable<ChatResponse> {
+    const req: ChatRequest = {
+      message,
+      ...(requesterName ? { requesterName } : {}),
+      ...(requesterEmail ? { requesterEmail } : {}),
+    };
+    return this.http.post<ChatResponse>('/api/ai/chat', req);
   }
 
   getBylaws(): Observable<BylawSummary[]> {

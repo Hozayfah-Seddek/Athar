@@ -11,16 +11,22 @@ import { AuthService } from '../../../core/services/auth.service';
   standalone: true,
   imports: [FormsModule, RouterLink],
   template: `
-    <section class="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-emerald-800/10 bg-emerald-700 px-6 py-5 text-white">
-          <h1 class="text-2xl font-bold">تسجيل الدخول</h1>
-          <p class="mt-1 text-sm text-emerald-100">
+    <section class="mx-auto grid min-h-[calc(100dvh-76px)] max-w-[1400px] items-center gap-10 bg-white px-4 py-10 sm:px-8 lg:grid-cols-2">
+      <!-- Form Column (Right in RTL) -->
+      <div class="mx-auto w-full max-w-md">
+        <div class="mb-6">
+          <img
+            src="/cxa/Logo-login-page.png"
+            alt="جمعية تجربة العميل السعودية"
+            class="h-12 w-auto object-contain"
+          />
+          <h1 class="mt-6 text-3xl font-bold text-[#0b0e1d]">تسجيل الدخول</h1>
+          <p class="mt-2 text-sm text-[#6b7280]">
             ادخل إلى لوحة العضو أو لوحة العمليات لموظفي الجمعية.
           </p>
         </div>
 
-        <div class="p-6">
+        <div class="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-sm sm:p-8">
           @if (paymentStatus() === 'captured') {
             <div
               role="status"
@@ -51,15 +57,15 @@ import { AuthService } from '../../../core/services/auth.service';
           }
 
           @if (auth.isLoggedIn()) {
-            <div class="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+            <div class="space-y-4 rounded-xl border border-[#323A89]/20 bg-[#323A89]/5 p-4 text-sm">
               <div>
                 <p class="text-xs text-slate-600">أنت مسجل الدخول حالياً بالحساب:</p>
-                <p class="mt-1 font-mono font-bold text-slate-900" dir="ltr">{{ auth.me().username }}</p>
+                <p class="mt-1 font-mono font-bold text-[#0b0e1d]" dir="ltr">{{ auth.me().username }}</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <a
                   [routerLink]="auth.isStaff() ? '/admin' : '/member'"
-                  class="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-800"
+                  class="rounded-lg bg-[#323A89] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#252c6d]"
                 >
                   {{ auth.isStaff() ? 'الانتقال إلى لوحة العمليات' : 'الانتقال إلى لوحة العضو' }}
                 </a>
@@ -67,20 +73,19 @@ import { AuthService } from '../../../core/services/auth.service';
                   type="button"
                   (click)="logout()"
                   [disabled]="submitting()"
-                  class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+                  class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
                 >
                   تسجيل الخروج
                 </button>
               </div>
             </div>
           } @else {
-
-            <form #loginForm (submit)="submit($event, loginForm)" novalidate class="space-y-4">
+            <form #loginForm (submit)="submit($event, loginForm)" novalidate class="space-y-5">
               <div>
-                <label for="login-email" class="block text-sm font-semibold text-slate-800">
+                <label for="login-email" class="block text-sm font-semibold text-[#0b0e1d]">
                   البريد الإلكتروني <span aria-hidden="true">*</span>
                 </label>
-                <span id="login-email-hint" class="mb-1 block text-xs text-slate-500">
+                <span id="login-email-hint" class="mb-1.5 block text-xs text-[#6b7280]">
                   البريد المستخدم أثناء تسجيل العضوية
                 </span>
                 <input
@@ -98,7 +103,7 @@ import { AuthService } from '../../../core/services/auth.service';
                   [ngModel]="email()"
                   (ngModelChange)="email.set($event)"
                   (input)="onFieldInput($event)"
-                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                  class="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-[#0b0e1d]"
                 />
                 <div class="error-msg">
                   <span aria-hidden="true">✕</span> يرجى إدخال بريد إلكتروني صحيح.
@@ -107,19 +112,19 @@ import { AuthService } from '../../../core/services/auth.service';
 
               <div>
                 <div class="flex items-center justify-between">
-                  <label for="login-password" class="block text-sm font-semibold text-slate-800">
+                  <label for="login-password" class="block text-sm font-semibold text-[#0b0e1d]">
                     كلمة المرور <span aria-hidden="true">*</span>
                   </label>
                   <button
                     type="button"
                     [attr.aria-pressed]="showPassword()"
                     (click)="showPassword.set(!showPassword())"
-                    class="text-xs font-semibold text-emerald-700 hover:underline"
+                    class="text-xs font-semibold text-[#323A89] hover:underline"
                   >
                     {{ showPassword() ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور' }}
                   </button>
                 </div>
-                <span id="login-password-hint" class="mb-1 block text-xs text-slate-500">
+                <span id="login-password-hint" class="mb-1.5 block text-xs text-[#6b7280]">
                   أدخل كلمة المرور الخاصة بحسابك
                 </span>
                 <input
@@ -132,7 +137,7 @@ import { AuthService } from '../../../core/services/auth.service';
                   [ngModel]="password()"
                   (ngModelChange)="password.set($event)"
                   (input)="onFieldInput($event)"
-                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                  class="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-[#0b0e1d]"
                 />
                 <div class="error-msg">
                   <span aria-hidden="true">✕</span> يرجى إدخال كلمة المرور.
@@ -142,20 +147,29 @@ import { AuthService } from '../../../core/services/auth.service';
               <button
                 type="submit"
                 [disabled]="submitting()"
-                class="w-full rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                class="w-full rounded-lg bg-[#323A89] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#252c6d] disabled:opacity-50"
               >
                 {{ submitting() ? 'جاري الدخول...' : 'دخول' }}
               </button>
             </form>
           }
 
-          <p class="mt-4 text-center text-sm text-slate-600">
+          <p class="mt-5 text-center text-sm text-[#6b7280]">
             ليس لديك حساب؟
-            <a routerLink="/register" class="ms-1 font-semibold text-emerald-700 hover:underline">
+            <a routerLink="/register" class="ms-1 font-semibold text-[#323A89] hover:underline">
               سجّل عضوية جديدة
             </a>
           </p>
         </div>
+      </div>
+
+      <!-- CXA Visual Showcase Column (Left in RTL, Desktop) -->
+      <div class="hidden h-full items-center justify-center lg:flex">
+        <img
+          src="/cxa/login-members.png"
+          alt="مجتمع جمعية تجربة العميل السعودية"
+          class="max-h-[640px] w-full rounded-3xl object-cover shadow-2xl"
+        />
       </div>
     </section>
   `,
