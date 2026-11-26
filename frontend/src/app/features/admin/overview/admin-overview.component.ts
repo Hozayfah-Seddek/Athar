@@ -1,7 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AdminApiService, errorMessage } from '../admin-api.service';
-import { date, dateTime, DEPARTMENT, num, priorityBadge, sar } from '../admin-format';
+import { date, dateTime, DEPARTMENT, num, priorityBadge, sar, TICKET_STATUS } from '../admin-format';
 import { AdminKpis, TicketRow } from '../admin.models';
 
 /** /admin — executive KPIs, membership mix, unresolved AI tickets. */
@@ -10,10 +10,11 @@ import { AdminKpis, TicketRow } from '../admin.models';
   standalone: true,
   imports: [RouterLink],
   template: `
-    <header class="flex flex-wrap items-end justify-between gap-4">
+    <header class="flex flex-wrap items-end justify-between gap-4 border-b border-[#f0f2f7] pb-5">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">نظرة عامة على العمليات</h1>
-        <p class="mt-1 text-sm text-slate-600">
+        <p class="text-xs font-bold text-[#323A89]">لوحة المؤشرات التنفيذية</p>
+        <h1 class="mt-1 text-2xl font-extrabold text-[#0b0e1d] sm:text-3xl">نظرة عامة على العمليات</h1>
+        <p class="mt-1 text-sm text-[#666666]">
           @if (kpis(); as k) {
             آخر تحديث: {{ dateTime(k.computedAt) }}
           } @else {
@@ -25,105 +26,115 @@ import { AdminKpis, TicketRow } from '../admin.models';
         type="button"
         (click)="load(true)"
         [disabled]="loading()"
-        class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+        class="inline-flex items-center gap-2 rounded-xl border border-[#e5e7eb] bg-[#f8f9fa] px-4 py-2.5 text-sm font-bold text-[#0b0e1d] transition hover:border-[#323A89]/40 hover:bg-white disabled:opacity-60"
       >
-        <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" [class.animate-spin]="loading()" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
+        <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 text-[#323A89]" [class.animate-spin]="loading()" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
         {{ loading() ? 'جارٍ التحديث…' : 'تحديث المؤشرات' }}
       </button>
     </header>
 
     @if (error()) {
-      <p role="alert" class="mt-6 rounded-xl bg-red-50 p-4 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error() }}</p>
+      <p role="alert" class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">{{ error() }}</p>
     }
 
     @if (kpis(); as k) {
       <section aria-label="المؤشرات الرئيسية" class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <article class="rounded-2xl bg-emerald-800 p-5 text-white shadow-sm">
-          <h2 class="text-xs font-semibold text-emerald-100">الأعضاء النشطون</h2>
-          <p class="mt-2 text-4xl font-extrabold tabular-nums">{{ num(k.activeMembers) }}</p>
-          <p class="mt-1 text-xs text-emerald-100">{{ num(k.expiredMembers) }} منتهية · {{ num(k.suspendedMembers) }} موقوفة</p>
+        <article class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#012f18] via-[#072226] to-[#0b0e1d] p-5 text-white shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold text-white/75">الأعضاء النشطون</h2>
+            <span class="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] font-bold text-emerald-300">نشط</span>
+          </div>
+          <p class="mt-3 text-4xl font-extrabold tabular-nums">{{ num(k.activeMembers) }}</p>
+          <p class="mt-2 text-xs text-white/70">{{ num(k.expiredMembers) }} منتهية · {{ num(k.suspendedMembers) }} موقوفة</p>
         </article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 class="text-xs font-semibold text-slate-500">الإيراد السنوي للعضويات النشطة</h2>
-          <p class="mt-2 text-3xl font-extrabold text-slate-900 tabular-nums">{{ sar(k.annualRevenueHalalas) }}</p>
-          <p class="mt-1 text-xs text-slate-500">مجموع رسوم فئات الأعضاء النشطين</p>
+
+        <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5 transition hover:border-[#323A89]/30 hover:bg-white">
+          <h2 class="text-xs font-semibold text-[#666666]">الإيراد السنوي للعضويات النشطة</h2>
+          <p class="mt-3 text-3xl font-extrabold text-[#0b0e1d] tabular-nums">{{ sar(k.annualRevenueHalalas) }}</p>
+          <p class="mt-2 text-xs text-[#666666]">مجموع رسوم فئات الأعضاء النشطين</p>
         </article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 class="text-xs font-semibold text-slate-500">مؤشر جهد العميل CES (30 يوماً)</h2>
-          <p class="mt-2 text-3xl font-extrabold tabular-nums" [class]="cesTone()">
-            {{ k.ces30dAverage !== null ? k.ces30dAverage.toFixed(1) : '—' }}<span class="text-base font-semibold text-slate-400"> / 7</span>
+
+        <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5 transition hover:border-[#323A89]/30 hover:bg-white">
+          <h2 class="text-xs font-semibold text-[#666666]">مؤشر جهد العميل CES (30 يوماً)</h2>
+          <p class="mt-3 text-3xl font-extrabold tabular-nums" [class]="cesTone()">
+            {{ k.ces30dAverage !== null ? k.ces30dAverage.toFixed(1) : '—' }}<span class="text-base font-semibold text-[#666666]"> / 7</span>
           </p>
-          <p class="mt-1 text-xs text-slate-500">{{ num(k.ces30dResponses) }} استجابة</p>
+          <p class="mt-2 text-xs text-[#666666]">{{ num(k.ces30dResponses) }} استجابة</p>
         </article>
-        <a routerLink="/admin/applications" [queryParams]="{ status: 'PENDING_REVIEW' }" class="group rounded-2xl border border-indigo-200 bg-indigo-50 p-5 shadow-sm transition hover:border-indigo-300">
-          <h2 class="text-xs font-semibold text-indigo-800">طلبات بانتظار المراجعة</h2>
-          <p class="mt-2 text-3xl font-extrabold text-indigo-900 tabular-nums">{{ num(k.pendingReview) }}</p>
-          <p class="mt-1 text-xs font-semibold text-indigo-800 group-hover:underline">مراجعة الطلبات ←</p>
+
+        <a routerLink="/admin/applications" [queryParams]="{ status: 'PENDING_REVIEW' }" class="group rounded-2xl border border-[#323A89]/25 bg-[#323A89]/6 p-5 transition hover:border-[#323A89]/50 hover:bg-[#323A89]/10">
+          <h2 class="text-xs font-bold text-[#323A89]">طلبات بانتظار المراجعة</h2>
+          <p class="mt-3 text-3xl font-extrabold text-[#0b0e1d] tabular-nums">{{ num(k.pendingReview) }}</p>
+          <p class="mt-2 text-xs font-bold text-[#323A89] group-hover:underline">مراجعة الطلبات ←</p>
         </a>
-        <a routerLink="/admin/applications" [queryParams]="{ status: 'PENDING_PAYMENT' }" class="group rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm transition hover:border-amber-300">
-          <h2 class="text-xs font-semibold text-amber-800">طلبات بانتظار السداد</h2>
-          <p class="mt-2 text-3xl font-extrabold text-amber-900 tabular-nums">{{ num(k.pendingApplications) }}</p>
-          <p class="mt-1 text-xs font-semibold text-amber-800 group-hover:underline">مراجعة الطلبات ←</p>
+
+        <a routerLink="/admin/applications" [queryParams]="{ status: 'PENDING_PAYMENT' }" class="group rounded-2xl border border-amber-200 bg-amber-50/80 p-5 transition hover:border-amber-300 hover:bg-amber-50">
+          <h2 class="text-xs font-bold text-amber-800">طلبات بانتظار السداد</h2>
+          <p class="mt-3 text-3xl font-extrabold text-amber-950 tabular-nums">{{ num(k.pendingApplications) }}</p>
+          <p class="mt-2 text-xs font-bold text-amber-800 group-hover:underline">متابعة السداد ←</p>
         </a>
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 class="text-xs font-semibold text-slate-500">حضور آخر 30 يوماً</h2>
-          <p class="mt-2 text-3xl font-extrabold text-slate-900 tabular-nums">{{ num(k.attendance30d) }}</p>
-          <p class="mt-1 text-xs text-slate-500">تسجيل حضور في الفعاليات والتطوع</p>
+
+        <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5 transition hover:border-[#323A89]/30 hover:bg-white">
+          <h2 class="text-xs font-semibold text-[#666666]">حضور آخر 30 يوماً</h2>
+          <p class="mt-3 text-3xl font-extrabold text-[#0b0e1d] tabular-nums">{{ num(k.attendance30d) }}</p>
+          <p class="mt-2 text-xs text-[#666666]">تسجيل حضور في الفعاليات والتطوع</p>
         </article>
-        <a routerLink="/admin/activities" class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-300">
-          <h2 class="text-xs font-semibold text-slate-500">فعاليات قادمة</h2>
-          <p class="mt-2 text-3xl font-extrabold text-slate-900 tabular-nums">{{ num(k.upcomingActivities) }}</p>
-          <p class="mt-1 text-xs font-semibold text-emerald-700 group-hover:underline">إدارة الفعاليات ←</p>
+
+        <a routerLink="/admin/activities" class="group rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5 transition hover:border-[#323A89]/40 hover:bg-white">
+          <h2 class="text-xs font-semibold text-[#666666]">فعاليات قادمة</h2>
+          <p class="mt-3 text-3xl font-extrabold text-[#0b0e1d] tabular-nums">{{ num(k.upcomingActivities) }}</p>
+          <p class="mt-2 text-xs font-bold text-[#323A89] group-hover:underline">إدارة الفعاليات ←</p>
         </a>
-        <a routerLink="/admin/tickets" class="group rounded-2xl border border-red-200 bg-red-50 p-5 shadow-sm transition hover:border-red-300 sm:col-span-2">
-          <h2 class="text-xs font-semibold text-red-800">تذاكر المساعد الذكي المفتوحة</h2>
-          <div class="mt-2 flex items-baseline gap-4">
-            <p class="text-3xl font-extrabold text-red-800 tabular-nums">{{ num(k.openTickets) }}</p>
+
+        <a routerLink="/admin/tickets" class="group rounded-2xl border border-red-200 bg-gradient-to-l from-red-50 to-white p-5 transition hover:border-red-300 sm:col-span-2 xl:col-span-1">
+          <h2 class="text-xs font-bold text-red-800">تذاكر الدعم المفتوحة</h2>
+          <div class="mt-3 flex flex-wrap items-baseline gap-2.5">
+            <p class="text-3xl font-extrabold text-red-700 tabular-nums">{{ num(k.openTickets) }}</p>
             @if (k.highPriorityTickets > 0) {
-              <p class="rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white">{{ num(k.highPriorityTickets) }} بأولوية عالية</p>
+              <span class="rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white">{{ num(k.highPriorityTickets) }} عاجلة</span>
             }
           </div>
-          <p class="mt-1 text-xs font-semibold text-red-800 group-hover:underline">فرز التذاكر ←</p>
+          <p class="mt-2 text-xs font-bold text-red-800 group-hover:underline">فتح صندوق التذاكر ←</p>
         </a>
       </section>
 
       <div class="mt-6 grid gap-6 xl:grid-cols-2">
-        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="text-lg font-bold text-slate-900">الأعضاء النشطون حسب الفئة</h2>
+        <section class="rounded-2xl border border-[#e5e7eb] bg-white p-6">
+          <h2 class="text-base font-extrabold text-[#0b0e1d]">الأعضاء النشطون حسب الفئة</h2>
           <ul class="mt-5 space-y-4">
             @for (t of k.activeByTier; track t.tierCode) {
               <li>
                 <div class="flex items-baseline justify-between text-sm">
-                  <span class="font-semibold text-slate-800">{{ t.tierNameAr }}</span>
-                  <span class="tabular-nums text-slate-600">{{ num(t.members) }}</span>
+                  <span class="font-semibold text-[#0b0e1d]">{{ t.tierNameAr }}</span>
+                  <span class="font-bold tabular-nums text-[#323A89]">{{ num(t.members) }}</span>
                 </div>
-                <div class="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                  <div class="h-full rounded-full bg-emerald-600" [style.width.%]="share(t.members, tierMax())"></div>
+                <div class="mt-1.5 h-2.5 overflow-hidden rounded-full bg-[#f0f2f7]" aria-hidden="true">
+                  <div class="h-full rounded-full bg-gradient-to-l from-[#2e3bff] to-[#323A89]" [style.width.%]="share(t.members, tierMax())"></div>
                 </div>
               </li>
             } @empty {
-              <li class="text-sm text-slate-500">لا يوجد أعضاء نشطون بعد.</li>
+              <li class="text-sm text-[#666666]">لا يوجد أعضاء نشطون بعد.</li>
             }
           </ul>
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="text-lg font-bold text-slate-900">التذاكر غير المحلولة حسب القسم</h2>
+        <section class="rounded-2xl border border-[#e5e7eb] bg-white p-6">
+          <h2 class="text-base font-extrabold text-[#0b0e1d]">التذاكر غير المحلولة حسب القسم</h2>
           <ul class="mt-5 space-y-4">
             @for (d of k.unresolvedByDepartment; track d.department) {
               <li>
-                <a [routerLink]="'/admin/tickets'" [queryParams]="{ department: d.department }" class="block rounded-lg hover:bg-slate-50">
+                <a [routerLink]="'/admin/tickets'" [queryParams]="{ department: d.department }" class="block rounded-xl p-1.5 -m-1.5 transition hover:bg-[#f8f9fa]">
                   <div class="flex items-baseline justify-between text-sm">
-                    <span class="font-semibold text-slate-800">{{ DEPARTMENT[d.department] }}</span>
-                    <span class="tabular-nums text-slate-600">{{ num(d.tickets) }}</span>
+                    <span class="font-semibold text-[#0b0e1d]">{{ DEPARTMENT[d.department] }}</span>
+                    <span class="font-bold tabular-nums text-[#0b0e1d]">{{ num(d.tickets) }}</span>
                   </div>
-                  <div class="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                    <div class="h-full rounded-full bg-amber-500" [style.width.%]="share(d.tickets, deptMax())"></div>
+                  <div class="mt-1.5 h-2.5 overflow-hidden rounded-full bg-[#f0f2f7]" aria-hidden="true">
+                    <div class="h-full rounded-full bg-[#012f18]" [style.width.%]="share(d.tickets, deptMax())"></div>
                   </div>
                 </a>
               </li>
             } @empty {
-              <li class="text-sm text-slate-500">لا توجد تذاكر معلّقة. ممتاز!</li>
+              <li class="text-sm text-[#666666]">لا توجد تذاكر معلّقة. ممتاز!</li>
             }
           </ul>
         </section>
@@ -132,25 +143,28 @@ import { AdminKpis, TicketRow } from '../admin.models';
     } @else if (loading()) {
       <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
         @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
-          <div class="h-32 animate-pulse rounded-2xl bg-slate-200/70"></div>
+          <div class="h-32 animate-pulse rounded-2xl bg-[#f0f2f7]"></div>
         }
       </div>
     }
 
-    <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section class="mt-6 rounded-2xl border border-[#e5e7eb] bg-white p-6">
       <div class="flex items-center justify-between gap-4">
-        <h2 class="text-lg font-bold text-slate-900">أحدث التذاكر المفتوحة</h2>
-        <a routerLink="/admin/tickets" class="text-sm font-semibold text-emerald-700 hover:underline">عرض الكل</a>
+        <h2 class="text-base font-extrabold text-[#0b0e1d]">أحدث التذاكر المفتوحة</h2>
+        <a routerLink="/admin/tickets" class="text-sm font-bold text-[#323A89] hover:underline">عرض الكل ←</a>
       </div>
-      <ul class="mt-4 divide-y divide-slate-100">
+      <ul class="mt-4 divide-y divide-[#f0f2f7]">
         @for (t of recentTickets(); track t.id) {
           <li class="flex flex-wrap items-center gap-3 py-3 text-sm">
             <span class="rounded-md px-2 py-0.5 text-xs font-bold" [class]="priorityBadge(t.priority).tone">{{ priorityBadge(t.priority).label }}</span>
-            <span class="min-w-0 flex-1 truncate font-medium text-slate-800">{{ t.summaryAr ?? t.questionRedacted }}</span>
-            <span class="text-xs text-slate-500">{{ date(t.createdAt) }}</span>
+            <span class="rounded-md px-2 py-0.5 text-xs font-semibold" [class]="TICKET_STATUS[t.status].tone">{{ TICKET_STATUS[t.status].label }}</span>
+            <a routerLink="/admin/tickets" class="min-w-0 flex-1 truncate font-semibold text-[#0b0e1d] hover:text-[#323A89]">
+              {{ t.summaryAr ?? t.questionRedacted }}
+            </a>
+            <span class="text-xs text-[#666666]">{{ date(t.createdAt) }}</span>
           </li>
         } @empty {
-          <li class="py-3 text-sm text-slate-500">{{ ticketsFailed() ? 'تعذر تحميل التذاكر.' : ticketsLoaded() ? 'لا توجد تذاكر مفتوحة.' : 'جارٍ تحميل التذاكر…' }}</li>
+          <li class="py-3 text-sm text-[#666666]">{{ ticketsFailed() ? 'تعذر تحميل التذاكر.' : ticketsLoaded() ? 'لا توجد تذاكر مفتوحة.' : 'جارٍ تحميل التذاكر…' }}</li>
         }
       </ul>
     </section>
@@ -174,8 +188,8 @@ export class AdminOverviewComponent implements OnInit {
   );
   protected readonly cesTone = computed(() => {
     const avg = this.kpis()?.ces30dAverage;
-    if (avg == null) return 'text-slate-900';
-    return avg >= 5.5 ? 'text-emerald-700' : avg >= 4 ? 'text-amber-600' : 'text-red-700';
+    if (avg == null) return 'text-[#0b0e1d]';
+    return avg >= 5.5 ? 'text-[#012f18]' : avg >= 4 ? 'text-amber-600' : 'text-red-700';
   });
 
   protected readonly sar = sar;
@@ -183,6 +197,7 @@ export class AdminOverviewComponent implements OnInit {
   protected readonly date = date;
   protected readonly dateTime = dateTime;
   protected readonly DEPARTMENT = DEPARTMENT;
+  protected readonly TICKET_STATUS = TICKET_STATUS;
   protected readonly priorityBadge = priorityBadge;
 
   ngOnInit(): void {

@@ -591,7 +591,13 @@ table,
   border-color: var(--cxa-indigo);
 }
 
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
 dialog::backdrop {
   background: rgb(11 14 29 / 0.65);
   backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }

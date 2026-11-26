@@ -14,13 +14,19 @@ import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MemberProfile;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.model.SupportTicket;
+import sa.cx.athar.model.SupportTicketMessage;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
+import sa.cx.athar.repository.SupportTicketMessageRepository;
+import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.CesService;
+import sa.cx.athar.service.KpiService;
 import sa.cx.athar.service.MembershipService;
 import sa.cx.athar.service.PaymentGatewayException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -53,6 +59,12 @@ class MemberControllerTest {
     private MembershipService membership;
     @MockitoBean
     private CesService ces;
+    @MockitoBean
+    private SupportTicketRepository tickets;
+    @MockitoBean
+    private SupportTicketMessageRepository ticketMessages;
+    @MockitoBean
+    private KpiService kpis;
 
     private static final UUID TIER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID MEMBER_ID = UUID.fromString("00000000-0000-0000-0000-000000000042");
@@ -245,5 +257,51 @@ class MemberControllerTest {
         verify(profiles).save(captor.capture());
         assertThat(captor.getValue().getMemberId()).isEqualTo(MEMBER_ID);
         assertThat(captor.getValue().getSpecialties()).containsExactly("تصميم الرحلة", "قياس الرضا");
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void memberTickets_listReplyAndClose_scopedToOwner() throws Exception {
+        UUID ticketId = UUID.fromString("00000000-0000-0000-0000-000000000077");
+        SupportTicket ticket = new SupportTicket();
+        ticket.setId(ticketId);
+        ticket.setMemberId(MEMBER_ID);
+        ticket.setDepartment(SupportTicket.Department.MEMBERSHIP);
+        ticket.setIntent("INFORMATIONAL");
+        ticket.setSummaryAr("استفسار تجديد");
+        ticket.setQuestionRedacted("كيف أجدد العضوية؟");
+        ticket.setStatus(SupportTicket.Status.WAITING_FOR_MEMBER);
+        ticket.setStaffNote("ملاحظة داخلية سرية");
+
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+        when(tickets.findByMemberIdOrderByCreatedAtDesc(MEMBER_ID)).thenReturn(List.of(ticket));
+        when(tickets.findByIdForUpdate(ticketId)).thenReturn(Optional.of(ticket));
+        when(ticketMessages.save(any(SupportTicketMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mvc.perform(get("/api/member/tickets"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(ticketId.toString()))
+                .andExpect(jsonPath("$[0].status").value("WAITING_FOR_MEMBER"))
+                .andExpect(jsonPath("$[0].staffNote").doesNotExist());
+
+        mvc.perform(post("/api/member/tickets/" + ticketId + "/messages")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"شكراً، هذا رقمي 0551234567\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.senderType").value("MEMBER"))
+                .andExpect(jsonPath("$.body").value("شكراً، هذا رقمي [PHONE]"));
+        assertThat(ticket.getStatus()).isEqualTo(SupportTicket.Status.IN_PROGRESS);
+
+        mvc.perform(post("/api/member/tickets/" + ticketId + "/close").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+        assertThat(ticket.getStatus()).isEqualTo(SupportTicket.Status.CLOSED);
+
+        mvc.perform(post("/api/member/tickets/" + ticketId + "/messages")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"رسالة بعد الإغلاق\"}"))
+                .andExpect(status().isConflict());
     }
 }

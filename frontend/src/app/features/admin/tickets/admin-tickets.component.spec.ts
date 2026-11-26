@@ -85,6 +85,8 @@ describe('AdminTicketsComponent', () => {
     ) as HTMLButtonElement;
     detailsBtn.click();
     fixture.detectChanges();
+    httpMock.expectOne(`/api/admin/tickets/${TICKET_ID}/messages`).flush([]);
+    fixture.detectChanges();
     return root;
   }
 
@@ -118,6 +120,7 @@ describe('AdminTicketsComponent', () => {
     expect(patchReq.request.method).toBe('PATCH');
     expect(patchReq.request.body).toEqual({
       status: undefined,
+      priority: undefined,
       staffNote: 'تمت المتابعة',
       assignedTo: undefined,
     });

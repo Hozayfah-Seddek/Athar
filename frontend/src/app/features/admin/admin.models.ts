@@ -13,7 +13,7 @@ export type TierStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type TierVisibility = 'PUBLIC' | 'PRIVATE';
 export type ActivityType = 'EVENT' | 'WORKSHOP' | 'VOLUNTEER';
 export type Department = 'MEMBERSHIP' | 'FINANCE' | 'EVENTS' | 'LEGAL';
-export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'CLOSED';
+export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_FOR_MEMBER' | 'CLOSED';
 export type TicketPriority = 'LOW' | 'NORMAL' | 'HIGH';
 
 export interface TierCount {
@@ -150,10 +150,21 @@ export interface TicketRow {
   createdAt: string;
   updatedAt: string | null;
   assignedTo: string | null;
+  memberId?: string | null;
+}
+
+export interface TicketMessage {
+  id: string;
+  ticketId: string;
+  senderType: 'MEMBER' | 'STAFF';
+  senderNameAr: string;
+  body: string;
+  createdAt: string;
 }
 
 export interface TicketUpdate {
   status?: TicketStatus;
+  priority?: TicketPriority;
   staffNote?: string;
   assignedTo?: string;
 }

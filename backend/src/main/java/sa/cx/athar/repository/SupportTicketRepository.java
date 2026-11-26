@@ -22,9 +22,19 @@ public interface SupportTicketRepository extends JpaRepository<SupportTicket, UU
 
     List<SupportTicket> findByStatusOrderByCreatedAtDesc(SupportTicket.Status status);
 
+    List<SupportTicket> findByMemberIdOrderByCreatedAtDesc(UUID memberId);
+
+    Optional<SupportTicket> findByIdAndMemberId(UUID id, UUID memberId);
+
     /** Pass every enum value to mean "no filter" (avoids nullable parameters on PostgreSQL). */
     List<SupportTicket> findByStatusInAndDepartmentInOrderByCreatedAtDesc(
             Collection<SupportTicket.Status> statuses, Collection<SupportTicket.Department> departments);
+
+    /** Pass every enum value to mean "no filter" (avoids nullable parameters on PostgreSQL). */
+    List<SupportTicket> findByStatusInAndDepartmentInAndPriorityInOrderByCreatedAtDesc(
+            Collection<SupportTicket.Status> statuses,
+            Collection<SupportTicket.Department> departments,
+            Collection<SupportTicket.Priority> priorities);
 
     /** Row lock so two staff saving the same ticket are applied one after the other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

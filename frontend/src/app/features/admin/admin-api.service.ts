@@ -15,6 +15,8 @@ import {
   MemberStatus,
   Page,
   StaffMember,
+  TicketMessage,
+  TicketPriority,
   TicketRow,
   TicketStatus,
   TicketUpdate,
@@ -89,15 +91,24 @@ export class AdminApiService {
     );
   }
 
-  tickets(filters: { status: TicketStatus | null; department: Department | null }): Promise<TicketRow[]> {
+  tickets(filters: { status: TicketStatus | null; department: Department | null; priority?: TicketPriority | null }): Promise<TicketRow[]> {
     let params = new HttpParams();
     if (filters.status) params = params.set('status', filters.status);
     if (filters.department) params = params.set('department', filters.department);
+    if (filters.priority) params = params.set('priority', filters.priority);
     return firstValueFrom(this.http.get<TicketRow[]>('/api/admin/tickets', { params }));
   }
 
   updateTicket(id: string, req: TicketUpdate): Promise<TicketRow> {
     return firstValueFrom(this.http.patch<TicketRow>(`/api/admin/tickets/${id}`, req));
+  }
+
+  ticketMessages(id: string): Promise<TicketMessage[]> {
+    return firstValueFrom(this.http.get<TicketMessage[]>(`/api/admin/tickets/${id}/messages`));
+  }
+
+  replyToTicket(id: string, body: string): Promise<TicketMessage> {
+    return firstValueFrom(this.http.post<TicketMessage>(`/api/admin/tickets/${id}/messages`, { body }));
   }
 
   bylaws(): Promise<BylawSummary[]> {

@@ -53,6 +53,15 @@ export const routes: Routes = [
     title: 'لوحة العضو | أثر',
   },
   {
+    path: 'member/tickets',
+    loadComponent: () =>
+      import('./features/member/tickets/member-tickets.component').then(
+        (m) => m.MemberTicketsComponent,
+      ),
+    canActivate: [personaGuard('member')],
+    title: 'تذاكري | أثر',
+  },
+  {
     path: 'checkin',
     loadComponent: () =>
       import('./features/member/checkin/member-checkin.component').then(

@@ -26,6 +26,7 @@ import sa.cx.athar.model.Payment;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 
 import java.lang.reflect.Field;
@@ -72,6 +73,9 @@ class OwaspSecurityTest {
 
     @MockitoBean
     private SupportTicketRepository tickets;
+
+    @MockitoBean
+    private SupportTicketMessageRepository ticketMessages;
 
     @MockitoBean
     private MembershipService membershipService;

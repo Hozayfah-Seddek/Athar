@@ -19,16 +19,17 @@ type ScanOutcome =
   standalone: true,
   imports: [CheckInQrComponent],
   template: `
-    <header class="flex flex-wrap items-end justify-between gap-4">
+    <header class="flex flex-wrap items-end justify-between gap-4 border-b border-[#f0f2f7] pb-5">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">الفعاليات والأعمال التطوعية</h1>
-        <p class="mt-1 text-sm text-slate-600">أنشئ الأنشطة وسجّل الحضور بمسح بطاقة العضو. تُمنح النقاط مرة واحدة لكل عضو.</p>
+        <p class="text-xs font-bold text-[#323A89]">الفعاليات ونقاط الحضور</p>
+        <h1 class="mt-1 text-2xl font-extrabold text-[#0b0e1d] sm:text-3xl">الفعاليات والأعمال التطوعية</h1>
+        <p class="mt-1 text-sm text-[#666666]">أنشئ الأنشطة وسجّل الحضور بمسح بطاقة العضو. تُمنح النقاط مرة واحدة لكل عضو.</p>
       </div>
-      <button type="button" (click)="openForm(null)" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">+ نشاط جديد</button>
+      <button type="button" (click)="openForm(null)" class="rounded-xl bg-[#0b0e1d] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#323A89]">+ نشاط جديد</button>
     </header>
 
     @if (error()) {
-      <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error() }}</p>
+      <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{{ error() }}</p>
     }
 
     <div class="mt-6 grid gap-6 xl:grid-cols-5">
@@ -38,32 +39,32 @@ type ScanOutcome =
         <ul class="space-y-3">
           @for (a of activities(); track a.id) {
             <li>
-              <article class="rounded-2xl border bg-white p-4 shadow-sm transition" [class]="selectedId() === a.id ? 'border-emerald-500 ring-2 ring-emerald-100' : 'border-slate-200'">
+              <article class="rounded-2xl border bg-white p-4 transition" [class]="selectedId() === a.id ? 'border-[#323A89] ring-2 ring-[#323A89]/15 shadow-sm' : 'border-[#e5e7eb] hover:border-[#323A89]/35'">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
-                    <span class="rounded-md px-2 py-0.5 text-xs font-semibold" [class]="ACTIVITY_TYPE[a.type].tone">{{ ACTIVITY_TYPE[a.type].label }}</span>
-                    <h3 class="mt-2 font-bold text-slate-900">{{ a.titleAr }}</h3>
-                    <p class="mt-1 text-xs text-slate-500">{{ dateTime(a.startsAt) }}</p>
+                    <span class="rounded-md px-2.5 py-0.5 text-xs font-bold" [class]="ACTIVITY_TYPE[a.type].tone">{{ ACTIVITY_TYPE[a.type].label }}</span>
+                    <h3 class="mt-2 font-extrabold text-[#0b0e1d]">{{ a.titleAr }}</h3>
+                    <p class="mt-1 text-xs text-[#666666]">{{ dateTime(a.startsAt) }}</p>
                   </div>
                   <div class="text-end">
-                    <p class="text-lg font-extrabold text-emerald-700 tabular-nums">+{{ num(a.points) }}</p>
-                    <p class="text-xs text-slate-500">نقطة</p>
+                    <p class="text-lg font-extrabold text-[#323A89] tabular-nums">+{{ num(a.points) }}</p>
+                    <p class="text-xs text-[#666666]">نقطة</p>
                   </div>
                 </div>
-                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                  <p class="text-sm text-slate-600"><span class="font-bold tabular-nums text-slate-900">{{ num(a.attendeeCount) }}</span> حاضر</p>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f2f7] pt-3">
+                  <p class="text-sm text-[#666666]"><span class="font-extrabold tabular-nums text-[#0b0e1d]">{{ num(a.attendeeCount) }}</span> حاضر</p>
                   <div class="flex gap-2">
-                    <button type="button" (click)="openForm(a)" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100">تعديل</button>
+                    <button type="button" (click)="openForm(a)" class="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#666666] transition hover:bg-[#f4f6fb] hover:text-[#0b0e1d]">تعديل</button>
                     @if (a.attendeeCount === 0) {
-                      <button type="button" (click)="remove(a)" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">حذف</button>
+                      <button type="button" (click)="remove(a)" class="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">حذف</button>
                     }
-                    <button type="button" (click)="select(a)" [attr.aria-pressed]="selectedId() === a.id" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">تسجيل الحضور</button>
+                    <button type="button" (click)="select(a)" [attr.aria-pressed]="selectedId() === a.id" class="rounded-xl bg-[#0b0e1d] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#323A89]">تسجيل الحضور</button>
                   </div>
                 </div>
               </article>
             </li>
           } @empty {
-            <li class="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+            <li class="rounded-2xl border border-dashed border-[#d1d5db] bg-[#f8f9fa]/60 p-8 text-center text-sm text-[#666666]">
               {{ loading() ? 'جارٍ التحميل…' : 'لا توجد أنشطة بعد. ابدأ بإنشاء أول فعالية.' }}
             </li>
           }
@@ -72,7 +73,7 @@ type ScanOutcome =
 
       <!-- Check-in desk -->
       <section class="xl:col-span-3" aria-labelledby="checkin-title">
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:sticky xl:top-6">
+        <div class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/60 p-5 xl:sticky xl:top-24">
           @if (selected(); as act) {
             <h2 id="checkin-title" class="text-lg font-bold text-slate-900">تسجيل الحضور: {{ act.titleAr }}</h2>
             <p class="text-sm text-slate-500">{{ num(act.attendeeCount) }} حاضر حتى الآن · +{{ num(act.points) }} نقطة لكل عضو</p>

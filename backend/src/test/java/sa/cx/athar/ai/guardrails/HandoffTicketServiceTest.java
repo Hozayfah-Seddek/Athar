@@ -11,11 +11,14 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import sa.cx.athar.ai.dto.IntentClassificationDTO;
 import sa.cx.athar.ai.intent.Intent;
+import sa.cx.athar.model.Member;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.model.SupportTicket.Department;
+import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +32,8 @@ class HandoffTicketServiceTest {
 
     @Mock
     private SupportTicketRepository tickets;
+    @Mock
+    private MemberRepository members;
 
     @InjectMocks
     private HandoffTicketService service;
@@ -74,19 +79,27 @@ class HandoffTicketServiceTest {
 
     @Test
     void signedInVisitorCanOpenTicketWithoutEnteringName() {
+        UUID memberId = UUID.fromString("00000000-0000-0000-0000-000000000042");
+        Member member = new Member();
+        member.setId(memberId);
+        member.setMembershipNumber("ATH-00001001");
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(member));
         when(tickets.save(any(SupportTicket.class))).thenAnswer(invocation -> {
             SupportTicket ticket = invocation.getArgument(0);
             ticket.setId(TICKET_ID);
             return ticket;
         });
         var auth = new UsernamePasswordAuthenticationToken(
-                "member", "unused", List.of(new SimpleGrantedAuthority("ROLE_MEMBER")));
+                "member@athar.cx.sa", "unused", List.of(new SimpleGrantedAuthority("ROLE_MEMBER")));
 
         var result = service.open(classification(), auth, null, null);
 
         assertThat(result.ticketId()).isEqualTo(TICKET_ID);
         assertThat(result.requesterDetailsRequired()).isFalse();
-        verify(tickets).save(argThat(ticket -> ticket.getRequesterName() == null));
+        verify(tickets).save(argThat(ticket ->
+                ticket.getRequesterName() == null
+                        && memberId.equals(ticket.getMemberId())
+                        && "ATH-00001001".equals(ticket.getMembershipNumber())));
     }
 
     private IntentClassificationDTO classification() {

@@ -22,7 +22,7 @@ public class SupportTicket {
         LEADERSHIP_MEETING, HOST_EVENT, JOB_POSTING, SPONSORSHIP
     }
 
-    public enum Status { OPEN, IN_PROGRESS, CLOSED }
+    public enum Status { OPEN, IN_PROGRESS, WAITING_FOR_MEMBER, CLOSED }
 
     public enum Priority { LOW, NORMAL, HIGH }
 
@@ -53,6 +53,10 @@ public class SupportTicket {
     /** Public certificate id (ATH-########) if the user mentioned one; never email/phone/name. */
     private String membershipNumber;
 
+    /** Signed-in member who opened this ticket, if authenticated at handoff time. */
+    @Column(name = "member_id")
+    private UUID memberId;
+
     /** Name entered separately by an anonymous visitor for staff ticket triage; never sent to the AI. */
     @Column(name = "requester_name", length = 120)
     private String requesterName;
@@ -73,12 +77,18 @@ public class SupportTicket {
 
     /** Staff triage transition; any status may move to any other (reopen is allowed). */
     public void triage(Status newStatus, String note, Instant now) {
-        triage(newStatus, note, null, false, now);
+        triage(newStatus, null, note, null, false, now);
     }
 
     /** Staff triage transition with optional assignee update. */
     public void triage(Status newStatus, String note, UUID assignee, boolean changeAssignee, Instant now) {
+        triage(newStatus, null, note, assignee, changeAssignee, now);
+    }
+
+    /** Staff triage transition with optional priority and assignee update. */
+    public void triage(Status newStatus, Priority newPriority, String note, UUID assignee, boolean changeAssignee, Instant now) {
         if (newStatus != null) status = newStatus;
+        if (newPriority != null) priority = newPriority;
         if (note != null) staffNote = note.isBlank() ? null : note.strip();
         if (changeAssignee) assignedTo = assignee;
         updatedAt = now;

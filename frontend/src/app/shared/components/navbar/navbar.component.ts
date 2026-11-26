@@ -9,7 +9,8 @@ interface NavLink {
 }
 
 const MEMBER_LINKS: NavLink[] = [
-  { path: '/member', label: 'لوحة العضو' },
+  { path: '/member', label: 'لوحة العضو', exact: true },
+  { path: '/member/tickets', label: 'تذاكري' },
   { path: '/directory', label: 'دليل الأعضاء' },
   { path: '/studio', label: 'بطاقة العضوية' },
 ];

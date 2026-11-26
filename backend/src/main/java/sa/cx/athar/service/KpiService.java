@@ -61,7 +61,10 @@ public class KpiService {
         long gen = cache.get().generation();
         Instant now = Instant.now();
         Instant since = now.minus(Duration.ofDays(30));
-        var unresolved = EnumSet.of(SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS);
+        var unresolved = EnumSet.of(
+                SupportTicket.Status.OPEN,
+                SupportTicket.Status.IN_PROGRESS,
+                SupportTicket.Status.WAITING_FOR_MEMBER);
         KpiSnapshotDTO s = new KpiSnapshotDTO(
                 members.countByStatus(Member.Status.ACTIVE),
                 members.countByStatus(Member.Status.PENDING_PAYMENT),

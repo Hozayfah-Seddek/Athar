@@ -14,57 +14,58 @@ function toHalalas(value: FormDataEntryValue | null): number {
   selector: 'athar-admin-tiers',
   standalone: true,
   template: `
-    <header class="flex flex-wrap items-end justify-between gap-4">
+    <header class="flex flex-wrap items-end justify-between gap-4 border-b border-[#f0f2f7] pb-5">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">فئات العضوية</h1>
-        <p class="mt-1 text-sm text-slate-600">تظهر الفئة في صفحة الأسعار العامة فقط إذا كانت «منشورة» و«عامة».</p>
+        <p class="text-xs font-bold text-[#323A89]">باقات ورسوم العضوية</p>
+        <h1 class="mt-1 text-2xl font-extrabold text-[#0b0e1d] sm:text-3xl">فئات العضوية</h1>
+        <p class="mt-1 text-sm text-[#666666]">تظهر الفئة في صفحة الأسعار العامة فقط إذا كانت «منشورة» و«عامة».</p>
       </div>
-      <button type="button" (click)="openCreate()" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">+ فئة جديدة</button>
+      <button type="button" (click)="openCreate()" class="rounded-xl bg-[#0b0e1d] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#323A89]">+ فئة جديدة</button>
     </header>
 
     @if (notice()) {
-      <p role="status" class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">{{ notice() }}</p>
+      <p role="status" class="mt-4 rounded-xl border border-[#323A89]/20 bg-[#323A89]/8 px-4 py-3 text-sm font-semibold text-[#323A89]">{{ notice() }}</p>
     }
     @if (error()) {
-      <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error() }}</p>
+      <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{{ error() }}</p>
     }
 
     <ul class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       @for (t of tiers(); track t.id) {
         <li>
-          <article class="flex h-full flex-col rounded-2xl border bg-white p-5 shadow-sm" [class]="isLive(t) ? 'border-emerald-300' : 'border-slate-200'">
+          <article class="flex h-full flex-col rounded-2xl border bg-white p-5 transition hover:shadow-sm" [class]="isLive(t) ? 'border-[#323A89]/35 ring-1 ring-[#323A89]/10' : 'border-[#e5e7eb]'">
             <div class="flex items-start justify-between gap-3">
               <div>
-                <h2 class="text-lg font-bold text-slate-900">{{ t.nameAr }}</h2>
-                <p class="text-xs text-slate-500"><span dir="ltr">{{ t.nameEn }}</span> · <span class="font-mono" dir="ltr">{{ t.code }}</span> · {{ TIER_AUDIENCE[t.audience] }}</p>
+                <h2 class="text-lg font-extrabold text-[#0b0e1d]">{{ t.nameAr }}</h2>
+                <p class="mt-0.5 text-xs text-[#666666]"><span dir="ltr">{{ t.nameEn }}</span> · <span class="font-mono" dir="ltr">{{ t.code }}</span> · {{ TIER_AUDIENCE[t.audience] }}</p>
               </div>
-              <span class="rounded-md px-2 py-0.5 text-xs font-semibold" [class]="TIER_STATUS[t.status].tone">{{ TIER_STATUS[t.status].label }}</span>
+              <span class="rounded-md px-2.5 py-0.5 text-xs font-bold" [class]="TIER_STATUS[t.status].tone">{{ TIER_STATUS[t.status].label }}</span>
             </div>
-            <p class="mt-4 text-2xl font-extrabold text-slate-900 tabular-nums">
+            <p class="mt-4 text-2xl font-extrabold text-[#0b0e1d] tabular-nums">
               {{ t.annualFeeHalalas === 0 ? 'مجانية' : sar(t.annualFeeHalalas) }}
-              @if (t.annualFeeHalalas > 0) { <span class="text-sm font-medium text-slate-500">/ سنوياً</span> }
+              @if (t.annualFeeHalalas > 0) { <span class="text-sm font-medium text-[#666666]">/ سنوياً</span> }
             </p>
-            <p class="mt-3 flex-1 text-sm leading-relaxed text-slate-600">{{ t.benefitsAr || 'لم تُضف مزايا بعد.' }}</p>
-            <div class="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-              <span class="text-xs font-semibold" [class]="isLive(t) ? 'text-emerald-700' : 'text-slate-500'">
+            <p class="mt-3 flex-1 text-sm leading-relaxed text-[#666666]">{{ t.benefitsAr || 'لم تُضف مزايا بعد.' }}</p>
+            <div class="mt-4 flex items-center justify-between gap-3 border-t border-[#f0f2f7] pt-4">
+              <span class="text-xs font-bold" [class]="isLive(t) ? 'text-[#012f18]' : 'text-[#666666]'">
                 {{ isLive(t) ? '● ظاهرة للعموم' : '○ ' + TIER_VISIBILITY[t.visibility] + ' — غير ظاهرة' }}
               </span>
-              <button type="button" (click)="openEdit(t)" [disabled]="saving()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">تحرير</button>
+              <button type="button" (click)="openEdit(t)" [disabled]="saving()" class="rounded-xl border border-[#e5e7eb] px-3.5 py-1.5 text-xs font-bold text-[#0b0e1d] transition hover:border-[#323A89]/40 hover:bg-[#f4f6fb] disabled:opacity-50">تحرير</button>
             </div>
           </article>
         </li>
       } @empty {
-        <li class="text-sm text-slate-500">{{ loading() ? 'جارٍ التحميل…' : 'لا توجد فئات.' }}</li>
+        <li class="text-sm text-[#666666]">{{ loading() ? 'جارٍ التحميل…' : 'لا توجد فئات.' }}</li>
       }
     </ul>
 
     <!-- Edit dialog -->
-    <dialog #editDialog closedby="any" (close)="onEditClosed()" class="m-auto w-full max-w-2xl rounded-2xl p-0 shadow-xl">
+    <dialog #editDialog closedby="any" aria-labelledby="tier-edit-title" (close)="onEditClosed()" class="m-auto w-full max-w-2xl rounded-2xl border border-[#e5e7eb] p-0 shadow-2xl">
       @if (editing(); as t) {
         <form (submit)="save($event, t)" class="p-6">
           <div class="flex items-start justify-between gap-4">
-            <h2 class="text-xl font-bold text-slate-900">تحرير الفئة <span class="font-mono text-base text-slate-500" dir="ltr">{{ t.code }}</span></h2>
-            <button type="button" (click)="editDialog.close()" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="إغلاق">✕</button>
+            <h1 id="tier-edit-title" class="text-xl font-extrabold text-[#0b0e1d]">تحرير الفئة <span class="font-mono text-base text-[#666666]" dir="ltr">{{ t.code }}</span></h1>
+            <button type="button" (click)="editDialog.close()" class="rounded-xl px-2.5 py-1 text-[#666666] hover:bg-[#f4f6fb]" aria-label="إغلاق">✕</button>
           </div>
           <div class="mt-5 grid gap-4 sm:grid-cols-2">
             <div>

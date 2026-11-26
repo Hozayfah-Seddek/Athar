@@ -8,30 +8,34 @@ interface NavItem {
   icon: string;
 }
 
-/** Staff area frame: section nav (sidebar on desktop, scrollable tabs on mobile) + page outlet. */
+/** Staff area frame: executive CXA dark header, sticky desktop sidebar / mobile tabs, and crisp workspace. */
 @Component({
   selector: 'athar-admin-shell',
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <div class="cxa-page-shell">
-      <div class="cxa-page-hero !py-6">
-        <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 sm:px-2">
+      <div class="cxa-page-hero !py-7">
+        <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 sm:px-2">
           <div>
             <span class="cxa-eyebrow">بوابة موظفي الجمعية</span>
-            <h2 class="mt-2 text-xl font-extrabold text-white sm:text-2xl">مركز عمليات أثر التنفيذي</h2>
+            <h2 class="mt-2.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">مركز عمليات أثر التنفيذي</h2>
+            <p class="mt-1 text-xs text-white/70">إدارة العضويات، الفئات، الفعاليات، وتذاكر الدعم في لوحة موحّدة</p>
           </div>
-          <span class="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85" dir="ltr">
-            STAFF OPERATIONS
-          </span>
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white/90 backdrop-blur-sm" dir="ltr">
+              <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+              STAFF OPERATIONS
+            </span>
+          </div>
         </div>
       </div>
 
       <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 pt-6 sm:px-6 lg:flex-row lg:pt-8">
         <nav aria-label="أقسام لوحة العمليات" class="lg:w-64 lg:shrink-0">
-          <div class="rounded-2xl border border-[#e5e7eb] bg-white p-2 shadow-xs lg:sticky lg:top-24">
-            <p class="mb-2 hidden px-3 pt-2 text-xs font-bold tracking-wide text-[#666666] lg:block">الأقسام التشغيلية</p>
-            <ul class="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+          <div class="rounded-2xl border border-[#e5e7eb] bg-white p-2.5 shadow-xs lg:sticky lg:top-24">
+            <p class="mb-2 hidden px-3 pt-1.5 text-[11px] font-bold tracking-wider text-[#666666] uppercase lg:block">الأقسام التشغيلية</p>
+            <ul class="flex gap-1.5 overflow-x-auto lg:flex-col lg:overflow-visible">
               @for (item of items; track item.path) {
                 <li class="shrink-0">
                   <a
@@ -39,9 +43,9 @@ interface NavItem {
                     routerLinkActive="!bg-[#0b0e1d] !text-white shadow-sm"
                     [routerLinkActiveOptions]="{ exact: item.exact }"
                     ariaCurrentWhenActive="page"
-                    class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap text-[#0b0e1d] transition hover:bg-[#f8f9fa]"
+                    class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap text-[#0b0e1d] transition hover:bg-[#f4f6fb]"
                   >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="h-[18px] w-[18px] shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                       <path [attr.d]="item.icon" />
                     </svg>
                     {{ item.label }}

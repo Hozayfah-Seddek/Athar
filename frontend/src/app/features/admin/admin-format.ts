@@ -79,15 +79,16 @@ export const DEPARTMENT: Record<Department, string> = {
 };
 
 export const TICKET_STATUS: Record<TicketStatus, { label: string; tone: string }> = {
-  OPEN: { label: 'مفتوحة', tone: 'bg-red-100 text-red-800' },
-  IN_PROGRESS: { label: 'قيد المعالجة', tone: 'bg-amber-100 text-amber-900' },
-  CLOSED: { label: 'مغلقة', tone: 'bg-slate-200 text-slate-700' },
+  OPEN: { label: 'مفتوحة', tone: 'bg-red-50 text-red-700 ring-1 ring-red-200' },
+  IN_PROGRESS: { label: 'قيد المعالجة', tone: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },
+  WAITING_FOR_MEMBER: { label: 'بانتظار رد العضو', tone: 'bg-[#323A89]/10 text-[#323A89] ring-1 ring-[#323A89]/20' },
+  CLOSED: { label: 'مغلقة', tone: 'bg-[#f4f6fb] text-[#666666] ring-1 ring-[#e5e7eb]' },
 };
 
 export const TICKET_PRIORITY: Record<TicketPriority, { label: string; tone: string }> = {
   HIGH: { label: 'عالية', tone: 'bg-red-600 text-white' },
-  NORMAL: { label: 'عادية', tone: 'bg-slate-200 text-slate-800' },
-  LOW: { label: 'منخفضة', tone: 'bg-slate-100 text-slate-500' },
+  NORMAL: { label: 'عادية', tone: 'bg-[#0b0e1d]/8 text-[#0b0e1d]' },
+  LOW: { label: 'منخفضة', tone: 'bg-[#f4f6fb] text-[#666666]' },
 };
 
 /** Null-safe badge for a ticket priority (missing priority is shown as normal). */

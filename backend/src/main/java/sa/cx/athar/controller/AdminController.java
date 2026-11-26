@@ -7,17 +7,21 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import sa.cx.athar.dto.ApplicationRowDTO;
 import sa.cx.athar.dto.KpiSnapshotDTO;
+import sa.cx.athar.dto.TicketMessageDTO;
 import sa.cx.athar.dto.TicketRowDTO;
 import sa.cx.athar.dto.TierDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.SupportTicket;
+import sa.cx.athar.model.SupportTicketMessage;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
 import sa.cx.athar.service.MembershipService;
@@ -52,6 +56,7 @@ public class AdminController {
     private final MemberRepository members;
     private final MembershipTierRepository tiers;
     private final SupportTicketRepository tickets;
+    private final SupportTicketMessageRepository ticketMessages;
 
     // ---------------------------------------------------------------- KPIs
 
@@ -146,11 +151,13 @@ public class AdminController {
     /** Optional filters; with none, returns every ticket newest first. */
     @GetMapping("/tickets")
     public List<TicketRowDTO> tickets(@RequestParam(required = false) SupportTicket.Status status,
-                                      @RequestParam(required = false) SupportTicket.Department department) {
+                                      @RequestParam(required = false) SupportTicket.Department department,
+                                      @RequestParam(required = false) SupportTicket.Priority priority) {
         var statuses = status == null ? EnumSet.allOf(SupportTicket.Status.class) : EnumSet.of(status);
         var departments = department == null ? EnumSet.allOf(SupportTicket.Department.class) : EnumSet.of(department);
-        return tickets.findByStatusInAndDepartmentInOrderByCreatedAtDesc(statuses, departments).stream()
-                .map(TicketRowDTO::of).toList();
+        var priorities = priority == null ? EnumSet.allOf(SupportTicket.Priority.class) : EnumSet.of(priority);
+        return tickets.findByStatusInAndDepartmentInAndPriorityInOrderByCreatedAtDesc(statuses, departments, priorities)
+                .stream().map(TicketRowDTO::of).toList();
     }
 
     @PatchMapping("/tickets/{id}")
@@ -173,9 +180,47 @@ public class AdminController {
             assignee = staffMember.getId();
         }
         SupportTicket t = tickets.findByIdForUpdate(id).orElseThrow();
-        t.triage(u.status(), NoteRedactor.redact(u.staffNote()), assignee, changeAssignee, Instant.now());
+        t.triage(u.status(), u.priority(), NoteRedactor.redact(u.staffNote()), assignee, changeAssignee, Instant.now());
         kpis.refreshAfterCommit();
         return TicketRowDTO.of(t);
+    }
+
+    @GetMapping("/tickets/{id}/messages")
+    public List<TicketMessageDTO> ticketMessages(@PathVariable UUID id) {
+        if (!tickets.existsById(id)) {
+            throw new java.util.NoSuchElementException("Ticket not found");
+        }
+        return ticketMessages.findByTicketIdOrderByCreatedAtAsc(id).stream()
+                .map(TicketMessageDTO::of).toList();
+    }
+
+    @PostMapping("/tickets/{id}/messages")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public TicketMessageDTO replyToTicket(@PathVariable UUID id,
+                                          @Valid @RequestBody TicketMessageDTO.Create req,
+                                          Authentication auth) {
+        SupportTicket t = tickets.findByIdForUpdate(id).orElseThrow();
+        if (t.getStatus() == SupportTicket.Status.CLOSED) {
+            throw new IllegalStateException("Cannot reply to a closed ticket");
+        }
+        Member staff = auth == null ? null : members.findByEmailIgnoreCase(auth.getName()).orElse(null);
+        SupportTicketMessage msg = new SupportTicketMessage();
+        msg.setTicketId(t.getId());
+        msg.setSenderType(SupportTicketMessage.SenderType.STAFF);
+        msg.setSenderId(staff != null ? staff.getId() : null);
+        msg.setSenderNameAr(staff != null ? staff.getFullNameAr() : "فريق الدعم");
+        msg.setBodyRedacted(NoteRedactor.redact(req.body().strip()));
+        SupportTicketMessage saved = ticketMessages.save(msg);
+
+        if (t.getMemberId() != null) {
+            t.setStatus(SupportTicket.Status.WAITING_FOR_MEMBER);
+        } else if (t.getStatus() == SupportTicket.Status.OPEN) {
+            t.setStatus(SupportTicket.Status.IN_PROGRESS);
+        }
+        t.setUpdatedAt(Instant.now());
+        kpis.refreshAfterCommit();
+        return TicketMessageDTO.of(saved);
     }
 
     // ---------------------------------------------------------------- helpers

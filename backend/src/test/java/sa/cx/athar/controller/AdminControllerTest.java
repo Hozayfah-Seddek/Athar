@@ -17,8 +17,10 @@ import sa.cx.athar.dto.KpiSnapshotDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.SupportTicket;
+import sa.cx.athar.model.SupportTicketMessage;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
 import sa.cx.athar.service.MembershipService;
@@ -74,6 +76,8 @@ class AdminControllerTest {
     private MembershipTierRepository tiers;
     @MockitoBean
     private SupportTicketRepository tickets;
+    @MockitoBean
+    private SupportTicketMessageRepository ticketMessages;
     @MockitoBean
     private MembershipService membership;
 
@@ -270,8 +274,8 @@ class AdminControllerTest {
         ticket.setQuestionRedacted("سؤال [REDACTED_PHONE]");
         ticket.setStatus(SupportTicket.Status.OPEN);
 
-        when(tickets.findByStatusInAndDepartmentInOrderByCreatedAtDesc(
-                eq(java.util.EnumSet.of(SupportTicket.Status.OPEN)), anyCollection()))
+        when(tickets.findByStatusInAndDepartmentInAndPriorityInOrderByCreatedAtDesc(
+                eq(java.util.EnumSet.of(SupportTicket.Status.OPEN)), anyCollection(), anyCollection()))
                 .thenReturn(List.of(ticket));
 
         mvc.perform(get("/api/admin/tickets").param("status", "OPEN"))
@@ -296,12 +300,14 @@ class AdminControllerTest {
         mvc.perform(patch("/api/admin/tickets/" + TICKET_ID)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"IN_PROGRESS\",\"staffNote\":\"اتصل على 0551234567\"}"))
+                        .content("{\"status\":\"IN_PROGRESS\",\"priority\":\"HIGH\",\"staffNote\":\"اتصل على 0551234567\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.priority").value("HIGH"))
                 .andExpect(jsonPath("$.staffNote").value("اتصل على [PHONE]"));
 
         assertThat(ticket.getStaffNote()).isEqualTo("اتصل على [PHONE]");
+        assertThat(ticket.getPriority()).isEqualTo(SupportTicket.Priority.HIGH);
     }
 
     @Test
@@ -407,5 +413,45 @@ class AdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"assignedTo\":\"" + MEMBER_ID + "\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void replyToTicket_redactsPiiAndTransitionsToWaitingForMember() throws Exception {
+        SupportTicket ticket = new SupportTicket();
+        ticket.setId(TICKET_ID);
+        ticket.setMemberId(MEMBER_ID);
+        ticket.setDepartment(SupportTicket.Department.MEMBERSHIP);
+        ticket.setStatus(SupportTicket.Status.OPEN);
+        when(tickets.findByIdForUpdate(TICKET_ID)).thenReturn(Optional.of(ticket));
+        when(ticketMessages.save(any(SupportTicketMessage.class))).thenAnswer(inv -> {
+            SupportTicketMessage m = inv.getArgument(0);
+            m.setId(UUID.fromString("00000000-0000-0000-0000-000000000088"));
+            return m;
+        });
+
+        mvc.perform(post("/api/admin/tickets/" + TICKET_ID + "/messages")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"تواصل معنا عبر 0551234567 أو test@example.sa\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.senderType").value("STAFF"))
+                .andExpect(jsonPath("$.body").value("تواصل معنا عبر [PHONE] أو [EMAIL]"));
+
+        assertThat(ticket.getStatus()).isEqualTo(SupportTicket.Status.WAITING_FOR_MEMBER);
+
+        SupportTicket anonTicket = new SupportTicket();
+        anonTicket.setId(TICKET_ID);
+        anonTicket.setDepartment(SupportTicket.Department.MEMBERSHIP);
+        anonTicket.setStatus(SupportTicket.Status.OPEN);
+        when(tickets.findByIdForUpdate(TICKET_ID)).thenReturn(Optional.of(anonTicket));
+
+        mvc.perform(post("/api/admin/tickets/" + TICKET_ID + "/messages")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"تمت المتابعة عبر البريد\"}"))
+                .andExpect(status().isCreated());
+
+        assertThat(anonTicket.getStatus()).isEqualTo(SupportTicket.Status.IN_PROGRESS);
     }
 }

@@ -9,16 +9,17 @@ import { BylawSummary } from '../admin.models';
   selector: 'athar-admin-bylaws',
   standalone: true,
   template: `
-    <header class="flex flex-wrap items-end justify-between gap-4">
+    <header class="flex flex-wrap items-end justify-between gap-4 border-b border-[#f0f2f7] pb-5">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">فهرس اللوائح للمساعد الذكي</h1>
-        <p class="mt-1 text-sm text-slate-600">يجيب المساعد فقط من هذه اللوائح. أعد الفهرسة بعد أي تعديل على ملفات اللوائح.</p>
+        <p class="text-xs font-bold text-[#323A89]">قاعدة معرفة المساعد الذكي</p>
+        <h1 class="mt-1 text-2xl font-extrabold text-[#0b0e1d] sm:text-3xl">فهرس اللوائح للمساعد الذكي</h1>
+        <p class="mt-1 text-sm text-[#666666]">يجيب المساعد فقط من هذه اللوائح. أعد الفهرسة بعد أي تعديل على ملفات اللوائح.</p>
       </div>
       <button
         type="button"
         (click)="reindex()"
         [disabled]="reindexing() || loading() || aiDisabled()"
-        class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+        class="inline-flex items-center gap-2 rounded-xl bg-[#0b0e1d] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#323A89] disabled:opacity-60"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" [class.animate-spin]="reindexing()" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
         {{ reindexing() ? 'جارٍ إعادة الفهرسة…' : 'إعادة فهرسة اللوائح' }}
@@ -27,46 +28,46 @@ import { BylawSummary } from '../admin.models';
 
     <div aria-live="polite">
       @if (notice()) {
-        <p class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">{{ notice() }}</p>
+        <p class="mt-4 rounded-xl border border-[#323A89]/20 bg-[#323A89]/8 px-4 py-3 text-sm font-semibold text-[#323A89]">{{ notice() }}</p>
       }
     </div>
     @if (aiDisabled()) {
-      <p role="alert" class="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+      <p role="alert" class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">
         المساعد الذكي غير مفعّل على هذا الخادم (ATHAR_AI_ENABLED=false)، لذلك لا يوجد فهرس لوائح.
       </p>
     } @else if (error()) {
-      <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ error() }}</p>
+      <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{{ error() }}</p>
     }
 
     <section class="mt-6 grid gap-4 sm:grid-cols-2" aria-label="ملخص الفهرس">
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="text-xs font-semibold text-slate-500">ملفات اللوائح</h2>
-        <p class="mt-2 text-3xl font-extrabold tabular-nums text-slate-900">{{ num(bylaws().length) }}</p>
+      <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
+        <h2 class="text-xs font-bold text-[#666666]">ملفات اللوائح</h2>
+        <p class="mt-2 text-3xl font-extrabold tabular-nums text-[#0b0e1d]">{{ num(bylaws().length) }}</p>
       </article>
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="text-xs font-semibold text-slate-500">المواد المفهرسة</h2>
-        <p class="mt-2 text-3xl font-extrabold tabular-nums text-emerald-700">{{ num(totalArticles()) }}</p>
+      <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
+        <h2 class="text-xs font-bold text-[#666666]">المواد المفهرسة</h2>
+        <p class="mt-2 text-3xl font-extrabold tabular-nums text-[#323A89]">{{ num(totalArticles()) }}</p>
       </article>
     </section>
 
-    <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 class="text-lg font-bold text-slate-900">اللوائح المفهرسة</h2>
-      <ul class="mt-4 space-y-2">
+    <section class="mt-6 rounded-2xl border border-[#e5e7eb] bg-white p-6">
+      <h2 class="text-base font-extrabold text-[#0b0e1d]">اللوائح المفهرسة</h2>
+      <ul class="mt-4 space-y-2.5">
         @for (b of bylaws(); track b.file) {
-          <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3">
+          <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f0f2f7] bg-[#f8f9fa]/80 px-4 py-3">
             <span class="min-w-0">
-              <span class="block font-bold text-slate-900">{{ b.title }}</span>
-              <span class="font-mono text-xs text-slate-500" dir="ltr">{{ b.file }}</span>
+              <span class="block font-bold text-[#0b0e1d]">{{ b.title }}</span>
+              <span class="font-mono text-xs text-[#666666]" dir="ltr">{{ b.file }}</span>
             </span>
-            <span class="rounded-md px-2.5 py-1 text-xs font-semibold" [class]="b.articles > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'">
+            <span class="rounded-md px-2.5 py-1 text-xs font-bold" [class]="b.articles > 0 ? 'bg-[#012f18]/10 text-[#012f18]' : 'bg-red-100 text-red-800'">
               {{ b.articles > 0 ? num(b.articles) + ' مادة' : 'لا توجد مواد — راجع تنسيق العناوين' }}
             </span>
           </li>
         } @empty {
-          <li class="text-sm text-slate-500">{{ loading() ? 'جارٍ التحميل…' : 'لا توجد لوائح في الفهرس.' }}</li>
+          <li class="text-sm text-[#666666]">{{ loading() ? 'جارٍ التحميل…' : 'لا توجد لوائح في الفهرس.' }}</li>
         }
       </ul>
-      <p class="mt-4 text-xs text-slate-500">
+      <p class="mt-4 text-xs text-[#666666]">
         تنسيق الملف: عنوان اللائحة بسطر <span class="font-mono" dir="ltr"># العنوان</span> ثم كل مادة بسطر
         <span class="font-mono" dir="ltr">## المادة 1: العنوان</span>.
         @if (lastReindex()) { آخر إعادة فهرسة: {{ dateTime(lastReindex()) }}. }
