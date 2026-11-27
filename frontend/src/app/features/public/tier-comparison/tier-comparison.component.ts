@@ -23,6 +23,7 @@ const FALLBACK_TIERS: Tier[] = [
     nameAr: 'منتسب',
     nameEn: 'Affiliate',
     annualFeeHalalas: 25000,
+    durationMonths: 12,
     benefitsAr:
       'احصل على بطاقة عضوية المنتسب، شارك في أنشطة وفعاليات الجمعية، احصل على خصومات وعروض للأعضاء من شركاء CXA',
     status: 'PUBLISHED',
@@ -35,6 +36,7 @@ const FALLBACK_TIERS: Tier[] = [
     nameAr: 'سفير',
     nameEn: 'Ambassador',
     annualFeeHalalas: 75000,
+    durationMonths: 12,
     benefitsAr:
       'الحصول على بطاقة عضوية السفير، الانضمام إلى أنشطة الجمعية وفعالياتها الحصرية، احصل على خصومات وعروض للأعضاء من شركاء الجمعية، احصل على ترحيب شخصي على وسائل التواصل الاجتماعي والبريد الإلكتروني وبوابة الجمعية',
     status: 'PUBLISHED',
@@ -42,13 +44,40 @@ const FALLBACK_TIERS: Tier[] = [
     audience: 'INDIVIDUAL',
   },
   {
-    id: '00000000-0000-0000-0000-000000000003',
-    code: 'SUPPORTER',
-    nameAr: 'داعم',
-    nameEn: 'Supporter',
-    annualFeeHalalas: 10000000,
+    id: '00000000-0000-0000-0000-000000000004',
+    code: 'STARTUP_ORG',
+    nameAr: 'المنشآت الناشئة',
+    nameEn: 'Startup Organization',
+    annualFeeHalalas: 1500000,
+    durationMonths: 12,
     benefitsAr:
-      'احصل على بطاقة عضوية الداعم، شارك في أنشطة وفعاليات الجمعية، احصل على خصومات وعروض للأعضاء من شركاء CXA، احصل على ترحيب رسمي على وسائل التواصل الاجتماعي والبريد الإلكتروني وبوابة الجمعية، الحق في الحضور والتصويت في الجمعية العمومية',
+      'بطاقة عضوية المنشأة، الإدراج في دليل المنشآت، الترحيب عبر وسائل التواصل الاجتماعي والبريد الإلكتروني، صفحة تعريفية بالجهة على الموقع، درع العضوية',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+    audience: 'COMPANY',
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000005',
+    code: 'GOLD_ORG',
+    nameAr: 'المنشآت الذهبية',
+    nameEn: 'Gold Organization',
+    annualFeeHalalas: 5000000,
+    durationMonths: 12,
+    benefitsAr:
+      'بطاقة عضوية المنشأة، الإدراج في دليل المنشآت، الترحيب عبر وسائل التواصل الاجتماعي والبريد الإلكتروني، صفحة تعريفية بالجهة على الموقع، درع العضوية، صفحة لمنتجات الجهة، أولوية في رعاية الفعاليات',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+    audience: 'COMPANY',
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000006',
+    code: 'DIAMOND_ORG',
+    nameAr: 'المنشآت الماسية',
+    nameEn: 'Diamond Organization',
+    annualFeeHalalas: 10000000,
+    durationMonths: 12,
+    benefitsAr:
+      'بطاقة عضوية المنشأة، الإدراج في دليل المنشآت، الترحيب عبر وسائل التواصل الاجتماعي والبريد الإلكتروني، صفحة تعريفية بالجهة على الموقع، درع العضوية، صفحة لمنتجات الجهة، شراكة وأولوية استراتيجية في رعاية الفعاليات',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
     audience: 'COMPANY',
@@ -444,9 +473,14 @@ interface TierView extends Tier {
                       alt="ريال سعودي"
                       class="h-5 w-auto brightness-0 invert"
                     />
-                    <span class="text-sm text-white/75">سنوياً</span>
+                    <span class="text-sm text-white/75">/ {{ tier.durationMonths ?? 12 }} شهراً</span>
                   }
                 </div>
+                @if (tier.proratedFeeHalalas && tier.proratedFeeHalalas < tier.annualFeeHalalas) {
+                  <p class="mt-1.5 text-center text-xs text-emerald-300">
+                    التسجيل اليوم: {{ tier.proratedFeeHalalas / 100 }} ر.س نسبياً لنهاية السنة المالية
+                  </p>
+                }
 
                 <!-- Benefits Checklist -->
                 @if (tier.benefits.length > 0) {
@@ -586,7 +620,7 @@ export class TierComparisonComponent implements OnInit, OnDestroy {
     if (!audience) return null;
     const all = this.tierViews();
     if (audience === 'COMPANY') {
-      return all.find((t) => t.code === 'SUPPORTER') ?? all.find((t) => t.audience === 'COMPANY') ?? null;
+      return all.find((t) => t.code === 'GOLD_ORG') ?? all.find((t) => t.audience === 'COMPANY') ?? null;
     }
     const goal = this.quizGoal();
     if (!goal) return null;
@@ -600,9 +634,13 @@ export class TierComparisonComponent implements OnInit, OnDestroy {
       const cardClass =
         t.code === 'AMBASSADOR'
           ? 'cxa-v-card--ambassador'
-          : t.code === 'SUPPORTER'
-            ? 'cxa-v-card--supporter'
-            : 'cxa-v-card--affiliate';
+          : t.code === 'GOLD_ORG'
+            ? 'cxa-v-card--gold-org'
+            : t.code === 'DIAMOND_ORG'
+              ? 'cxa-v-card--diamond-org'
+              : t.code === 'STARTUP_ORG' || t.code === 'SUPPORTER'
+                ? 'cxa-v-card--startup-org'
+                : 'cxa-v-card--affiliate';
       return {
         ...t,
         fee: feeSar(t.annualFeeHalalas),

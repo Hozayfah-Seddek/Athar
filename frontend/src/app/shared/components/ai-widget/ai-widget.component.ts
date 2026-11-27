@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { DemoHelperService } from '../../../core/services/demo-helper.service';
 import { ChatResponse } from '../../../core/models/athar.models';
 
@@ -11,6 +12,7 @@ interface ChatMessage {
   id: number;
   sender: 'user' | 'assistant';
   text: string;
+  agentRole?: string | null;
   citations?: string[];
   handoffTicketId?: string | null;
   requiresRequesterDetails?: boolean;
@@ -30,10 +32,28 @@ const NEGATIVE_REPLY = /^(?:لا|لأ|لا شكراً|لا شكرا|مو الح�
 /** HTTP statuses guaranteed to be rejected before ticket persistence (validation, auth, rate limit). */
 const PRE_WRITE_REJECTION_STATUSES = new Set([400, 401, 403, 422, 429]);
 
+const AGENT_BADGES: Record<string, string> = {
+  MEMBERSHIP_AGENT: 'وكيل العضوية',
+  SUPPORT_AGENT: 'وكيل دعم الأعضاء',
+  INSIGHTS_AGENT: 'وكيل الإدارة والرؤى',
+};
+
 const QUICK_CHIPS: { label: string; prompt: string }[] = [
-  { label: 'العضوية والخدمات', prompt: 'ما الخدمات التي تقدمها الجمعية لأعضائها، وكيف أستفيد منها؟' },
-  { label: 'الفعاليات والتطوع', prompt: 'كيف أجد الفعاليات والفرص التطوعية وأشارك فيها؟' },
-  { label: 'استخدام المنصة', prompt: 'ساعدني في استخدام المنصة واشرح لي الخطوات التي أحتاجها.' },
+  { label: 'العضوية والخدمات', prompt: 'ما الفرق بين عضوية المنتسب والسفير وعضويات الشركات؟' },
+  { label: 'الفعاليات والتطوع', prompt: 'ما الفعاليات التي تقيمها الجمعية وكيف أشارك فيها؟' },
+  { label: 'استخدام المنصة', prompt: 'ساعدني في استخدام المنصة واشرح لي خطوات التسجيل.' },
+];
+
+const MEMBER_CHIPS: { label: string; prompt: string }[] = [
+  { label: 'حالة عضويتي والترحيب', prompt: 'ما حالة عضويتي وموعد ترحيب السفير؟' },
+  { label: 'الترقية من منتسب إلى سفير', prompt: 'كم فرق الترقية إلى السفير وكيف أرقي عضويتي؟' },
+  { label: 'الفعاليات والعروض', prompt: 'كيف أستفيد من عروض الشركاء والفعاليات؟' },
+];
+
+const STAFF_CHIPS: { label: string; prompt: string }[] = [
+  { label: 'ملخص المؤشرات التنفيذية', prompt: 'أعطني ملخص المؤشرات التنفيذية والتحويلات البنكية المعلقة' },
+  { label: 'مسودة فئة عضوية', prompt: 'أنشئ مسودة فئة عضوية جديدة' },
+  { label: 'لوائح الجمعية', prompt: 'ما شروط عضويات المنشآت؟' },
 ];
 
 @Component({
@@ -147,6 +167,11 @@ const QUICK_CHIPS: { label: string; prompt: string }[] = [
                   "
                 >
                   <p class="whitespace-pre-line">{{ msg.text }}</p>
+                  @if (msg.sender === 'assistant' && agentLabel(msg.agentRole); as roleLabel) {
+                    <p class="mt-2 inline-block rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-indigo-200">
+                      {{ roleLabel }}
+                    </p>
+                  }
 
                   @if (msg.citations && msg.citations.length > 0) {
                     <ul class="mt-2.5 flex flex-wrap gap-1.5">
@@ -286,7 +311,7 @@ const QUICK_CHIPS: { label: string; prompt: string }[] = [
 
             @if (messages().length === 1 && !loading()) {
               <div class="flex flex-wrap gap-1.5 pt-1">
-                @for (chip of quickChips; track chip.label) {
+                @for (chip of quickChips(); track chip.label) {
                   <button
                     type="button"
                     (click)="useChip(chip.prompt)"
@@ -355,13 +380,18 @@ const QUICK_CHIPS: { label: string; prompt: string }[] = [
 })
 export class AiWidgetComponent {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly demoHelper = inject(DemoHelperService);
   private readonly scrollArea = viewChild<ElementRef<HTMLElement>>('scrollArea');
   private nextId = 2;
   private lastPromptNonce = 0;
 
-  protected readonly quickChips = QUICK_CHIPS;
+  protected readonly quickChips = computed(() => {
+    if (this.auth.isStaff()) return STAFF_CHIPS;
+    if (this.auth.isLoggedIn()) return MEMBER_CHIPS;
+    return QUICK_CHIPS;
+  });
   protected readonly open = signal(false);
   protected readonly expanded = signal(false);
   protected readonly closing = signal(false);
@@ -638,6 +668,10 @@ export class AiWidgetComponent {
     return undefined;
   }
 
+  protected agentLabel(role: string | null | undefined): string | null {
+    return role ? (AGENT_BADGES[role] ?? null) : null;
+  }
+
   private appendAssistantResponse(res: ChatResponse, question: string): void {
     const redirectPath = res.redirectPath && res.redirectPath.startsWith('/') ? res.redirectPath : null;
     const autoRedirect = Boolean(redirectPath && res.autoRedirect);
@@ -648,6 +682,7 @@ export class AiWidgetComponent {
         id: this.nextId++,
         sender: 'assistant',
         text: res.answer,
+        agentRole: res.agentRole,
         citations: res.citations,
         handoffTicketId: res.handoffTicketId,
         requiresRequesterDetails: res.requesterDetailsRequired,

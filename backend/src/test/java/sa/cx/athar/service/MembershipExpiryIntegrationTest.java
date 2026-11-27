@@ -45,7 +45,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -352,8 +354,10 @@ class MembershipExpiryIntegrationTest {
     }
 
     @Test
-    void onboard_createsPendingReviewApplicant_andApproveMovesToPendingPayment() {
+    void onboard_individualPaidTier_startsPaymentDirectly_andCompanyWaitsForApproval() {
         when(passwordEncoder.encode("StrongPass2026!")).thenReturn("{bcrypt}hashed");
+        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull()))
+                .thenReturn(new PaymentCheckoutDTO("ref-ind-1", "INITIATED", "https://checkout.tap.company/pay/ind"));
 
         OnboardingDTO req = new OnboardingDTO(
                 "سارة", "العتيبي", "Sara", "Al-Otaibi",
@@ -362,14 +366,11 @@ class MembershipExpiryIntegrationTest {
                 Member.AccountType.INDIVIDUAL, null, "GOLD");
 
         OnboardingDTO.Result res = membershipService.onboard(req);
-        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
-        assertThat(res.checkoutUrl()).isNull();
+        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(res.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/ind");
 
         Member persisted = members.findByEmailIgnoreCase("review-flow@athar.cx.sa").orElseThrow();
-        assertThat(persisted.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
-
-        Member approved = membershipService.approve(persisted.getId());
-        assertThat(approved.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
+        assertThat(persisted.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
     }
 
     @Test
@@ -416,7 +417,7 @@ class MembershipExpiryIntegrationTest {
         assertThat(dashboard.tierCode()).isEqualTo("GOLD");
         assertThat(dashboard.badges()).isEmpty();
 
-        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN)))
+        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull()))
                 .thenReturn(new PaymentCheckoutDTO("ref-recover-1", "INITIATED", "https://checkout.tap.company/pay/recover"));
 
         PaymentCheckoutDTO checkout = membershipService.startRenewal(pending.getId());

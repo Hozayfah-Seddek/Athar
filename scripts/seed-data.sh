@@ -35,13 +35,27 @@ run_psql <<'SQL'
 -- All data below is synthetic demo data (fictional names, test IDs, test phones). Never use real PII.
 -- Demo passwords use {noop}, accepted by DelegatingPasswordEncoder (dev/demo only).
 
--- 1. Organizations for company (SUPPORTER) accounts
-INSERT INTO organization (company_name, unified_number, representative_name, representative_mobile)
+-- 1. Organizations for company (STARTUP_ORG / GOLD_ORG / DIAMOND_ORG) accounts
+INSERT INTO organization (company_name, unified_number, representative_name, representative_mobile, description_ar, website_url, products_summary_ar, show_in_directory)
 VALUES
-    ('شركة الأفق للحلول', '7001112223', 'ماجد الزهراني', '+966555678901'),
-    ('شركة الريادة لتجربة العميل', '7001234567', 'هند العنزي', '+966559876543'),
-    ('مجموعة الخليج للخدمات', '7002223334', 'سعود الشمري', '+966553334455')
-ON CONFLICT (unified_number) DO NOTHING;
+    ('شركة الأفق للحلول', '7001112223', 'ماجد الزهراني', '+966555678901',
+     'شركة تقنية ناشئة متخصصة في حلول خدمة العملاء الرقمية والمساعدات الذكية.',
+     'https://alofoq.sa', 'منصة تذاكر الدعم السحابية، روبوت المحادثة العربي', TRUE),
+    ('شركة الريادة لتجربة العميل', '7001234567', 'هند العنزي', '+966559876543',
+     'شركة استشارية رائدة في تصميم رحلات المستفيدين وقياس مؤشرات الجهد والرضا في القطاعين العام والخاص.',
+     'https://riyadah-cx.sa', 'لوحة قياس CES/NPS، استشارات حوكمة تجربة العميل، مختبر اختبار قابلية الاستخدام', TRUE),
+    ('مجموعة الخليج للخدمات', '7002223334', 'سعود الشمري', '+966553334455',
+     'مجموعة وطنية لتشغيل مراكز التواصل وتجربة المستفيدين على مستوى المملكة.',
+     'https://gulfservices.sa', 'تشغيل مراكز تجربة العملاء الموحدة، برامج الجودة والتأهيل', TRUE),
+    ('شركة مسار التحول الرقمي', '7003334445', 'خالد الدوسري', '+966554445566',
+     'شركة متخصصة في أتمتة رحلات المستفيدين وربط قنوات الخدمة.',
+     'https://masar-dx.sa', 'محرك رحلات المستفيدين الرقمي', TRUE)
+ON CONFLICT (unified_number) DO UPDATE
+SET
+    description_ar      = COALESCE(organization.description_ar, EXCLUDED.description_ar),
+    website_url         = COALESCE(organization.website_url, EXCLUDED.website_url),
+    products_summary_ar = COALESCE(organization.products_summary_ar, EXCLUDED.products_summary_ar),
+    show_in_directory   = TRUE;
 
 -- 2. Demo members: staff, individuals, companies, and applicants across all lifecycle statuses
 INSERT INTO member (
@@ -50,7 +64,8 @@ INSERT INTO member (
     national_id, birth_date, gender, email, phone, is_mobile_verified, password_hash,
     role, tier_id, status, account_type, organization_id,
     agreed_privacy, agreed_terms, newsletter_opt_in,
-    payment_reference, qr_token, points, joined_at, expires_at
+    payment_reference, qr_token, points, joined_at, expires_at,
+    linkedin_url, welcome_post_status, welcome_post_scheduled_for
 )
 SELECT
     v.membership_number, v.first_ar, v.last_ar, v.full_ar,
@@ -60,32 +75,43 @@ SELECT
     TRUE, TRUE, v.newsletter,
     v.pay_ref, v.qr_token, v.points,
     now() - make_interval(days => v.joined_days_ago),
-    now() + make_interval(days => v.expires_in_days)
+    now() + make_interval(days => v.expires_in_days),
+    v.linkedin_url, v.welcome_status,
+    CASE WHEN v.welcome_days IS NULL THEN NULL ELSE CURRENT_DATE + v.welcome_days END
 FROM (VALUES
-    -- membership_number, first_ar, last_ar, full_ar, first_en, last_en, full_en, national_id, birth_date, gender, email, phone, mobile_verified, role, tier_code, status, account_type, unified_number, newsletter, pay_ref, qr_token, points, joined_days_ago, expires_in_days
-    ('ATH-00000001', 'مشرف', 'عمليات أثر', 'مشرف عمليات أثر', 'Athar', 'Operations Staff', 'Athar Operations Staff', '1012345672', '1988-05-14', 'MALE', 'staff@athar.cx.sa', '+966500000001', TRUE, 'STAFF', 'AFFILIATE', 'ACTIVE', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-staff-001', 'qr-seed-staff-001', 0, 90, 275),
-    ('ATH-00001001', 'سارة', 'العتيبي', 'سارة محمد العتيبي', 'Sara', 'Al-Otaibi', 'Sara Al-Otaibi', '1023456781', '1994-09-21', 'FEMALE', 'member@athar.cx.sa', '+966551234567', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-001', 'qr-seed-member-001', 145, 30, 335),
-    ('ATH-00001002', 'نورة', 'الشهري', 'نورة سعد الشهري', 'Noura', 'Al-Shehri', 'Noura Al-Shehri', '1034567899', '1991-03-12', 'FEMALE', 'noura@athar.cx.sa', '+966552345678', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-002', 'qr-seed-member-002', 210, 60, 305),
-    ('ATH-00001003', 'فهد', 'الدوسري', 'فهد ناصر الدوسري', 'Fahad', 'Al-Dosari', 'Fahad Al-Dosari', '1045678909', '1990-11-02', 'MALE', 'fahad@athar.cx.sa', '+966553456789', TRUE, 'MEMBER', 'AMBASSADOR', 'PENDING_PAYMENT', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-member-003', 'qr-seed-member-003', 0, NULL, NULL),
-    ('ATH-00001004', 'ريم', 'الحربي', 'ريم خالد الحربي', 'Reem', 'Al-Harbi', 'Reem Al-Harbi', '1056789017', '1996-01-25', 'FEMALE', 'reem@athar.cx.sa', '+966554567890', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-004', 'qr-seed-member-004', 320, 120, 245),
-    ('ATH-00001005', 'ماجد', 'الزهراني', 'ماجد يوسف الزهراني', 'Majed', 'Al-Zahrani', 'Majed Al-Zahrani', '1067890127', '1987-06-17', 'MALE', 'majed@athar.cx.sa', '+966555678901', TRUE, 'MEMBER', 'SUPPORTER', 'ACTIVE', 'COMPANY', '7001112223', FALSE, 'seed-pay-member-005', 'qr-seed-member-005', 40, 45, 320),
-    ('ATH-00001006', 'لمى', 'السبيعي', 'لمى عبدالعزيز السبيعي', 'Lama', 'Al-Subaie', 'Lama Al-Subaie', '1078901236', '1992-08-30', 'FEMALE', 'lama@athar.cx.sa', '+966556789012', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-006', 'qr-seed-member-006', 275, 150, 215),
-    ('ATH-00001007', 'عبدالله', 'القحطاني', 'عبدالله فيصل القحطاني', 'Abdullah', 'Al-Qahtani', 'Abdullah Al-Qahtani', '1089012346', '1989-04-09', 'MALE', 'abdullah@athar.cx.sa', '+966557890123', TRUE, 'MEMBER', 'AMBASSADOR', 'GRACE_PERIOD', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-007', 'qr-seed-member-007', 120, 370, -5),
-    ('ATH-00001008', 'حصة', 'المطيري', 'حصة عبدالرحمن المطيري', 'Hessa', 'Al-Mutairi', 'Hessa Al-Mutairi', '1090123454', '1995-12-03', 'FEMALE', 'hessa@athar.cx.sa', '+966558901234', TRUE, 'MEMBER', 'AFFILIATE', 'EXPIRED', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-member-008', 'qr-seed-member-008', 60, 420, -55),
-    ('ATH-00001009', 'تركي', 'الغامدي', 'تركي بدر الغامدي', 'Turki', 'Al-Ghamdi', 'Turki Al-Ghamdi', '1101234563', '1993-02-19', 'MALE', 'turki@athar.cx.sa', '+966559012345', TRUE, 'MEMBER', 'AFFILIATE', 'SUSPENDED', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-member-009', 'qr-seed-member-009', 25, 200, 165),
-    ('ATH-00001010', 'هند', 'العنزي', 'هند صالح العنزي', 'Hind', 'Al-Anazi', 'Hind Al-Anazi', '1112345671', '1985-10-08', 'FEMALE', 'company.demo@athar.cx.sa', '+966552223344', TRUE, 'MEMBER', 'SUPPORTER', 'ACTIVE', 'COMPANY', '7001234567', TRUE, 'seed-pay-corp-010', 'qr-seed-corp-010', 90, 20, 345),
-    ('ATH-00001011', 'سعود', 'الشمري', 'سعود محمد الشمري', 'Saud', 'Al-Shammari', 'Saud Al-Shammari', '1123456780', '1984-07-22', 'MALE', 'company.pending@athar.cx.sa', '+966553334455', TRUE, 'MEMBER', 'SUPPORTER', 'PENDING_PAYMENT', 'COMPANY', '7002223334', FALSE, 'seed-pay-corp-011', 'qr-seed-corp-011', 0, NULL, NULL),
-    ('ATH-00001012', 'خالد', 'الدوسري', 'خالد عمر الدوسري', 'Khaled', 'Al-Dosari', 'Khaled Al-Dosari', '1134567898', '1993-07-08', 'MALE', 'applicant.review@athar.cx.sa', '+966554445566', FALSE, 'MEMBER', 'AFFILIATE', 'PENDING_REVIEW', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-rev-012', 'qr-seed-rev-012', 0, NULL, NULL),
-    ('ATH-00001013', 'مها', 'البقمي', 'مها أحمد البقمي', 'Maha', 'Al-Buqami', 'Maha Al-Buqami', '1145678908', '1998-05-11', 'FEMALE', 'applicant.review2@athar.cx.sa', '+966555556677', FALSE, 'MEMBER', 'AFFILIATE', 'PENDING_REVIEW', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-rev-013', 'qr-seed-rev-013', 0, NULL, NULL)
+    -- membership_number, first_ar, last_ar, full_ar, first_en, last_en, full_en, national_id, birth_date, gender, email, phone, mobile_verified, role, tier_code, status, account_type, unified_number, newsletter, pay_ref, qr_token, points, joined_days_ago, expires_in_days, linkedin_url, welcome_status, welcome_days
+    ('ATH-00000001', 'مشرف', 'عمليات أثر', 'مشرف عمليات أثر', 'Athar', 'Operations Staff', 'Athar Operations Staff', '1012345672', '1988-05-14', 'MALE', 'staff@athar.cx.sa', '+966500000001', TRUE, 'STAFF', 'AFFILIATE', 'ACTIVE', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-staff-001', 'qr-seed-staff-001', 0, 90, 275, NULL, 'NOT_APPLICABLE', NULL),
+    ('ATH-00001001', 'سارة', 'العتيبي', 'سارة محمد العتيبي', 'Sara', 'Al-Otaibi', 'Sara Al-Otaibi', '1023456781', '1994-09-21', 'FEMALE', 'member@athar.cx.sa', '+966551234567', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-001', 'qr-seed-member-001', 145, 30, 335, 'https://www.linkedin.com/in/sara-alotaibi-cx', 'PUBLISHED', -15),
+    ('ATH-00001002', 'نورة', 'الشهري', 'نورة سعد الشهري', 'Noura', 'Al-Shehri', 'Noura Al-Shehri', '1034567899', '1991-03-12', 'FEMALE', 'noura@athar.cx.sa', '+966552345678', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-002', 'qr-seed-member-002', 210, 60, 305, 'https://www.linkedin.com/in/noura-alshehri-cx', 'SCHEDULED', 4),
+    ('ATH-00001003', 'فهد', 'الدوسري', 'فهد ناصر الدوسري', 'Fahad', 'Al-Dosari', 'Fahad Al-Dosari', '1045678909', '1990-11-02', 'MALE', 'fahad@athar.cx.sa', '+966553456789', TRUE, 'MEMBER', 'AMBASSADOR', 'PENDING_PAYMENT', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-member-003', 'qr-seed-member-003', 0, NULL, NULL, 'https://www.linkedin.com/in/fahad-aldosari-cx', 'SCHEDULED', 7),
+    ('ATH-00001004', 'ريم', 'الحربي', 'ريم خالد الحربي', 'Reem', 'Al-Harbi', 'Reem Al-Harbi', '1056789017', '1996-01-25', 'FEMALE', 'reem@athar.cx.sa', '+966554567890', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-004', 'qr-seed-member-004', 320, 120, 245, 'https://www.linkedin.com/in/reem-alharbi-cx', 'PUBLISHED', -30),
+    ('ATH-00001005', 'ماجد', 'الزهراني', 'ماجد يوسف الزهراني', 'Majed', 'Al-Zahrani', 'Majed Al-Zahrani', '1067890127', '1987-06-17', 'MALE', 'majed@athar.cx.sa', '+966555678901', TRUE, 'MEMBER', 'STARTUP_ORG', 'ACTIVE', 'COMPANY', '7001112223', FALSE, 'seed-pay-member-005', 'qr-seed-member-005', 40, 45, 320, NULL, 'NOT_APPLICABLE', NULL),
+    ('ATH-00001006', 'لمى', 'السبيعي', 'لمى عبدالعزيز السبيعي', 'Lama', 'Al-Subaie', 'Lama Al-Subaie', '1078901236', '1992-08-30', 'FEMALE', 'lama@athar.cx.sa', '+966556789012', TRUE, 'MEMBER', 'AMBASSADOR', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-006', 'qr-seed-member-006', 275, 150, 215, 'https://www.linkedin.com/in/lama-alsubaie-cx', 'PUBLISHED', -20),
+    ('ATH-00001007', 'عبدالله', 'القحطاني', 'عبدالله فيصل القحطاني', 'Abdullah', 'Al-Qahtani', 'Abdullah Al-Qahtani', '1089012346', '1989-04-09', 'MALE', 'abdullah@athar.cx.sa', '+966557890123', TRUE, 'MEMBER', 'AMBASSADOR', 'GRACE_PERIOD', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-member-007', 'qr-seed-member-007', 120, 370, -5, 'https://www.linkedin.com/in/abdullah-alqahtani-cx', 'PUBLISHED', -350),
+    ('ATH-00001008', 'حصة', 'المطيري', 'حصة عبدالرحمن المطيري', 'Hessa', 'Al-Mutairi', 'Hessa Al-Mutairi', '1090123454', '1995-12-03', 'FEMALE', 'hessa@athar.cx.sa', '+966558901234', TRUE, 'MEMBER', 'AFFILIATE', 'EXPIRED', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-member-008', 'qr-seed-member-008', 60, 420, -55, NULL, 'NOT_APPLICABLE', NULL),
+    ('ATH-00001009', 'تركي', 'الغامدي', 'تركي بدر الغامدي', 'Turki', 'Al-Ghamdi', 'Turki Al-Ghamdi', '1101234563', '1993-02-19', 'MALE', 'turki@athar.cx.sa', '+966559012345', TRUE, 'MEMBER', 'AFFILIATE', 'ACTIVE', 'INDIVIDUAL', NULL, FALSE, 'seed-pay-member-009', 'qr-seed-member-009', 25, 200, 165, NULL, 'NOT_APPLICABLE', NULL),
+    ('ATH-00001010', 'هند', 'العنزي', 'هند صالح العنزي', 'Hind', 'Al-Anazi', 'Hind Al-Anazi', '1112345671', '1985-10-08', 'FEMALE', 'company.demo@athar.cx.sa', '+966552223344', TRUE, 'MEMBER', 'GOLD_ORG', 'ACTIVE', 'COMPANY', '7001234567', TRUE, 'seed-pay-corp-010', 'qr-seed-corp-010', 90, 20, 345, NULL, 'NOT_APPLICABLE', NULL),
+    ('ATH-00001011', 'سعود', 'الشمري', 'سعود محمد الشمري', 'Saud', 'Al-Shammari', 'Saud Al-Shammari', '1123456780', '1984-07-22', 'MALE', 'company.pending@athar.cx.sa', '+966553334455', TRUE, 'MEMBER', 'DIAMOND_ORG', 'PENDING_PAYMENT', 'COMPANY', '7002223334', FALSE, 'seed-pay-corp-011', 'qr-seed-corp-011', 0, NULL, NULL, NULL, 'NOT_APPLICABLE', NULL),
+    ('ATH-00001012', 'خالد', 'الدوسري', 'خالد عمر الدوسري', 'Khaled', 'Al-Dosari', 'Khaled Al-Dosari', '1134567898', '1993-07-08', 'MALE', 'applicant.review@athar.cx.sa', '+966554445566', FALSE, 'MEMBER', 'STARTUP_ORG', 'PENDING_REVIEW', 'COMPANY', '7003334445', FALSE, 'seed-pay-rev-012', 'qr-seed-rev-012', 0, NULL, NULL, NULL, 'NOT_APPLICABLE', NULL),
+    ('ATH-00001013', 'مها', 'البقمي', 'مها أحمد البقمي', 'Maha', 'Al-Buqami', 'Maha Al-Buqami', '1145678908', '1998-05-11', 'FEMALE', 'applicant.review2@athar.cx.sa', '+966555556677', FALSE, 'MEMBER', 'AFFILIATE', 'ACTIVE', 'INDIVIDUAL', NULL, TRUE, 'seed-pay-rev-013', 'qr-seed-rev-013', 10, 5, 360, NULL, 'NOT_APPLICABLE', NULL)
 ) AS v(
     membership_number, first_ar, last_ar, full_ar, first_en, last_en, full_en,
     national_id, birth_date, gender, email, phone, mobile_verified,
     role, tier_code, status, account_type, unified_number, newsletter,
-    pay_ref, qr_token, points, joined_days_ago, expires_in_days
+    pay_ref, qr_token, points, joined_days_ago, expires_in_days,
+    linkedin_url, welcome_status, welcome_days
 )
 JOIN membership_tier t ON t.code = v.tier_code
 LEFT JOIN organization o ON o.unified_number = v.unified_number
 ON CONFLICT (email) DO NOTHING;
+
+-- 2b. Seed one pending corporate bank transfer for staff reconciliation demo
+INSERT INTO payment (member_id, purpose, payment_method, amount_halalas, currency, reference, status, bank_transfer_reference, bank_transfer_note)
+SELECT m.id, 'JOIN', 'BANK_TRANSFER', t.annual_fee_halalas, 'SAR', 'seed-bank-001', 'INITIATED', 'SA-TRF-2026-8841', 'تحويل بنكي عبر مصرف الراجحي لعضوية المنشآت الماسية'
+FROM member m
+JOIN membership_tier t ON t.id = m.tier_id
+WHERE m.email = 'company.pending@athar.cx.sa'
+ON CONFLICT (reference) DO NOTHING;
 
 -- 3. Badges
 INSERT INTO member_badge (member_id, badge)

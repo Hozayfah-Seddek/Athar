@@ -17,7 +17,7 @@ import java.util.UUID;
 @NoArgsConstructor
 public class Payment {
 
-    public enum Purpose { JOIN, RENEW }
+    public enum Purpose { JOIN, RENEW, UPGRADE }
 
     public enum PaymentMethod { TAP_GATEWAY, BANK_TRANSFER }
 
@@ -42,6 +42,14 @@ public class Payment {
     private String reference;
     private String tapChargeId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "target_tier_id")
+    private MembershipTier targetTier;
+
+    private String bankTransferReference;
+    private String bankTransferNote;
+    private long requestOrder;
+
     @Enumerated(EnumType.STRING)
     private Status status = Status.INITIATED;
 
@@ -61,15 +69,31 @@ public class Payment {
         if (reference == null || reference.isBlank()) {
             throw new IllegalArgumentException("Payment reference must not be blank");
         }
+        Member owner = Objects.requireNonNull(member, "member");
         Payment p = new Payment();
-        p.setMember(Objects.requireNonNull(member, "member"));
+        p.setMember(owner);
         p.setPurpose(Objects.requireNonNull(purpose, "purpose"));
         p.setPaymentMethod(PaymentMethod.TAP_GATEWAY);
         p.setAmountHalalas(amountHalalas);
         p.setCurrency("SAR");
         p.setReference(reference);
+        p.setRequestOrder(owner.nextPaymentOrder());
         p.setStatus(Status.INITIATED);
         p.setUpdatedAt(Instant.now());
+        return p;
+    }
+
+    public static Payment createBankTransfer(Member member, Purpose purpose, int amountHalalas,
+                                             String reference, String bankTransferReference,
+                                             String bankTransferNote, MembershipTier targetTier) {
+        if (bankTransferReference == null || bankTransferReference.isBlank()) {
+            throw new IllegalArgumentException("Bank transfer reference must not be blank");
+        }
+        Payment p = create(member, purpose, amountHalalas, reference);
+        p.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
+        p.setBankTransferReference(bankTransferReference.strip());
+        p.setBankTransferNote(bankTransferNote == null || bankTransferNote.isBlank() ? null : bankTransferNote.strip());
+        p.setTargetTier(targetTier);
         return p;
     }
 

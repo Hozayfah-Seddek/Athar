@@ -45,13 +45,40 @@ const DEFAULT_TIERS: Tier[] = [
     audience: 'INDIVIDUAL',
   },
   {
-    id: '00000000-0000-0000-0000-000000000003',
-    code: 'SUPPORTER',
-    nameAr: 'داعم',
-    nameEn: 'Supporter',
-    annualFeeHalalas: 10000000,
+    id: '00000000-0000-0000-0000-000000000004',
+    code: 'STARTUP_ORG',
+    nameAr: 'المنشآت الناشئة',
+    nameEn: 'Startup Organization',
+    annualFeeHalalas: 1500000,
+    durationMonths: 12,
     benefitsAr:
-      'بطاقة عضوية الداعم، المشاركة في أنشطة الجمعية وفعالياتها، خصومات وعروض من شركاء الجمعية، ترحيب رسمي على وسائل التواصل الاجتماعي والبريد الإلكتروني وبوابة الجمعية، الحق في حضور الجمعية العمومية والتصويت فيها',
+      'بطاقة عضوية المنشأة، الإدراج في دليل المنشآت، الترحيب عبر وسائل التواصل الاجتماعي والبريد الإلكتروني، صفحة تعريفية بالجهة على الموقع، درع العضوية',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+    audience: 'COMPANY',
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000005',
+    code: 'GOLD_ORG',
+    nameAr: 'المنشآت الذهبية',
+    nameEn: 'Gold Organization',
+    annualFeeHalalas: 5000000,
+    durationMonths: 12,
+    benefitsAr:
+      'بطاقة عضوية المنشأة، الإدراج في دليل المنشآت، الترحيب عبر وسائل التواصل الاجتماعي والبريد الإلكتروني، صفحة تعريفية بالجهة على الموقع، درع العضوية، صفحة لمنتجات الجهة، أولوية في رعاية الفعاليات',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+    audience: 'COMPANY',
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000006',
+    code: 'DIAMOND_ORG',
+    nameAr: 'المنشآت الماسية',
+    nameEn: 'Diamond Organization',
+    annualFeeHalalas: 10000000,
+    durationMonths: 12,
+    benefitsAr:
+      'بطاقة عضوية المنشأة، الإدراج في دليل المنشآت، الترحيب عبر وسائل التواصل الاجتماعي والبريد الإلكتروني، صفحة تعريفية بالجهة على الموقع، درع العضوية، صفحة لمنتجات الجهة، شراكة وأولوية استراتيجية في رعاية الفعاليات',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
     audience: 'COMPANY',
@@ -557,6 +584,53 @@ export function isValidSaudiNationalId(raw: string): boolean {
                     <span aria-hidden="true">✕</span> أدخل رقم جوال سعودي صحيحاً للممثل.
                   </div>
                 </div>
+
+                <div>
+                  <label for="reg-org-website" class="block text-sm font-semibold text-slate-800">
+                    الموقع الإلكتروني للجهة (اختياري)
+                  </label>
+                  <input
+                    id="reg-org-website"
+                    name="websiteUrl"
+                    type="url"
+                    dir="ltr"
+                    maxlength="255"
+                    placeholder="https://company.sa"
+                    [value]="companyWebsiteUrl()"
+                    (input)="companyWebsiteUrl.set($any($event.target).value)"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label for="reg-org-desc" class="block text-sm font-semibold text-slate-800">
+                    نبذة عن الجهة لدليل المنشآت (اختياري)
+                  </label>
+                  <input
+                    id="reg-org-desc"
+                    name="descriptionAr"
+                    type="text"
+                    maxlength="1000"
+                    [value]="companyDescriptionAr()"
+                    (input)="companyDescriptionAr.set($any($event.target).value)"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                  />
+                </div>
+
+                <div class="sm:col-span-2">
+                  <label for="reg-org-products" class="block text-sm font-semibold text-slate-800">
+                    ملخص منتجات وخدمات الجهة (اختياري — للذهبية والماسية)
+                  </label>
+                  <input
+                    id="reg-org-products"
+                    name="productsSummaryAr"
+                    type="text"
+                    maxlength="1000"
+                    [value]="companyProductsSummaryAr()"
+                    (input)="companyProductsSummaryAr.set($any($event.target).value)"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                  />
+                </div>
               </div>
             </fieldset>
           }
@@ -785,6 +859,49 @@ export function isValidSaudiNationalId(raw: string): boolean {
             }
           </fieldset>
 
+          <!-- Ambassador required LinkedIn & photo fields (Q6) -->
+          @if (selectedTier() === 'AMBASSADOR') {
+            <fieldset class="space-y-4 rounded-xl border border-[#323A89]/25 bg-[#323A89]/5 p-4">
+              <legend class="px-1 text-sm font-bold text-[#323A89]">متطلبات عضوية السفير (ترحيب القنوات)</legend>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label for="reg-linkedin-url" class="block text-sm font-semibold text-slate-800">
+                    رابط حساب LinkedIn <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="reg-linkedin-url"
+                    name="linkedinUrl"
+                    type="url"
+                    dir="ltr"
+                    required
+                    maxlength="255"
+                    placeholder="https://www.linkedin.com/in/username"
+                    [value]="linkedinUrl()"
+                    (input)="linkedinUrl.set($any($event.target).value)"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label for="reg-photo" class="block text-sm font-semibold text-slate-800">
+                    الصورة الشخصية لبطاقة الترحيب (اختياري)
+                  </label>
+                  <input
+                    id="reg-photo"
+                    type="file"
+                    accept="image/*"
+                    (change)="onPhotoSelected($event)"
+                    class="mt-1 block w-full text-xs text-slate-700 file:me-3 file:rounded-lg file:border-0 file:bg-[#323A89] file:px-3 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#252c6d]"
+                  />
+                  @if (photoSelectionPending()) {
+                    <p class="mt-1 text-xs font-medium text-slate-600">جارٍ قراءة الصورة…</p>
+                  } @else if (photoUrl()) {
+                    <p class="mt-1 text-xs font-semibold text-emerald-700">✓ تم إرفاق الصورة الشخصية</p>
+                  }
+                </div>
+              </div>
+            </fieldset>
+          }
+
           <!-- Applicant & Order Review Summary -->
           <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div class="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -822,16 +939,21 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 <dd class="font-mono text-slate-900" dir="ltr">{{ phone() }}</dd>
               </div>
               <div class="sm:col-span-2">
-                <dt class="text-slate-500">الرسوم السنوية</dt>
+                <dt class="text-slate-500">الرسوم المستحقة</dt>
                 <dd class="font-bold text-emerald-800">
                   @if (selectedTierObj(); as tier) {
                     @if (tier.annualFeeHalalas === 0) {
-                      مجاناً (تُفعّل بعد مراجعة وقبول الطلب)
+                      مجاناً
                     } @else {
-                      <span class="inline-flex items-center gap-1 tabular-nums">
-                        <span dir="ltr">{{ tier.annualFeeHalalas / 100 }}</span>
+                      <span class="inline-flex flex-wrap items-center gap-1.5 tabular-nums">
+                        <span dir="ltr">{{ (tier.proratedFeeHalalas ?? tier.annualFeeHalalas) / 100 }}</span>
                         <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
-                        <span>(تُدفع بعد مراجعة وقبول الطلب)</span>
+                        @if (tier.proratedFeeHalalas && tier.proratedFeeHalalas < tier.annualFeeHalalas) {
+                          <span class="text-xs font-medium text-slate-600">
+                            (محتسبة نسبياً حتى نهاية السنة المالية بدلاً من {{ tier.annualFeeHalalas / 100 }} ر.س)
+                          </span>
+                        }
+                        <span>— {{ accountType() === 'COMPANY' ? 'تُدفع إلكترونياً أو بالتحويل البنكي بعد المراجعة' : 'تفعيل فوري بعد السداد الإلكتروني' }}</span>
                       </span>
                     }
                   } @else {
@@ -853,13 +975,15 @@ export function isValidSaudiNationalId(raw: string): boolean {
             </button>
             <button
               type="submit"
-              [disabled]="submitting() || !selectedTierObj()"
+              [disabled]="submitting() || photoSelectionPending() || !selectedTierObj()"
               class="flex-1 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
             >
               @if (submitting()) {
                 جاري إرسال الطلب...
+              } @else if (accountType() === 'COMPANY') {
+                إرسال طلب المنشأة للمراجعة
               } @else {
-                إرسال طلب العضوية للمراجعة
+                تأكيد التسجيل والسداد الفوري
               }
             </button>
           </div>
@@ -1082,6 +1206,13 @@ export class RegistrationWizardComponent implements OnInit {
   protected readonly unifiedNumber = signal('');
   protected readonly representativeName = signal('');
   protected readonly representativeMobile = signal('');
+  protected readonly companyDescriptionAr = signal('');
+  protected readonly companyWebsiteUrl = signal('');
+  protected readonly companyProductsSummaryAr = signal('');
+  protected readonly linkedinUrl = signal('');
+  protected readonly photoUrl = signal('');
+  protected readonly photoSelectionPending = signal(false);
+  private activePhotoReader: FileReader | null = null;
 
   protected readonly pwMinLen = computed(() => this.password().length >= 8);
   protected readonly pwHasUpper = computed(() => /[A-Z]/.test(this.password()));
@@ -1176,7 +1307,7 @@ export class RegistrationWizardComponent implements OnInit {
     const isCompany = preset === 'COMPANY_SUPPORTER';
     const tierCode =
       preset === 'COMPANY_SUPPORTER'
-        ? 'SUPPORTER'
+        ? 'GOLD_ORG'
         : preset === 'INDIVIDUAL_AFFILIATE'
           ? 'AFFILIATE'
           : 'AMBASSADOR';
@@ -1209,11 +1340,19 @@ export class RegistrationWizardComponent implements OnInit {
       this.unifiedNumber.set(`700${Math.floor(1000000 + Math.random() * 8999999)}`);
       this.representativeName.set('فيصل الراجحي');
       this.representativeMobile.set('0554321987');
+      this.companyDescriptionAr.set('شركة متخصصة في ابتكار تجارب العملاء الرقمية.');
+      this.companyWebsiteUrl.set('https://athar-partner.sa');
+      this.companyProductsSummaryAr.set('حلول قياس رحلة العميل واستشارات التميز');
+      this.linkedinUrl.set('');
     } else {
       this.companyName.set('');
       this.unifiedNumber.set('');
       this.representativeName.set('');
       this.representativeMobile.set('');
+      this.companyDescriptionAr.set('');
+      this.companyWebsiteUrl.set('');
+      this.companyProductsSummaryAr.set('');
+      this.linkedinUrl.set(tierCode === 'AMBASSADOR' ? 'https://www.linkedin.com/in/sultan-alghamdi-cx' : '');
     }
   }
 
@@ -1380,13 +1519,69 @@ export class RegistrationWizardComponent implements OnInit {
     });
   }
 
+  protected onPhotoSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement | null;
+    const file = inputEl?.files?.[0];
+    this.invalidateActivePhotoReader();
+    this.photoUrl.set('');
+    this.errorMsg.set(null);
+    if (!file) {
+      this.photoSelectionPending.set(false);
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      this.photoSelectionPending.set(false);
+      this.errorMsg.set('يرجى اختيار ملف صورة صالح (PNG أو JPG أو WebP).');
+      if (inputEl) inputEl.value = '';
+      return;
+    }
+    this.photoSelectionPending.set(true);
+    const reader = new FileReader();
+    this.activePhotoReader = reader;
+    reader.onload = () => {
+      if (reader !== this.activePhotoReader) return;
+      this.activePhotoReader = null;
+      this.photoSelectionPending.set(false);
+      if (typeof reader.result !== 'string' || reader.result.length > 650_000) {
+        this.photoUrl.set('');
+        this.errorMsg.set('حجم الصورة يتجاوز الحد المسموح؛ يرجى اختيار صورة أصغر.');
+        if (inputEl) inputEl.value = '';
+        return;
+      }
+      this.photoUrl.set(reader.result);
+    };
+    reader.onerror = () => {
+      if (reader !== this.activePhotoReader) return;
+      this.activePhotoReader = null;
+      this.photoSelectionPending.set(false);
+      this.photoUrl.set('');
+      this.errorMsg.set('تعذر قراءة ملف الصورة. يرجى المحاولة مرة أخرى.');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  private invalidateActivePhotoReader(): void {
+    if (this.activePhotoReader) {
+      this.activePhotoReader.onload = null;
+      this.activePhotoReader.onerror = null;
+      this.activePhotoReader.abort();
+      this.activePhotoReader = null;
+    }
+  }
+
   protected async submitRegistration(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.submitting()) return;
+    if (this.submitting() || this.photoSelectionPending()) return;
 
     const tierSnapshot = this.selectedTierObj();
     if (!tierSnapshot) {
       this.errorMsg.set('لا توجد فئة عضوية متاحة للتسجيل حالياً.');
+      return;
+    }
+
+    const linkedin = this.linkedinUrl().trim();
+    if (tierSnapshot.code === 'AMBASSADOR' && !/^https?:\/\/([a-z0-9-]+\.)?linkedin\.com\/.+$/i.test(linkedin)) {
+      this.errorMsg.set('يرجى إدخال رابط حساب LinkedIn صحيح (يبدأ بـ https://www.linkedin.com/...) لإتمام عضوية السفير.');
       return;
     }
 
@@ -1413,9 +1608,14 @@ export class RegistrationWizardComponent implements OnInit {
               unifiedNumber: this.unifiedNumber().trim(),
               representativeName: this.representativeName().trim(),
               representativeMobile: this.representativeMobile().trim(),
+              ...(this.companyDescriptionAr().trim() ? { descriptionAr: this.companyDescriptionAr().trim() } : {}),
+              ...(this.companyWebsiteUrl().trim() ? { websiteUrl: this.companyWebsiteUrl().trim() } : {}),
+              ...(this.companyProductsSummaryAr().trim() ? { productsSummaryAr: this.companyProductsSummaryAr().trim() } : {}),
             }
           : undefined,
       tierCode: tierSnapshot.code,
+      ...(tierSnapshot.code === 'AMBASSADOR' && linkedin ? { linkedinUrl: linkedin } : {}),
+      ...(tierSnapshot.code === 'AMBASSADOR' && this.photoUrl() ? { photoUrl: this.photoUrl() } : {}),
     };
 
     this.errorMsg.set(null);

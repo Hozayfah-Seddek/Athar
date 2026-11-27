@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { CxDomain } from '../../core/models/athar.models';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -72,17 +73,32 @@ import { AuthService } from '../../core/services/auth.service';
           </div>
 
           <div>
-            <label for="dir-specs" class="block text-sm font-semibold text-slate-800">التخصصات</label>
+            <label for="dir-specs" class="block text-sm font-semibold text-slate-800">المجالات والتخصصات</label>
             <span id="dir-specs-hint" class="mb-1 block text-xs text-slate-500">
-              افصل بين التخصصات بفاصلة «،» (بحد أقصى 10 تخصصات)، مثال: تصميم رحلة العميل، قياس رضا العملاء
+              اختر من مجالات الجمعية المعتمدة أو أضف تخصصات مفصولة بفاصلة «،» (بحد أقصى 10 تخصصات)
             </span>
+            @if (domains().length > 0) {
+              <div class="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="مجالات الجمعية المعتمدة">
+                @for (d of domains(); track d.id) {
+                  <button
+                    type="button"
+                    (click)="toggleDomain(d.nameAr)"
+                    [disabled]="saving()"
+                    class="rounded-full border px-3 py-1 text-xs font-semibold transition"
+                    [class]="hasSpecialty(d.nameAr) ? 'border-[#323A89] bg-[#323A89] text-white' : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-[#323A89]'"
+                  >
+                    {{ hasSpecialty(d.nameAr) ? '✓ ' : '+ ' }}{{ d.nameAr }}
+                  </button>
+                }
+              </div>
+            }
             <input
               id="dir-specs"
               name="specialties"
               type="text"
               aria-describedby="dir-specs-hint"
               [value]="specialtiesText()"
-              (input)="specialtiesText.set($any($event.target).value)"
+              (input)="onSpecialtiesInput($any($event.target).value)"
               [disabled]="saving()"
               class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 disabled:bg-slate-100 disabled:opacity-60"
             />
@@ -140,7 +156,9 @@ export class ProfileEditorComponent implements OnInit {
   private readonly auth = inject(AuthService);
 
   protected readonly bioAr = signal('');
+  protected readonly specialties = signal<string[]>([]);
   protected readonly specialtiesText = signal('');
+  protected readonly domains = signal<CxDomain[]>([]);
   protected readonly showInDirectory = signal(false);
   protected readonly speakerAvailable = signal(false);
 
@@ -152,6 +170,60 @@ export class ProfileEditorComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadProfile();
+    void firstValueFrom(this.api.getPublicDomains())
+      .then((list) => this.domains.set(list))
+      .catch(() => this.domains.set([]));
+  }
+
+  protected hasSpecialty(name: string): boolean {
+    return this.specialties().includes(name);
+  }
+
+  protected toggleDomain(name: string): void {
+    const current = this.specialties();
+    const next = current.includes(name)
+      ? current.filter((s) => s !== name)
+      : [...current, name].slice(0, 10);
+    this.specialties.set(next);
+    this.specialtiesText.set(next.join('، '));
+  }
+
+  protected onSpecialtiesInput(value: string): void {
+    this.specialtiesText.set(value);
+    this.specialties.set(this.parseSpecialtiesInput(value));
+  }
+
+  private parseSpecialtiesInput(raw: string): string[] {
+    const known = this.domains()
+      .map((d) => d.nameAr.trim())
+      .filter((name) => name.length > 0)
+      .sort((a, b) => b.length - a.length);
+    const result: string[] = [];
+    let i = 0;
+    while (i < raw.length) {
+      while (i < raw.length && (raw[i] === '،' || raw[i] === ',' || /\s/.test(raw[i]))) {
+        i++;
+      }
+      if (i >= raw.length) break;
+      const matched = known.find((name) => {
+        if (!raw.startsWith(name, i)) return false;
+        const rest = raw.slice(i + name.length);
+        return rest.length === 0 || /^\s*(?:[،,]|$)/.test(rest);
+      });
+      if (matched) {
+        result.push(matched);
+        i += matched.length;
+      } else {
+        let end = i;
+        while (end < raw.length && raw[end] !== '،' && raw[end] !== ',') {
+          end++;
+        }
+        const token = raw.slice(i, end).trim();
+        if (token) result.push(token);
+        i = end;
+      }
+    }
+    return result;
   }
 
   protected async loadProfile(): Promise<void> {
@@ -162,8 +234,10 @@ export class ProfileEditorComponent implements OnInit {
     this.notice.set(null);
     try {
       const p = await firstValueFrom(this.api.getMemberProfile());
+      const loadedSpecs = [...(p.specialties ?? [])];
       this.bioAr.set(p.bioAr ?? '');
-      this.specialtiesText.set((p.specialties ?? []).join('، '));
+      this.specialties.set(loadedSpecs);
+      this.specialtiesText.set(loadedSpecs.join('، '));
       this.showInDirectory.set(p.showInDirectory);
       this.speakerAvailable.set(p.speakerAvailable);
       this.loaded.set(true);
@@ -177,11 +251,7 @@ export class ProfileEditorComponent implements OnInit {
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     if (!this.loaded() || this.saving()) return;
-    const specialties = this.specialtiesText()
-      .split(/[،,]+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0)
-      .slice(0, 10);
+    const specialties = this.specialties().slice(0, 10);
     const payload = {
       bioAr: this.bioAr().trim(),
       specialties,
@@ -195,8 +265,10 @@ export class ProfileEditorComponent implements OnInit {
     try {
       await this.auth.ensureCsrf();
       const updated = await firstValueFrom(this.api.updateMemberProfile(payload));
+      const savedSpecs = [...(updated.specialties ?? [])];
       this.bioAr.set(updated.bioAr ?? '');
-      this.specialtiesText.set((updated.specialties ?? []).join('، '));
+      this.specialties.set(savedSpecs);
+      this.specialtiesText.set(savedSpecs.join('، '));
       this.showInDirectory.set(updated.showInDirectory);
       this.speakerAvailable.set(updated.speakerAvailable);
       this.notice.set('تم حفظ ملفك وتفضيلات الظهور بنجاح.');

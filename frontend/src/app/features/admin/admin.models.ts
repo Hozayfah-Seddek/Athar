@@ -66,6 +66,9 @@ export interface ApplicationRow {
   tierNameAr: string;
   points: number;
   expiresAt: string | null;
+  accountType?: AccountType;
+  welcomePostStatus?: 'NOT_APPLICABLE' | 'SCHEDULED' | 'PUBLISHED';
+  welcomePostScheduledFor?: string | null;
 }
 
 /**
@@ -83,6 +86,7 @@ export interface AdminTier {
   nameAr: string;
   nameEn: string;
   annualFeeHalalas: number;
+  durationMonths: number;
   benefitsAr: string | null;
   status: TierStatus;
   visibility: TierVisibility;
@@ -93,6 +97,7 @@ export interface TierUpdate {
   nameAr: string;
   nameEn: string;
   annualFeeHalalas: number;
+  durationMonths: number;
   benefitsAr: string | null;
   status: TierStatus;
   visibility: TierVisibility;
@@ -104,7 +109,16 @@ export interface TierCreate {
   nameAr: string;
   nameEn: string;
   annualFeeHalalas: number;
+  durationMonths: number;
   audience: AccountType;
+}
+
+export interface CxDomainInput {
+  nameAr: string;
+  nameEn: string | null;
+  category: string;
+  active: boolean;
+  sortOrder: number;
 }
 
 export interface AdminActivity {

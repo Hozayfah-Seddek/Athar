@@ -24,8 +24,9 @@ export const MATRIX_FEATURES: { label: string; pattern: RegExp }[] = [
   { label: 'فعاليات حصرية', pattern: /حصري/ },
   { label: 'خصومات وعروض من شركاء الجمعية', pattern: /خصوم|عروض/ },
   { label: 'ترحيب في قنوات التواصل الاجتماعي وبوابة الجمعية', pattern: /ترحيب/ },
-  { label: 'حضور الجمعية العمومية', pattern: /الجمعية العمومية/ },
-  { label: 'حق التصويت', pattern: /تصويت/ },
+  { label: 'الإدراج في دليل المنشآت وصفحة تعريفية للجهة', pattern: /دليل المنشآت|تعريفية/ },
+  { label: 'درع العضوية', pattern: /درع/ },
+  { label: 'صفحة لمنتجات الجهة وأولوية رعاية الفعاليات', pattern: /منتجات|رعاية/ },
 ];
 
 /** Particles that open an exclusion clause ("ولا تشمل العضوية خصومات"). */

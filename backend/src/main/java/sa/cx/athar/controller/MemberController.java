@@ -6,21 +6,31 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import sa.cx.athar.dto.BankTransferPaymentDTO;
+import sa.cx.athar.dto.BankTransferRequestDTO;
 import sa.cx.athar.dto.CESScoreDTO;
 import sa.cx.athar.dto.MemberDashboardDTO;
 import sa.cx.athar.dto.MemberProfileDTO;
 import sa.cx.athar.dto.MemberTicketDTO;
+import sa.cx.athar.dto.PartnerOfferDTO;
 import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.dto.TicketMessageDTO;
+import sa.cx.athar.dto.UpgradeOptionDTO;
+import sa.cx.athar.dto.UpgradeRequestDTO;
 import sa.cx.athar.model.Activity;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MemberProfile;
+import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.model.Payment;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.model.SupportTicketMessage;
 import sa.cx.athar.repository.ActivityAttendanceRepository;
 import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
+import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.PartnerOfferRepository;
+import sa.cx.athar.repository.PaymentRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.CesService;
@@ -42,6 +52,9 @@ public class MemberController {
 
     private final MemberRepository members;
     private final MemberProfileRepository profiles;
+    private final MembershipTierRepository tiers;
+    private final PartnerOfferRepository offers;
+    private final PaymentRepository payments;
     private final ActivityAttendanceRepository attendance;
     private final CESEvaluationRepository cesEvaluations;
     private final MembershipService membership;
@@ -59,7 +72,32 @@ public class MemberController {
         long workshopsAttended = attendance.countByMemberIdAndActivityType(memberId, Activity.Type.WORKSHOP);
         long volunteerCount = attendance.countByMemberIdAndActivityType(memberId, Activity.Type.VOLUNTEER);
         long cesResponses = cesEvaluations.countByMemberId(memberId);
-        return MemberDashboardDTO.of(m, eventsAttended, workshopsAttended, volunteerCount, cesResponses);
+        String pendingBankRef = payments
+                .findFirstByMemberIdAndPaymentMethodAndStatusOrderByCreatedAtDesc(
+                        memberId, Payment.PaymentMethod.BANK_TRANSFER, Payment.Status.INITIATED)
+                .map(Payment::getBankTransferReference)
+                .orElse(null);
+        List<UpgradeOptionDTO> upgradeOptions = computeUpgradeOptions(m);
+        return MemberDashboardDTO.of(
+                m, eventsAttended, workshopsAttended, volunteerCount, cesResponses, pendingBankRef, upgradeOptions);
+    }
+
+    private List<UpgradeOptionDTO> computeUpgradeOptions(Member m) {
+        if (m.getStatus() != Member.Status.ACTIVE || m.getAccountType() != Member.AccountType.INDIVIDUAL) {
+            return List.of();
+        }
+        int currentFee = m.getTier().getAnnualFeeHalalas();
+        return tiers.findByStatusAndVisibilityOrderByAnnualFeeHalalas(
+                        MembershipTier.Status.PUBLISHED, MembershipTier.Visibility.PUBLIC)
+                .stream()
+                .filter(t -> t.getAudience() == Member.AccountType.INDIVIDUAL && t.getAnnualFeeHalalas() > currentFee)
+                .map(t -> new UpgradeOptionDTO(
+                        t.getCode(),
+                        t.getNameAr(),
+                        t.getAnnualFeeHalalas(),
+                        t.getAnnualFeeHalalas() - currentFee,
+                        "AMBASSADOR".equalsIgnoreCase(t.getCode())))
+                .toList();
     }
 
     @GetMapping("/profile")
@@ -104,6 +142,25 @@ public class MemberController {
     @PostMapping("/renew")
     public PaymentCheckoutDTO renew(Authentication auth) {
         return membership.startRenewal(current(auth).getId());
+    }
+
+    @PostMapping("/upgrade")
+    public PaymentCheckoutDTO upgrade(Authentication auth, @Valid @RequestBody UpgradeRequestDTO req) {
+        return membership.startUpgrade(current(auth).getId(), req);
+    }
+
+    @PostMapping("/payments/bank-transfer")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BankTransferPaymentDTO submitBankTransfer(Authentication auth,
+                                                     @Valid @RequestBody BankTransferRequestDTO req) {
+        return membership.submitBankTransfer(current(auth).getId(), req);
+    }
+
+    @GetMapping("/offers")
+    @Transactional(readOnly = true)
+    public List<PartnerOfferDTO> partnerOffers() {
+        return offers.findByActiveTrueOrderByCreatedAtDesc().stream()
+                .map(PartnerOfferDTO::of).toList();
     }
 
     @GetMapping("/tickets")

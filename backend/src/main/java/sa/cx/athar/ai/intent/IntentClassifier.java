@@ -33,8 +33,8 @@ public class IntentClassifier {
             Classify the message into an INTENT and a DEPARTMENT.
 
             INTENT TYPES:
-            1. "MEMBER_VERIFICATION": User wants to check, verify, or query the status/validity of a membership certificate, or mentions a membership number (ATH-########).
-            2. "STAFF_COMMAND": Administrative command by staff to draft, create, or configure a membership tier (e.g. "أنشئ فئة", "سوي فئة جديدة", "draft tier", "/tier").
+            1. "MEMBER_VERIFICATION": User wants to verify a membership certificate (ATH-########), or asks about their own membership status, renewal reminder, Ambassador welcome post date, bank transfer status, or self-service upgrade from Affiliate to Ambassador.
+            2. "STAFF_COMMAND": Administrative or executive command by staff to draft/create a membership tier OR query live executive KPIs, active member counts, revenue, CES insights, or pending bank transfers.
             3. "INFORMATIONAL": Inquiries about association bylaws, policies, fees, registration conditions, events, attendance, or general questions.
 
             DEPARTMENTS:
@@ -50,10 +50,19 @@ public class IntentClassifier {
             }
             """;
 
+    private static final List<String> PERSONAL_BANK_TRANSFER =
+            List.of("حالة التحويل البنكي", "حالة تحويلي", "تحويلي البنكي",
+                    "التحويل البنكي الخاص بي", "التحويلات البنكية الخاصة بي", "my bank transfer",
+                    "my bank transfers", "bank transfer status");
     private static final List<String> STAFF_COMMANDS =
-            List.of("أنشئ فئة", "انشئ فئة", "مسودة فئة", "سوي فئة", "create tier", "draft tier");
+            List.of("أنشئ فئة", "انشئ فئة", "مسودة فئة", "سوي فئة", "create tier", "draft tier",
+                    "ملخص المؤشرات", "مؤشرات الأداء", "رؤى الإدارة", "تقرير الأعضاء", "التحويلات البنكية",
+                    "تحويلات بنكية", "kpi", "insights", "executive summary", "bank transfers");
     private static final List<String> VERIFY =
-            List.of("تحقق من عضوية", "التحقق من عضوية", "شيك على عضوية", "verify membership", "check membership");
+            List.of("تحقق من عضوية", "التحقق من عضوية", "شيك على عضوية", "verify membership", "check membership",
+                    "حالة عضويتي", "وش وضع عضويتي", "موعد الترحيب", "ترحيب السفير", "ترقية عضويتي",
+                    "أرقي عضويتي", "ارقي عضويتي", "التحويل البنكي", "my membership",
+                    "upgrade my membership", "upgrade my tier", "my upgrade", "welcome post");
     private static final List<String> FINANCE =
             List.of("رسوم", "دفع", "فاتورة", "استرداد", "سداد", "سعر", "كم تكلفة", "fee", "payment", "invoice", "refund");
     private static final List<String> EVENTS =
@@ -143,9 +152,11 @@ public class IntentClassifier {
         String lower = redacted.toLowerCase(Locale.ROOT);
 
         Intent intent;
-        if (lower.startsWith("/") || containsAny(lower, STAFF_COMMANDS)) {
+        if (MEMBERSHIP_NUMBER.matcher(redacted).find() || containsAny(lower, PERSONAL_BANK_TRANSFER)) {
+            intent = Intent.MEMBER_VERIFICATION;
+        } else if (lower.startsWith("/") || containsAny(lower, STAFF_COMMANDS)) {
             intent = Intent.STAFF_COMMAND;
-        } else if (MEMBERSHIP_NUMBER.matcher(redacted).find() || containsAny(lower, VERIFY)) {
+        } else if (containsAny(lower, VERIFY)) {
             intent = Intent.MEMBER_VERIFICATION;
         } else {
             intent = Intent.INFORMATIONAL;

@@ -11,23 +11,31 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import sa.cx.athar.dto.ApplicationRowDTO;
+import sa.cx.athar.dto.BankTransferPaymentDTO;
+import sa.cx.athar.dto.CxDomainDTO;
 import sa.cx.athar.dto.KpiSnapshotDTO;
 import sa.cx.athar.dto.TicketMessageDTO;
 import sa.cx.athar.dto.TicketRowDTO;
 import sa.cx.athar.dto.TierDTO;
+import sa.cx.athar.model.CxDomain;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.model.Payment;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.model.SupportTicketMessage;
+import sa.cx.athar.repository.CxDomainRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.PaymentRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
 import sa.cx.athar.service.MembershipService;
 import sa.cx.athar.service.NoteRedactor;
+import sa.cx.athar.service.PaymentService;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -40,23 +48,30 @@ import java.util.UUID;
 public class AdminController {
 
     public record TierUpdate(@NotBlank @Size(max = 120) String nameAr, @NotBlank @Size(max = 120) String nameEn,
-                             @Min(0) int annualFeeHalalas, String benefitsAr,
+                             @Min(0) int annualFeeHalalas, @Min(1) @Max(120) Integer durationMonths,
+                             String benefitsAr,
                              @NotNull MembershipTier.Status status, @NotNull MembershipTier.Visibility visibility,
                              @NotNull Member.AccountType audience) {}
 
     /** New tiers always start as DRAFT + PRIVATE so they can be reviewed before publishing. */
     public record TierCreate(@NotBlank @Pattern(regexp = "^[A-Z][A-Z0-9_]{1,39}$") String code,
                              @NotBlank @Size(max = 120) String nameAr, @NotBlank @Size(max = 120) String nameEn,
-                             @Min(0) int annualFeeHalalas, Member.AccountType audience) {}
+                             @Min(0) int annualFeeHalalas, @Min(1) @Max(120) Integer durationMonths,
+                             Member.AccountType audience) {}
+
+    public record WelcomePostUpdate(@NotNull Member.WelcomePostStatus status, LocalDate scheduledFor) {}
 
     public record StaffDTO(UUID id, String fullNameAr) {}
 
     private final KpiService kpis;
     private final MembershipService membership;
+    private final PaymentService paymentService;
     private final MemberRepository members;
     private final MembershipTierRepository tiers;
     private final SupportTicketRepository tickets;
     private final SupportTicketMessageRepository ticketMessages;
+    private final CxDomainRepository domains;
+    private final PaymentRepository payments;
 
     // ---------------------------------------------------------------- KPIs
 
@@ -105,6 +120,12 @@ public class AdminController {
         return afterMemberChange(m);
     }
 
+    @PatchMapping("/applications/{id}/welcome-post")
+    @Transactional
+    public ApplicationRowDTO updateWelcomePost(@PathVariable UUID id, @Valid @RequestBody WelcomePostUpdate req) {
+        return ApplicationRowDTO.of(membership.updateWelcomePost(id, req.status(), req.scheduledFor()));
+    }
+
     @GetMapping("/staff")
     public List<StaffDTO> staff() {
         return members.findByRoleOrderByFullNameAr(Member.Role.STAFF).stream()
@@ -127,8 +148,9 @@ public class AdminController {
     @PostMapping("/tiers")
     @ResponseStatus(HttpStatus.CREATED)
     public TierDTO createTier(@Valid @RequestBody TierCreate c) {
+        int duration = c.durationMonths() != null ? c.durationMonths() : 12;
         return TierDTO.of(membership.createDraftTier(c.code(), c.nameAr().strip(), c.nameEn().strip(),
-                c.annualFeeHalalas(), c.audience()));
+                c.annualFeeHalalas(), c.audience(), duration));
     }
 
     @PutMapping("/tiers/{id}")
@@ -138,12 +160,84 @@ public class AdminController {
         t.setNameAr(u.nameAr().strip());
         t.setNameEn(u.nameEn().strip());
         t.setAnnualFeeHalalas(u.annualFeeHalalas());
+        if (u.durationMonths() != null) {
+            t.setDurationMonths(u.durationMonths());
+        }
         t.setBenefitsAr(u.benefitsAr() == null || u.benefitsAr().isBlank() ? null : u.benefitsAr().strip());
         t.setStatus(u.status());
         t.setVisibility(u.visibility());
         t.setAudience(u.audience());
         kpis.refreshAfterCommit(); // tier names and fees feed the revenue and per-tier KPIs
         return TierDTO.of(t);
+    }
+
+    // ---------------------------------------------------------------- CX Domains (Q8)
+
+    @GetMapping("/domains")
+    public List<CxDomainDTO> listDomains() {
+        return domains.findAllByOrderBySortOrderAscNameArAsc().stream().map(CxDomainDTO::of).toList();
+    }
+
+    @PostMapping("/domains")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public CxDomainDTO createDomain(@Valid @RequestBody CxDomainDTO.Input req) {
+        String nameAr = req.nameAr().strip();
+        if (domains.existsByNameArIgnoreCase(nameAr)) {
+            throw new IllegalStateException("Domain already exists: " + nameAr);
+        }
+        CxDomain d = new CxDomain();
+        d.setNameAr(nameAr);
+        d.setNameEn(req.nameEn() == null || req.nameEn().isBlank() ? null : req.nameEn().strip());
+        d.setCategory(req.category() == null || req.category().isBlank() ? "المجالات المهنية" : req.category().strip());
+        d.setActive(req.active() == null || req.active());
+        d.setSortOrder(req.sortOrder() != null ? req.sortOrder() : 0);
+        return CxDomainDTO.of(domains.save(d));
+    }
+
+    @PutMapping("/domains/{id}")
+    @Transactional
+    public CxDomainDTO updateDomain(@PathVariable UUID id, @Valid @RequestBody CxDomainDTO.Input req) {
+        CxDomain d = domains.findById(id).orElseThrow();
+        d.setNameAr(req.nameAr().strip());
+        d.setNameEn(req.nameEn() == null || req.nameEn().isBlank() ? null : req.nameEn().strip());
+        d.setCategory(req.category() == null || req.category().isBlank() ? "المجالات المهنية" : req.category().strip());
+        if (req.active() != null) d.setActive(req.active());
+        if (req.sortOrder() != null) d.setSortOrder(req.sortOrder());
+        return CxDomainDTO.of(d);
+    }
+
+    @DeleteMapping("/domains/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void deleteDomain(@PathVariable UUID id) {
+        if (!domains.existsById(id)) {
+            throw new java.util.NoSuchElementException("Domain not found");
+        }
+        domains.deleteById(id);
+    }
+
+    // ---------------------------------------------------------------- Bank Transfer Reconciliation (Q6 & Q7)
+
+    @GetMapping("/payments/bank-transfers")
+    @Transactional(readOnly = true)
+    public List<BankTransferPaymentDTO> bankTransfers() {
+        return payments.findByPaymentMethodOrderByCreatedAtDesc(Payment.PaymentMethod.BANK_TRANSFER).stream()
+                .map(BankTransferPaymentDTO::of).toList();
+    }
+
+    @PostMapping("/payments/{id}/confirm")
+    @Transactional
+    public BankTransferPaymentDTO confirmBankTransfer(@PathVariable UUID id) {
+        BankTransferPaymentDTO res = paymentService.confirmBankTransfer(id);
+        kpis.refreshAfterCommit();
+        return res;
+    }
+
+    @PostMapping("/payments/{id}/reject")
+    @Transactional
+    public BankTransferPaymentDTO rejectBankTransfer(@PathVariable UUID id) {
+        return paymentService.rejectBankTransfer(id);
     }
 
     // ---------------------------------------------------------------- AI support tickets

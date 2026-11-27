@@ -88,6 +88,7 @@ class SkillDispatcherTest {
 
         assertThat(response.answer()).isEqualTo("Verified");
         assertThat(response.intent()).isEqualTo("MEMBER_VERIFICATION");
+        assertThat(response.agentRole()).isEqualTo("MEMBERSHIP_AGENT");
     }
 
     @Test
@@ -113,6 +114,7 @@ class SkillDispatcherTest {
         ChatResponseDTO response = dispatcher.dispatch("أنشئ فئة جديدة", staffAuth);
 
         assertThat(response.answer()).isEqualTo("Staff executed");
+        assertThat(response.agentRole()).isEqualTo("INSIGHTS_AGENT");
     }
 
     @Test

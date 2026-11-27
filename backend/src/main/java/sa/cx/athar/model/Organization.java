@@ -24,6 +24,10 @@ public class Organization {
     private String representativeName;
     private String representativeMobile;
     private Short cxMaturityScore;
+    private String descriptionAr;
+    private String websiteUrl;
+    private String productsSummaryAr;
+    private boolean showInDirectory = true;
 
     @Column(insertable = false, updatable = false)
     private Instant createdAt;

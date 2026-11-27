@@ -31,6 +31,11 @@ describe('ProfileEditorComponent', () => {
     fixture = TestBed.createComponent(ProfileEditorComponent);
     httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    for (const req of httpMock.match('/api/public/domains')) {
+      req.flush([
+        { id: 'd1', nameAr: 'تصميم الرحلات', nameEn: 'Journey Design', category: 'تجربة العميل', active: true, sortOrder: 1 },
+      ]);
+    }
   });
 
   afterEach(() => {
@@ -156,5 +161,92 @@ describe('ProfileEditorComponent', () => {
     expect(speakerCheckbox.disabled).toBe(false);
     expect(submitBtn.disabled).toBe(false);
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('تعذر حفظ الملف');
+  });
+
+  it('preserves approved domain name containing Arabic comma as one specialty when toggling and saving', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    httpMock.expectOne('/api/member/profile').flush({
+      bioAr: 'نبذة',
+      specialties: [],
+      showInDirectory: false,
+      speakerAvailable: false,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Inject domain whose name contains an Arabic comma to verify atomic specialty handling
+    (fixture.componentInstance as unknown as { domains: { set: (v: unknown[]) => void } }).domains.set([
+      { id: 'd-comma', nameAr: 'تصميم الخدمات، وتجربة العميل', nameEn: null, category: 'تجربة العميل', active: true, sortOrder: 1 },
+      { id: 'd2', nameAr: 'قياس الأثر', nameEn: null, category: 'تجربة العميل', active: true, sortOrder: 2 },
+    ]);
+    fixture.detectChanges();
+
+    const domainButtons = Array.from(root.querySelectorAll('div[role="group"] button')) as HTMLButtonElement[];
+    domainButtons[0].click();
+    domainButtons[1].click();
+    fixture.detectChanges();
+
+    expect((root.querySelector('#dir-specs') as HTMLInputElement).value).toBe(
+      'تصميم الخدمات، وتجربة العميل، قياس الأثر',
+    );
+    expect(domainButtons[0].textContent).toContain('✓');
+    expect(domainButtons[1].textContent).toContain('✓');
+
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    httpMock.expectOne('/api/auth/me').flush({ authenticated: true, username: 'member@athar.cx.sa', roles: ['ROLE_MEMBER'] });
+    await flushMicrotasks();
+
+    const putReq = httpMock.expectOne('/api/member/profile');
+    expect(putReq.request.body.specialties).toEqual(['تصميم الخدمات، وتجربة العميل', 'قياس الأثر']);
+    putReq.flush({
+      bioAr: 'نبذة',
+      specialties: ['تصميم الخدمات، وتجربة العميل', 'قياس الأثر'],
+      showInDirectory: false,
+      speakerAvailable: false,
+    });
+    await fixture.whenStable();
+  });
+
+  it('preserves separate specialties even when joined display text matches a comma-containing domain name', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    // Set approved domains including a comma-containing name before profile load completes
+    (fixture.componentInstance as unknown as { domains: { set: (v: unknown[]) => void } }).domains.set([
+      { id: 'd-comma', nameAr: 'تصميم الخدمات، وتجربة العميل', nameEn: null, category: 'تجربة العميل', active: true, sortOrder: 1 },
+      { id: 'd2', nameAr: 'قياس الأثر', nameEn: null, category: 'تجربة العميل', active: true, sortOrder: 2 },
+    ]);
+
+    httpMock.expectOne('/api/member/profile').flush({
+      bioAr: 'نبذة',
+      specialties: ['تصميم الخدمات', 'وتجربة العميل'],
+      showInDirectory: false,
+      speakerAvailable: false,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const domainButtons = Array.from(root.querySelectorAll('div[role="group"] button')) as HTMLButtonElement[];
+    expect(domainButtons[0].textContent).not.toContain('✓');
+
+    domainButtons[1].click();
+    fixture.detectChanges();
+    expect(domainButtons[1].textContent).toContain('✓');
+
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    httpMock.expectOne('/api/auth/me').flush({ authenticated: true, username: 'member@athar.cx.sa', roles: ['ROLE_MEMBER'] });
+    await flushMicrotasks();
+
+    const putReq = httpMock.expectOne('/api/member/profile');
+    expect(putReq.request.body.specialties).toEqual(['تصميم الخدمات', 'وتجربة العميل', 'قياس الأثر']);
+    putReq.flush({
+      bioAr: 'نبذة',
+      specialties: ['تصميم الخدمات', 'وتجربة العميل', 'قياس الأثر'],
+      showInDirectory: false,
+      speakerAvailable: false,
+    });
+    await fixture.whenStable();
   });
 });

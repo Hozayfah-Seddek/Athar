@@ -21,6 +21,9 @@ import sa.cx.athar.repository.ActivityAttendanceRepository;
 import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
+import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.PartnerOfferRepository;
+import sa.cx.athar.repository.PaymentRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.CesService;
@@ -58,6 +61,12 @@ class MemberControllerTest {
     private MemberRepository members;
     @MockitoBean
     private MemberProfileRepository profiles;
+    @MockitoBean
+    private MembershipTierRepository tiers;
+    @MockitoBean
+    private PartnerOfferRepository offers;
+    @MockitoBean
+    private PaymentRepository payments;
     @MockitoBean
     private ActivityAttendanceRepository attendance;
     @MockitoBean
@@ -318,5 +327,44 @@ class MemberControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"body\":\"رسالة بعد الإغلاق\"}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void upgrade_bankTransfer_andOffers_endpointsWorkForAuthenticatedMember() throws Exception {
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+        when(membership.startUpgrade(eq(MEMBER_ID), any()))
+                .thenReturn(new PaymentCheckoutDTO("ref-upg", "CAPTURED", null));
+
+        mvc.perform(post("/api/member/upgrade")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetTierCode\":\"AMBASSADOR\",\"linkedinUrl\":\"https://www.linkedin.com/in/sara\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CAPTURED"));
+
+        sa.cx.athar.dto.BankTransferPaymentDTO btDto = new sa.cx.athar.dto.BankTransferPaymentDTO(
+                UUID.randomUUID(), MEMBER_ID, "ATH-00001001", "سارة", "سفير",
+                "JOIN", 75000, "INITIATED", "SA-TRF-1", null, Instant.now());
+        when(membership.submitBankTransfer(eq(MEMBER_ID), any())).thenReturn(btDto);
+
+        mvc.perform(post("/api/member/payments/bank-transfer")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bankTransferReference\":\"SA-TRF-1\",\"note\":\"مصرف الراجحي\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.bankTransferReference").value("SA-TRF-1"));
+
+        sa.cx.athar.model.PartnerOffer offer = new sa.cx.athar.model.PartnerOffer();
+        offer.setId(UUID.randomUUID());
+        offer.setPartnerNameAr("أكاديمية CX");
+        offer.setTitleAr("خصم ٢٥٪");
+        offer.setDiscountCode("CXA-25");
+        offer.setActive(true);
+        when(offers.findByActiveTrueOrderByCreatedAtDesc()).thenReturn(List.of(offer));
+
+        mvc.perform(get("/api/member/offers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].discountCode").value("CXA-25"));
     }
 }

@@ -9,6 +9,11 @@ function toHalalas(value: FormDataEntryValue | null): number {
   return Math.round(Number(String(value ?? '0').replace(',', '.')) * 100);
 }
 
+function toMonths(value: FormDataEntryValue | null): number {
+  const n = Math.round(Number(String(value ?? '12')));
+  return Number.isFinite(n) && n >= 1 ? Math.min(120, n) : 12;
+}
+
 /** /admin/tiers (and /admin/tiers/:id to deep-link straight into the editor) — tier pricing, benefits, publish/archive and visibility. */
 @Component({
   selector: 'athar-admin-tiers',
@@ -47,7 +52,7 @@ function toHalalas(value: FormDataEntryValue | null): number {
               } @else {
                 <span dir="ltr">{{ sar(t.annualFeeHalalas) }}</span>
                 <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="h-5 w-auto" />
-                <span class="text-sm font-medium text-[#666666]">/ سنوياً</span>
+                <span class="text-sm font-medium text-[#666666]">لكل {{ t.durationMonths ?? 12 }} شهراً</span>
               }
             </p>
             <p class="mt-3 flex-1 text-sm leading-relaxed text-[#666666]">{{ t.benefitsAr || 'لم تُضف مزايا بعد.' }}</p>
@@ -83,14 +88,20 @@ function toHalalas(value: FormDataEntryValue | null): number {
               <input id="t-name-en" name="nameEn" required maxlength="120" dir="ltr" [value]="t.nameEn" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
               <span class="error-msg">الاسم بالإنجليزية مطلوب.</span>
             </div>
-            <div class="sm:col-span-2">
+            <div>
               <label for="t-fee" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-                <span>الرسوم السنوية</span>
+                <span>رسوم الاشتراك (لمدة {{ t.durationMonths ?? 12 }} شهراً)</span>
                 <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
               </label>
               <p id="t-fee-hint" class="text-xs text-slate-500">اكتب 0 للفئة المجانية. تُحفظ داخلياً بالهللة.</p>
-              <input id="t-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required [value]="t.annualFeeHalalas / 100" aria-describedby="t-fee-hint" class="mt-1 w-full rounded-xl border border-slate-300 px-3 sm:w-60" dir="ltr" />
+              <input id="t-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required [value]="t.annualFeeHalalas / 100" aria-describedby="t-fee-hint" class="mt-1 w-full rounded-xl border border-slate-300 px-3" dir="ltr" />
               <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
+            </div>
+            <div>
+              <label for="t-duration" class="block text-sm font-semibold text-slate-800">المدة (بالأشهر)</label>
+              <p class="text-xs text-slate-500">الافتراضي 12 شهراً (سنة ميلادية).</p>
+              <input id="t-duration" name="durationMonths" type="number" min="1" max="120" required [value]="t.durationMonths ?? 12" class="mt-1 w-full rounded-xl border border-slate-300 px-3" dir="ltr" />
+              <span class="error-msg">أدخل مدة بين 1 و 120 شهراً.</span>
             </div>
             <fieldset>
               <legend class="text-sm font-semibold text-slate-800">الجمهور المستهدف</legend>
@@ -158,13 +169,20 @@ function toHalalas(value: FormDataEntryValue | null): number {
             <input id="n-name-en" name="nameEn" required maxlength="120" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
             <span class="error-msg">الاسم بالإنجليزية مطلوب.</span>
           </div>
-          <div>
-            <label for="n-fee" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-              <span>الرسوم السنوية</span>
-              <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
-            </label>
-            <input id="n-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required value="0" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3 sm:w-60" />
-            <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label for="n-fee" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                <span>رسوم الاشتراك (للمدة المحددة)</span>
+                <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
+              </label>
+              <input id="n-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required value="0" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
+              <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
+            </div>
+            <div>
+              <label for="n-duration" class="block text-sm font-semibold text-slate-800">المدة (بالأشهر)</label>
+              <input id="n-duration" name="durationMonths" type="number" min="1" max="120" required value="12" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
+              <span class="error-msg">أدخل مدة بين 1 و 120 شهراً.</span>
+            </div>
           </div>
           <fieldset>
             <legend class="text-sm font-semibold text-slate-800">الجمهور المستهدف</legend>
@@ -265,6 +283,7 @@ export class AdminTiersComponent implements OnInit {
         nameAr: String(data.get('nameAr') ?? '').trim(),
         nameEn: String(data.get('nameEn') ?? '').trim(),
         annualFeeHalalas: toHalalas(data.get('feeSar')),
+        durationMonths: toMonths(data.get('durationMonths')),
         benefitsAr: String(data.get('benefitsAr') ?? '').trim() || null,
         status: data.get('status') as TierStatus,
         visibility: data.get('visibility') as TierVisibility,
@@ -297,6 +316,7 @@ export class AdminTiersComponent implements OnInit {
         nameAr: String(data.get('nameAr') ?? '').trim(),
         nameEn: String(data.get('nameEn') ?? '').trim(),
         annualFeeHalalas: toHalalas(data.get('feeSar')),
+        durationMonths: toMonths(data.get('durationMonths')),
         audience: (data.get('audience') as AccountType) || 'INDIVIDUAL',
       });
       this.notice.set(`تم إنشاء المسودة «${created.nameAr}». راجعها ثم انشرها.`);

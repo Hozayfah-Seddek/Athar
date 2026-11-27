@@ -18,12 +18,15 @@ import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.model.SupportTicketMessage;
+import sa.cx.athar.repository.CxDomainRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.PaymentRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
 import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.PaymentService;
 
 import java.time.Instant;
 import java.util.List;
@@ -79,7 +82,13 @@ class AdminControllerTest {
     @MockitoBean
     private SupportTicketMessageRepository ticketMessages;
     @MockitoBean
+    private CxDomainRepository domains;
+    @MockitoBean
+    private PaymentRepository payments;
+    @MockitoBean
     private MembershipService membership;
+    @MockitoBean
+    private PaymentService paymentService;
 
     private static MembershipTier sampleTier() {
         MembershipTier tier = new MembershipTier();
@@ -453,5 +462,34 @@ class AdminControllerTest {
                 .andExpect(status().isCreated());
 
         assertThat(anonTicket.getStatus()).isEqualTo(SupportTicket.Status.IN_PROGRESS);
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void domains_andBankTransfers_crudAndConfirmWork() throws Exception {
+        sa.cx.athar.model.CxDomain d = new sa.cx.athar.model.CxDomain();
+        d.setId(UUID.randomUUID());
+        d.setNameAr("تصميم الخدمات");
+        d.setCategory("تجربة العميل");
+        d.setActive(true);
+        when(domains.existsByNameArIgnoreCase("تصميم الخدمات")).thenReturn(false);
+        when(domains.save(any())).thenReturn(d);
+
+        mvc.perform(post("/api/admin/domains")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nameAr\":\"تصميم الخدمات\",\"category\":\"تجربة العميل\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nameAr").value("تصميم الخدمات"));
+
+        UUID paymentId = UUID.randomUUID();
+        sa.cx.athar.dto.BankTransferPaymentDTO confirmed = new sa.cx.athar.dto.BankTransferPaymentDTO(
+                paymentId, MEMBER_ID, "ATH-00001011", "سعود", "المنشآت الماسية",
+                "JOIN", 10000000, "CAPTURED", "SA-TRF-2026-8841", null, Instant.now());
+        when(paymentService.confirmBankTransfer(paymentId)).thenReturn(confirmed);
+
+        mvc.perform(post("/api/admin/payments/" + paymentId + "/confirm").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CAPTURED"));
     }
 }

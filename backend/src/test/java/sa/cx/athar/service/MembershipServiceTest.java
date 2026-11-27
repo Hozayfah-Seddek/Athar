@@ -5,9 +5,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import sa.cx.athar.config.TapProperties;
+import sa.cx.athar.dto.BankTransferPaymentDTO;
+import sa.cx.athar.dto.BankTransferRequestDTO;
 import sa.cx.athar.dto.OnboardingDTO;
 import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.dto.TapChargeDTO;
+import sa.cx.athar.dto.UpgradeRequestDTO;
 import sa.cx.athar.event.AtharEvent.MemberJoinedEvent;
 import sa.cx.athar.event.AtharEvent.MemberRenewedEvent;
 import sa.cx.athar.event.AtharEventBus;
@@ -32,7 +35,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -83,15 +88,17 @@ class MembershipServiceTest {
     }
 
     @Test
-    void onboard_paidTier_savesAsPendingReview_withoutCallingPaymentService() {
+    void onboard_individualPaidTier_startsPaymentImmediately() {
         MembershipTier gold = Fixtures.tier("GOLD", 15000);
         when(tiers.findByCode("GOLD")).thenReturn(Optional.of(gold));
         when(members.existsByEmailIgnoreCase("Hoz@Example.com")).thenReturn(false);
         when(members.existsByNationalId("1012345678")).thenReturn(false);
+        when(payments.start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull()))
+                .thenReturn(new PaymentCheckoutDTO("pay-ref-1", "INITIATED", "https://checkout.tap/1"));
 
         OnboardingDTO.Result res = service.onboard(req("Hoz@Example.com", "GOLD"));
 
-        verifyNoInteractions(payments);
+        verify(payments).start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull());
         ArgumentCaptor<Member> saved = ArgumentCaptor.forClass(Member.class);
         verify(members).save(saved.capture());
         Member m = saved.getValue();
@@ -104,18 +111,17 @@ class MembershipServiceTest {
         assertThat(m.isAgreedTerms()).isTrue();
         assertThat(m.getPasswordHash()).isEqualTo("{bcrypt}hashed");
         assertThat(m.getMembershipNumber()).matches("^ATH-\\d{8}$");
-        assertThat(m.getPaymentReference()).isNotBlank();
-        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+        assertThat(m.getPaymentReference()).isEqualTo("pay-ref-1");
+        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
 
         assertThat(res.membershipNumber()).isEqualTo(m.getMembershipNumber());
-        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
-        assertThat(res.paymentReference()).isEqualTo(m.getPaymentReference());
-        assertThat(res.checkoutUrl()).isNull();
-        verify(bus, never()).publish(any());
+        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(res.paymentReference()).isEqualTo("pay-ref-1");
+        assertThat(res.checkoutUrl()).isEqualTo("https://checkout.tap/1");
     }
 
     @Test
-    void onboard_freeTier_alsoStartsInPendingReview_untilStaffApproves() {
+    void onboard_individualFreeTier_activatesImmediately() {
         MembershipTier free = Fixtures.tier("FREE", 0);
         when(tiers.findByCode("FREE")).thenReturn(Optional.of(free));
         when(members.existsByEmailIgnoreCase("free@example.com")).thenReturn(false);
@@ -126,10 +132,57 @@ class MembershipServiceTest {
         verifyNoInteractions(payments);
         ArgumentCaptor<Member> saved = ArgumentCaptor.forClass(Member.class);
         verify(members).save(saved.capture());
-        assertThat(saved.getValue().getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
-        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
+        assertThat(saved.getValue().getStatus()).isEqualTo(Member.Status.ACTIVE);
+        assertThat(res.status()).isEqualTo("ACTIVE");
         assertThat(res.checkoutUrl()).isNull();
-        verify(bus, never()).publish(any());
+        verify(bus).publish(any(MemberJoinedEvent.class));
+    }
+
+    @Test
+    void onboard_ambassador_requiresLinkedinUrl_andSchedulesWelcomePost() {
+        MembershipTier amb = Fixtures.tier("AMBASSADOR", 75000);
+        when(tiers.findByCode("AMBASSADOR")).thenReturn(Optional.of(amb));
+
+        assertThatThrownBy(() -> service.onboard(req("amb@example.com", "AMBASSADOR")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("LinkedIn");
+
+        when(members.existsByEmailIgnoreCase("amb@example.com")).thenReturn(false);
+        when(members.existsByNationalId("1012345678")).thenReturn(false);
+        when(payments.start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull()))
+                .thenReturn(new PaymentCheckoutDTO("pay-amb", "CAPTURED", null));
+
+        OnboardingDTO ambReq = new OnboardingDTO(
+                "سارة", "العتيبي", "Sara", "Al-Otaibi",
+                "1012345678", "0512345678", LocalDate.of(1995, 5, 15), Member.Gender.FEMALE,
+                "amb@example.com", "StrongPass123!", true, true, true,
+                Member.AccountType.INDIVIDUAL, null, "AMBASSADOR",
+                "https://www.linkedin.com/in/sara-cx", null);
+        service.onboard(ambReq);
+
+        ArgumentCaptor<Member> saved = ArgumentCaptor.forClass(Member.class);
+        verify(members).save(saved.capture());
+        assertThat(saved.getValue().getLinkedinUrl()).isEqualTo("https://www.linkedin.com/in/sara-cx");
+        assertThat(saved.getValue().getWelcomePostStatus()).isEqualTo(Member.WelcomePostStatus.NOT_APPLICABLE);
+        assertThat(saved.getValue().getWelcomePostScheduledFor()).isNull();
+
+        MembershipTier freeAmb = Fixtures.tier("AMBASSADOR", 0);
+        when(tiers.findByCode("AMBASSADOR")).thenReturn(Optional.of(freeAmb));
+        when(members.existsByEmailIgnoreCase("ambfree@example.com")).thenReturn(false);
+        when(members.existsByNationalId("1012345679")).thenReturn(false);
+        OnboardingDTO freeAmbReq = new OnboardingDTO(
+                "سارة", "العتيبي", "Sara", "Al-Otaibi",
+                "1012345679", "0512345678", LocalDate.of(1995, 5, 15), Member.Gender.FEMALE,
+                "ambfree@example.com", "StrongPass123!", true, true, true,
+                Member.AccountType.INDIVIDUAL, null, "AMBASSADOR",
+                "https://www.linkedin.com/in/sara-cx", null);
+        service.onboard(freeAmbReq);
+
+        ArgumentCaptor<Member> savedAll = ArgumentCaptor.forClass(Member.class);
+        verify(members, org.mockito.Mockito.times(2)).save(savedAll.capture());
+        Member activated = savedAll.getAllValues().get(1);
+        assertThat(activated.getWelcomePostStatus()).isEqualTo(Member.WelcomePostStatus.SCHEDULED);
+        assertThat(activated.getWelcomePostScheduledFor()).isNotNull();
     }
 
     @Test
@@ -393,14 +446,14 @@ class MembershipServiceTest {
         UUID id = Fixtures.id(12);
         Member m = Fixtures.member(12, Member.Status.PENDING_PAYMENT, Fixtures.tier("GOLD", 15000));
         when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
-        when(payments.start(m, Payment.Purpose.JOIN)).thenReturn(
+        when(payments.start(eq(m), eq(Payment.Purpose.JOIN), anyInt(), isNull())).thenReturn(
                 new PaymentCheckoutDTO("ref-new", "INITIATED", "https://checkout.tap.company/pay/123"));
 
         PaymentCheckoutDTO dto = service.startRenewal(id);
 
         assertThat(dto.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/123");
         assertThat(m.getPaymentReference()).isEqualTo("ref-new");
-        verify(payments).start(m, Payment.Purpose.JOIN);
+        verify(payments).start(eq(m), eq(Payment.Purpose.JOIN), anyInt(), isNull());
     }
 
     @Test
@@ -440,11 +493,11 @@ class MembershipServiceTest {
         verify(bus, never()).publish(any());
 
         service.approve(paidId);
-        when(payments.start(paidApplicant, Payment.Purpose.JOIN))
+        when(payments.start(eq(paidApplicant), eq(Payment.Purpose.JOIN), anyInt(), isNull()))
                 .thenReturn(new PaymentCheckoutDTO("ref-approved", "INITIATED", "https://checkout.tap/approved"));
         PaymentCheckoutDTO checkout = service.startRenewal(paidId);
         assertThat(checkout.reference()).isEqualTo("ref-approved");
-        verify(payments).start(paidApplicant, Payment.Purpose.JOIN);
+        verify(payments).start(eq(paidApplicant), eq(Payment.Purpose.JOIN), anyInt(), isNull());
     }
 
     @Test
@@ -539,5 +592,60 @@ class MembershipServiceTest {
         } finally {
             Locale.setDefault(prev);
         }
+    }
+
+    @Test
+    void calculateProratedFeeHalalas_computesIntegerFiscalYearProration() {
+        assertThat(MembershipService.calculateProratedFeeHalalas(0, LocalDate.of(2026, 7, 1))).isZero();
+        assertThat(MembershipService.calculateProratedFeeHalalas(75000, LocalDate.of(2026, 1, 1))).isEqualTo(75000);
+        int midYear = MembershipService.calculateProratedFeeHalalas(75000, LocalDate.of(2026, 7, 2));
+        assertThat(midYear).isBetween(36000, 39000);
+        assertThat(midYear % 100).isZero();
+        assertThat(MembershipService.calculateProratedFeeHalalas(25000, LocalDate.of(2026, 12, 31))).isGreaterThanOrEqualTo(100);
+        // Single SAR rounding avoids double-rounding 149.59 halalas -> 150 -> 200 halalas
+        assertThat(MembershipService.calculateProratedFeeHalalas(300, LocalDate.of(2026, 7, 3))).isEqualTo(100);
+    }
+
+    @Test
+    void startUpgrade_chargesExactFeeDifference_andRequiresLinkedinForAmbassador() {
+        UUID id = Fixtures.id(55);
+        MembershipTier affiliate = Fixtures.tier("AFFILIATE", 25000);
+        MembershipTier ambassador = Fixtures.tier("AMBASSADOR", 75000);
+        Member m = Fixtures.member(55, Member.Status.ACTIVE, affiliate);
+        when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
+        when(tiers.findByCode("AMBASSADOR")).thenReturn(Optional.of(ambassador));
+
+        assertThatThrownBy(() -> service.startUpgrade(id, new UpgradeRequestDTO("AMBASSADOR", null, null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("LinkedIn");
+
+        when(payments.start(m, Payment.Purpose.UPGRADE, 50000, ambassador))
+                .thenReturn(new PaymentCheckoutDTO("upg-ref", "CAPTURED", null));
+
+        PaymentCheckoutDTO res = service.startUpgrade(id,
+                new UpgradeRequestDTO("AMBASSADOR", "https://www.linkedin.com/in/member55", null));
+
+        assertThat(res.reference()).isEqualTo("upg-ref");
+        assertThat(m.getLinkedinUrl()).isEqualTo("https://www.linkedin.com/in/member55");
+        verify(payments).start(m, Payment.Purpose.UPGRADE, 50000, ambassador);
+    }
+
+    @Test
+    void submitBankTransfer_recordsPendingTransferForPendingPaymentCompany() {
+        UUID id = Fixtures.id(56);
+        MembershipTier goldOrg = Fixtures.tier("GOLD_ORG", 5000000);
+        goldOrg.setAudience(Member.AccountType.COMPANY);
+        Member m = Fixtures.member(56, Member.Status.PENDING_PAYMENT, goldOrg);
+        m.setAccountType(Member.AccountType.COMPANY);
+        when(members.findByIdForUpdate(id)).thenReturn(Optional.of(m));
+
+        BankTransferPaymentDTO expected = new BankTransferPaymentDTO(
+                Fixtures.id(99), id, m.getMembershipNumber(), m.getFullNameAr(), goldOrg.getNameAr(),
+                "JOIN", 2500000, "INITIATED", "SA-TRF-1", null, Instant.now());
+        when(payments.submitBankTransfer(eq(m), eq(Payment.Purpose.JOIN), anyInt(), eq("SA-TRF-1"), isNull(), isNull()))
+                .thenReturn(expected);
+
+        BankTransferPaymentDTO actual = service.submitBankTransfer(id, new BankTransferRequestDTO("SA-TRF-1", null));
+        assertThat(actual.bankTransferReference()).isEqualTo("SA-TRF-1");
     }
 }

@@ -26,7 +26,7 @@
 
 @layer base {
   html {
-    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, -apple-system, sans-serif;
+    font-family: 'Azer', 'IBM Plex Sans Arabic', 'Tajawal', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
     accent-color: var(--cxa-indigo);
     -webkit-font-smoothing: antialiased;
@@ -510,7 +510,22 @@ main#main-content {
   background-blend-mode: overlay;
 }
 
-.cxa-v-card--supporter {
+.cxa-v-card--supporter,
+.cxa-v-card--startup-org {
+  background:
+    url('/cxa/supporter-card-back-ground.png') center / cover no-repeat,
+    linear-gradient(180deg, #012f18, #122391);
+  background-blend-mode: overlay;
+}
+
+.cxa-v-card--gold-org {
+  background:
+    url('/cxa/supporter-card-back-ground.png') center / cover no-repeat,
+    linear-gradient(180deg, #785510, #122391);
+  background-blend-mode: overlay;
+}
+
+.cxa-v-card--diamond-org {
   background:
     url('/cxa/supporter-card-back-ground.png') center / cover no-repeat,
     linear-gradient(180deg, #122391, #1e3bf7);

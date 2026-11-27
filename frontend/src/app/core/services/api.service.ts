@@ -4,22 +4,28 @@ import { Observable } from 'rxjs';
 import {
   Activity,
   ApplicationRow,
+  BankTransferPayment,
+  BankTransferRequest,
   BylawSummary,
   CESScoreRequest,
   ChatResponse,
   ChatRequest,
   CreateActivityRequest,
+  CxDomain,
   DirectoryEntry,
   KpiSnapshot,
   MemberDashboard,
   MemberProfile,
   OnboardingRequest,
   OnboardingResult,
+  OrgDirectoryEntry,
   PagedResponse,
+  PartnerOffer,
   PaymentCheckout,
   SupportTicket,
   Tier,
   TierUpdateRequest,
+  UpgradeRequest,
 } from '../models/athar.models';
 
 @Injectable({ providedIn: 'root' })
@@ -30,8 +36,16 @@ export class ApiService {
     return this.http.get<Tier[]>('/api/public/tiers');
   }
 
+  getPublicDomains(): Observable<CxDomain[]> {
+    return this.http.get<CxDomain[]>('/api/public/domains');
+  }
+
   getDirectory(): Observable<DirectoryEntry[]> {
     return this.http.get<DirectoryEntry[]>('/api/public/directory');
+  }
+
+  getOrganizationDirectory(): Observable<OrgDirectoryEntry[]> {
+    return this.http.get<OrgDirectoryEntry[]>('/api/public/organizations');
   }
 
   onboard(req: OnboardingRequest): Observable<OnboardingResult> {
@@ -60,6 +74,18 @@ export class ApiService {
 
   renewMembership(): Observable<PaymentCheckout> {
     return this.http.post<PaymentCheckout>('/api/member/renew', {});
+  }
+
+  upgradeMembership(req: UpgradeRequest): Observable<PaymentCheckout> {
+    return this.http.post<PaymentCheckout>('/api/member/upgrade', req);
+  }
+
+  submitBankTransfer(req: BankTransferRequest): Observable<BankTransferPayment> {
+    return this.http.post<BankTransferPayment>('/api/member/payments/bank-transfer', req);
+  }
+
+  getPartnerOffers(): Observable<PartnerOffer[]> {
+    return this.http.get<PartnerOffer[]>('/api/member/offers');
   }
 
   getActivities(): Observable<Activity[]> {

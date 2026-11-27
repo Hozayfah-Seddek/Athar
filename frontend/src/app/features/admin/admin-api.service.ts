@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { BankTransferPayment, CxDomain } from '../../core/models/athar.models';
 import {
   ActivityInput,
   AdminActivity,
@@ -11,6 +12,7 @@ import {
   BylawSummary,
   CheckInCode,
   CheckInResult,
+  CxDomainInput,
   Department,
   MemberStatus,
   Page,
@@ -43,6 +45,38 @@ export class AdminApiService {
 
   applicationAction(id: string, action: 'approve' | 'reject' | 'suspend' | 'reinstate'): Promise<ApplicationRow> {
     return firstValueFrom(this.http.post<ApplicationRow>(`/api/admin/applications/${id}/${action}`, {}));
+  }
+
+  updateWelcomePost(id: string, status: 'NOT_APPLICABLE' | 'SCHEDULED' | 'PUBLISHED'): Promise<ApplicationRow> {
+    return firstValueFrom(this.http.patch<ApplicationRow>(`/api/admin/applications/${id}/welcome-post`, { status }));
+  }
+
+  bankTransfers(): Promise<BankTransferPayment[]> {
+    return firstValueFrom(this.http.get<BankTransferPayment[]>('/api/admin/payments/bank-transfers'));
+  }
+
+  confirmBankTransfer(id: string): Promise<BankTransferPayment> {
+    return firstValueFrom(this.http.post<BankTransferPayment>(`/api/admin/payments/${id}/confirm`, {}));
+  }
+
+  rejectBankTransfer(id: string): Promise<BankTransferPayment> {
+    return firstValueFrom(this.http.post<BankTransferPayment>(`/api/admin/payments/${id}/reject`, {}));
+  }
+
+  domains(): Promise<CxDomain[]> {
+    return firstValueFrom(this.http.get<CxDomain[]>('/api/admin/domains'));
+  }
+
+  createDomain(req: CxDomainInput): Promise<CxDomain> {
+    return firstValueFrom(this.http.post<CxDomain>('/api/admin/domains', req));
+  }
+
+  updateDomain(id: string, req: CxDomainInput): Promise<CxDomain> {
+    return firstValueFrom(this.http.put<CxDomain>(`/api/admin/domains/${id}`, req));
+  }
+
+  deleteDomain(id: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`/api/admin/domains/${id}`));
   }
 
   staff(): Promise<StaffMember[]> {

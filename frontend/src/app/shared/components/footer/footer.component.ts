@@ -50,7 +50,14 @@ import { AuthService } from '../../../core/services/auth.service';
         <div>
           <h3 class="mb-4 text-base font-semibold text-white">تواصل معنا</h3>
           <ul class="space-y-3 text-sm text-white/65">
-            <li dir="ltr" class="text-end">Care&#64;cxa.sa</li>
+            <li dir="ltr" class="text-end">
+              <a href="mailto:pr@cxa.sa" class="transition hover:text-white">pr&#64;cxa.sa</a>
+            </li>
+            <li dir="ltr" class="flex flex-wrap justify-end gap-3 text-xs">
+              <a href="https://cxa.sa" target="_blank" rel="noopener" class="transition hover:text-white">cxa.sa</a>
+              <a href="https://www.linkedin.com/company/cxsaudi" target="_blank" rel="noopener" class="transition hover:text-white">LinkedIn</a>
+              <a href="https://x.com/CXSaudi" target="_blank" rel="noopener" class="transition hover:text-white">X</a>
+            </li>
             <li>الرياض — المملكة العربية السعودية</li>
             <li class="text-xs text-white/45">ترخيص المركز الوطني لتنمية القطاع غير الربحي رقم (2282)</li>
           </ul>

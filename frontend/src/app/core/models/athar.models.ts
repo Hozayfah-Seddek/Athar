@@ -1,8 +1,9 @@
-export type TierCode = 'AFFILIATE' | 'AMBASSADOR' | 'SUPPORTER' | string;
+export type TierCode = 'AFFILIATE' | 'AMBASSADOR' | 'STARTUP_ORG' | 'GOLD_ORG' | 'DIAMOND_ORG' | 'SUPPORTER' | string;
 export type TierStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type TierVisibility = 'PUBLIC' | 'PRIVATE';
 export type AccountType = 'INDIVIDUAL' | 'COMPANY';
 export type Gender = 'MALE' | 'FEMALE';
+export type AgentRole = 'MEMBERSHIP_AGENT' | 'SUPPORT_AGENT' | 'INSIGHTS_AGENT';
 
 export interface Tier {
   id: string;
@@ -10,6 +11,8 @@ export interface Tier {
   nameAr: string;
   nameEn: string;
   annualFeeHalalas: number;
+  durationMonths?: number;
+  proratedFeeHalalas?: number;
   benefitsAr: string | null;
   status: TierStatus;
   visibility: TierVisibility;
@@ -20,10 +23,73 @@ export interface TierUpdateRequest {
   nameAr: string;
   nameEn: string;
   annualFeeHalalas: number;
+  durationMonths?: number;
   benefitsAr: string | null;
   status: TierStatus;
   visibility: TierVisibility;
   audience: AccountType;
+}
+
+export interface CxDomain {
+  id: string;
+  nameAr: string;
+  nameEn: string | null;
+  category: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface OrgDirectoryEntry {
+  id: string;
+  companyName: string;
+  tierCode: string;
+  tierNameAr: string;
+  descriptionAr: string | null;
+  websiteUrl: string | null;
+  productsSummaryAr: string | null;
+}
+
+export interface PartnerOffer {
+  id: string;
+  partnerNameAr: string;
+  titleAr: string;
+  descriptionAr: string | null;
+  discountCode: string | null;
+  minTierCode: string | null;
+  expiresAt: string | null;
+}
+
+export interface UpgradeOption {
+  tierCode: string;
+  tierNameAr: string;
+  targetFeeHalalas: number;
+  differenceHalalas: number;
+  requiresLinkedin: boolean;
+}
+
+export interface UpgradeRequest {
+  targetTierCode: string;
+  linkedinUrl?: string;
+  photoUrl?: string;
+}
+
+export interface BankTransferRequest {
+  bankTransferReference: string;
+  note?: string;
+}
+
+export interface BankTransferPayment {
+  id: string;
+  memberId: string;
+  membershipNumber: string;
+  fullNameAr: string;
+  tierNameAr: string;
+  purpose: string;
+  amountHalalas: number;
+  status: string;
+  bankTransferReference: string | null;
+  bankTransferNote: string | null;
+  createdAt: string;
 }
 
 export interface DirectoryEntry {
@@ -47,6 +113,9 @@ export interface CompanyOnboardingInfo {
   unifiedNumber: string;
   representativeName: string;
   representativeMobile: string;
+  descriptionAr?: string;
+  websiteUrl?: string;
+  productsSummaryAr?: string;
 }
 
 export interface OnboardingRequest {
@@ -66,6 +135,8 @@ export interface OnboardingRequest {
   accountType: AccountType;
   company?: CompanyOnboardingInfo;
   tierCode: string;
+  linkedinUrl?: string;
+  photoUrl?: string;
 }
 
 export interface OnboardingResult {
@@ -96,6 +167,13 @@ export interface MemberDashboard {
   workshopsAttended?: number;
   volunteerCount?: number;
   cesResponses?: number;
+  accountType?: AccountType;
+  annualFeeHalalas?: number;
+  linkedinUrl?: string | null;
+  welcomePostStatus?: 'NOT_APPLICABLE' | 'SCHEDULED' | 'PUBLISHED';
+  welcomePostScheduledFor?: string | null;
+  pendingBankTransferRef?: string | null;
+  upgradeOptions?: UpgradeOption[];
 }
 
 export interface CESScoreRequest {
@@ -169,6 +247,7 @@ export interface ChatResponse {
   redirectLabel?: string | null;
   autoRedirect?: boolean;
   escalationOffered?: boolean;
+  agentRole?: AgentRole | string | null;
 }
 
 export interface AuthMe {

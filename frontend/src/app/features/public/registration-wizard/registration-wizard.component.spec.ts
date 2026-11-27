@@ -182,6 +182,11 @@ describe('RegistrationWizardComponent', () => {
     fillValidStep1(overrides);
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
+    const linkedinInput = root.querySelector('#reg-linkedin-url') as HTMLInputElement | null;
+    if (linkedinInput && !linkedinInput.value) {
+      setInputValue(linkedinInput, 'https://www.linkedin.com/in/khalid-alharbi');
+      fixture.detectChanges();
+    }
   }
 
   it('starts at Step 1, honors ?tier= query param, and enforces required nationalId & consents', async () => {
@@ -487,15 +492,15 @@ describe('RegistrationWizardComponent', () => {
     expect(root.textContent).toContain('750');
     expect(root.querySelector('img[src="/cxa/Currency-Symbol.svg"]')).not.toBeNull();
 
-    await setup('supporter', 'error');
+    await setup('gold_org', 'error');
     root = fixture.nativeElement as HTMLElement;
     setInputValue(root.querySelector('#reg-company-name') as HTMLInputElement, 'شركة الريادة');
     setInputValue(root.querySelector('#reg-unified-number') as HTMLInputElement, '7001234567');
     setInputValue(root.querySelector('#reg-rep-name') as HTMLInputElement, 'خالد الحربي');
     setInputValue(root.querySelector('#reg-rep-mobile') as HTMLInputElement, '0559876543');
     advanceToStep2();
-    expect((root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement).value).toBe('SUPPORTER');
-    expect(root.textContent).toContain('100000');
+    expect((root.querySelector('input[type="radio"][name="tierCode"]:checked') as HTMLInputElement).value).toBe('GOLD_ORG');
+    expect(root.textContent).toContain('50000');
     expect(root.querySelector('img[src="/cxa/Currency-Symbol.svg"]')).not.toBeNull();
   });
 
@@ -895,7 +900,7 @@ describe('RegistrationWizardComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              queryParamMap: convertToParamMap({ tier: 'supporter' }),
+              queryParamMap: convertToParamMap({ tier: 'gold_org' }),
             },
           },
         },
@@ -972,5 +977,64 @@ describe('RegistrationWizardComponent', () => {
     expect(
       (root2.querySelector('input[type="radio"][name="accountType"][value="COMPANY"]') as HTMLInputElement).checked,
     ).toBe(true);
+  });
+
+  it('rejects oversized photo without truncating and blocks submission while FileReader read is pending', async () => {
+    await setup();
+    const root = fixture.nativeElement as HTMLElement;
+    advanceToStep2();
+
+    const OriginalFileReader = globalThis.FileReader;
+    const readers: Array<{
+      result: string | null;
+      onload: (() => void) | null;
+      onerror: (() => void) | null;
+      abort: () => void;
+      readAsDataURL: () => void;
+    }> = [];
+    class MockFileReader {
+      result: string | null = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      abort = () => undefined;
+      readAsDataURL = () => {
+        readers.push(this);
+      };
+    }
+    globalThis.FileReader = MockFileReader as unknown as typeof FileReader;
+
+    try {
+      const fileInput = root.querySelector('#reg-photo') as HTMLInputElement;
+      const submitBtn = root.querySelector('button[type="submit"]') as HTMLButtonElement;
+      const smallFile = new File(['ok'], 'small.png', { type: 'image/png' });
+      Object.defineProperty(fileInput, 'files', { value: [smallFile], configurable: true });
+      fileInput.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(submitBtn.disabled).toBe(true);
+      expect(root.textContent).toContain('جارٍ قراءة الصورة');
+
+      // Start second read before first resolves -> first reader must be ignored
+      const largeFile = new File(['big'], 'big.png', { type: 'image/png' });
+      Object.defineProperty(fileInput, 'files', { value: [largeFile], configurable: true });
+      fileInput.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      readers[0].result = 'data:image/png;base64,VALIDSMALL';
+      readers[0].onload?.();
+      fixture.detectChanges();
+      expect(submitBtn.disabled).toBe(true);
+      expect((fixture.componentInstance as unknown as { photoUrl: () => string }).photoUrl()).toBe('');
+
+      readers[1].result = 'data:image/png;base64,' + 'A'.repeat(650_005);
+      readers[1].onload?.();
+      fixture.detectChanges();
+
+      expect(submitBtn.disabled).toBe(false);
+      expect((fixture.componentInstance as unknown as { photoUrl: () => string }).photoUrl()).toBe('');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('يتجاوز الحد المسموح');
+    } finally {
+      globalThis.FileReader = OriginalFileReader;
+    }
   });
 });

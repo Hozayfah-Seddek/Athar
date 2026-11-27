@@ -13,10 +13,13 @@ import sa.cx.athar.event.AtharEvent.MemberJoinedEvent;
 import sa.cx.athar.event.AtharEvent.MemberRenewedEvent;
 import sa.cx.athar.event.AtharEventBus;
 import sa.cx.athar.model.Member;
+import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.Payment;
+import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.PaymentRepository;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -561,5 +564,146 @@ class PaymentServiceTest {
         assertThat(dto.status()).isEqualTo("CAPTURED");
         assertThat(m.getExpiresAt()).isEqualTo(old.plus(TERM));
         verify(bus, times(1)).publish(any(MemberRenewedEvent.class));
+    }
+
+    @Test
+    void lateLowerTierUpgradeCapture_afterNewerHigherTierUpgrade_doesNotDowngradeTier() {
+        Member m = Fixtures.member(88, Member.Status.ACTIVE, Fixtures.tier("AFFILIATE", 25000));
+        MembershipTier amb75 = Fixtures.tier("AMBASSADOR", 75000);
+        MembershipTier vip100 = Fixtures.tier("VIP", 100000);
+
+        when(tap.createCharge(any(Payment.class), any(Member.class)))
+                .thenReturn(new TapChargeDTO("chg_u75", new BigDecimal("500.00"), "SAR", "INITIATED", null,
+                        new TapChargeDTO.Transaction("https://checkout.tap/u75", "1")))
+                .thenReturn(new TapChargeDTO("chg_u100", new BigDecimal("750.00"), "SAR", "INITIATED", null,
+                        new TapChargeDTO.Transaction("https://checkout.tap/u100", "2")));
+
+        service.start(m, Payment.Purpose.UPGRADE, 50000, amb75);
+        Payment earlier75 = payments.findByTapChargeId("chg_u75").orElseThrow();
+        service.start(m, Payment.Purpose.UPGRADE, 75000, vip100);
+        assertThat(earlier75.getStatus()).isEqualTo(Payment.Status.FAILED);
+
+        // Newer 100000-tier upgrade captures first
+        service.apply(Fixtures.charge("chg_u100", "750.00", "SAR", "CAPTURED"));
+        assertThat(m.getTier().getAnnualFeeHalalas()).isEqualTo(100000);
+
+        // Stale late webhook for superseded 75000-tier upgrade arrives afterwards -> must NOT downgrade
+        service.apply(Fixtures.charge("chg_u75", "500.00", "SAR", "CAPTURED"));
+        assertThat(m.getTier().getCode()).isEqualTo("VIP");
+        assertThat(m.getTier().getAnnualFeeHalalas()).isEqualTo(100000);
+    }
+
+    @Test
+    void validUpgradeCapture_stillAssignsTargetTier_whenAdminEditsTierFeesBeforeCapture() {
+        MembershipTier affiliate = Fixtures.tier("AFFILIATE", 25000);
+        MembershipTier ambassador = Fixtures.tier("AMBASSADOR", 75000);
+        Member m = Fixtures.member(90, Member.Status.ACTIVE, affiliate);
+
+        when(tap.createCharge(any(Payment.class), any(Member.class)))
+                .thenReturn(new TapChargeDTO("chg_valid_upg", new BigDecimal("500.00"), "SAR", "INITIATED", null,
+                        new TapChargeDTO.Transaction("https://checkout.tap/valid_upg", "1")));
+
+        service.start(m, Payment.Purpose.UPGRADE, 50000, ambassador);
+
+        // Admin edits tier prices before payment capture (ambassador fee now <= affiliate fee)
+        ambassador.setAnnualFeeHalalas(20000);
+
+        service.apply(Fixtures.charge("chg_valid_upg", "500.00", "SAR", "CAPTURED"));
+
+        assertThat(m.getTier().getCode()).isEqualTo("AMBASSADOR");
+        assertThat(m.getWelcomePostStatus()).isEqualTo(Member.WelcomePostStatus.SCHEDULED);
+    }
+
+    @Test
+    void lateCaptureOfOlderDeclinedUpgrade_afterNewerUpgradeCaptured_doesNotOverwriteNewerTier() {
+        MembershipTier amb75 = Fixtures.tier("AMBASSADOR", 75000);
+        MembershipTier vip100 = Fixtures.tier("VIP", 100000);
+        Member m = Fixtures.member(91, Member.Status.ACTIVE, Fixtures.tier("AFFILIATE", 25000));
+
+        when(tap.createCharge(any(Payment.class), any(Member.class)))
+                .thenReturn(new TapChargeDTO("chg_dec75", new BigDecimal("500.00"), "SAR", "INITIATED", null,
+                        new TapChargeDTO.Transaction("https://checkout.tap/dec75", "1")))
+                .thenReturn(new TapChargeDTO("chg_ok100", new BigDecimal("750.00"), "SAR", "INITIATED", null,
+                        new TapChargeDTO.Transaction("https://checkout.tap/ok100", "2")));
+
+        service.start(m, Payment.Purpose.UPGRADE, 50000, amb75);
+        Payment declined75 = payments.findByTapChargeId("chg_dec75").orElseThrow();
+        service.apply(Fixtures.charge("chg_dec75", "500.00", "SAR", "DECLINED"));
+        assertThat(declined75.getGatewayStatus()).isEqualTo("DECLINED");
+
+        service.start(m, Payment.Purpose.UPGRADE, 75000, vip100);
+        service.apply(Fixtures.charge("chg_ok100", "750.00", "SAR", "CAPTURED"));
+        assertThat(m.getTier().getCode()).isEqualTo("VIP");
+
+        // Late capture for the older DECLINED request must still be ignored
+        service.apply(Fixtures.charge("chg_dec75", "500.00", "SAR", "CAPTURED"));
+        assertThat(m.getTier().getCode()).isEqualTo("VIP");
+        assertThat(m.getTier().getAnnualFeeHalalas()).isEqualTo(100000);
+    }
+
+    @Test
+    void olderUpgradeCapturedLate_doesNotBlockNewerUpgradeCapture() {
+        MembershipTier amb75 = Fixtures.tier("AMBASSADOR", 75000);
+        MembershipTier vip100 = Fixtures.tier("VIP", 100000);
+        MembershipTier exec120 = Fixtures.tier("EXEC", 120000);
+        Member m = Fixtures.member(92, Member.Status.ACTIVE, Fixtures.tier("AFFILIATE", 25000));
+
+        when(tap.createCharge(any(Payment.class), any(Member.class)))
+                .thenReturn(new TapChargeDTO("chg_old1", new BigDecimal("500.00"), "SAR", "INITIATED", null,
+                        new TapChargeDTO.Transaction("https://checkout.tap/old1", "1")))
+                .thenReturn(new TapChargeDTO("chg_mid2", new BigDecimal("750.00"), "SAR", "INITIATED", null,
+                        new TapChargeDTO.Transaction("https://checkout.tap/mid2", "2")))
+                .thenReturn(new TapChargeDTO("chg_new3", new BigDecimal("950.00"), "SAR", "INITIATED", null,
+                        new TapChargeDTO.Transaction("https://checkout.tap/new3", "3")));
+
+        service.start(m, Payment.Purpose.UPGRADE, 50000, amb75);
+        service.start(m, Payment.Purpose.UPGRADE, 75000, vip100);
+        service.start(m, Payment.Purpose.UPGRADE, 95000, exec120);
+
+        // Older request #1 captures first (so its updatedAt is later than #2's cancellation)
+        service.apply(Fixtures.charge("chg_old1", "500.00", "SAR", "CAPTURED"));
+        assertThat(m.getTier().getCode()).isEqualTo("AMBASSADOR");
+
+        // Newer request #2 captures afterwards -> must NOT be blocked by older request #1
+        service.apply(Fixtures.charge("chg_mid2", "750.00", "SAR", "CAPTURED"));
+        assertThat(m.getTier().getCode()).isEqualTo("VIP");
+        assertThat(m.getTier().getAnnualFeeHalalas()).isEqualTo(100000);
+        assertThat(payments.findByTapChargeId("chg_mid2").orElseThrow().getRequestOrder())
+                .isGreaterThan(payments.findByTapChargeId("chg_old1").orElseThrow().getRequestOrder());
+    }
+
+    @Test
+    void capturedJoinForAmbassador_schedulesWelcomePostAtActivationTime() {
+        Member m = Fixtures.member(89, Member.Status.PENDING_PAYMENT, Fixtures.tier("AMBASSADOR", 75000));
+        assertThat(m.getWelcomePostStatus()).isEqualTo(Member.WelcomePostStatus.NOT_APPLICABLE);
+        assertThat(m.getWelcomePostScheduledFor()).isNull();
+
+        pending(m, Payment.Purpose.JOIN, 75000);
+        service.apply(Fixtures.charge(CHG, "750.00", "SAR", "CAPTURED"));
+
+        assertThat(m.getStatus()).isEqualTo(Member.Status.ACTIVE);
+        assertThat(m.getWelcomePostStatus()).isEqualTo(Member.WelcomePostStatus.SCHEDULED);
+        assertThat(m.getWelcomePostScheduledFor()).isNotNull();
+        assertThat(m.getWelcomePostScheduledFor().getDayOfWeek()).isEqualTo(DayOfWeek.THURSDAY);
+    }
+
+    @Test
+    void twoArgStart_pricesFromLockedRefreshedMemberTier() {
+        MemberRepository memberRepo = mock(MemberRepository.class);
+        Member stale = Fixtures.member(93, Member.Status.ACTIVE, Fixtures.tier("AFFILIATE", 25000));
+        Member refreshed = Fixtures.member(93, Member.Status.ACTIVE, Fixtures.tier("AMBASSADOR", 75000));
+        when(memberRepo.findByIdForUpdate(stale.getId())).thenReturn(Optional.of(refreshed));
+        when(tap.createCharge(any(Payment.class), any(Member.class))).thenReturn(new TapChargeDTO(
+                "chg_refreshed_ren", new BigDecimal("750.00"), "SAR", "INITIATED", null,
+                new TapChargeDTO.Transaction("https://checkout.tap/refreshed", "1")));
+
+        PaymentService wired = new PaymentService(payments, memberRepo, tap,
+                new TapProperties(false, "sk_test_x", "https://api.tap.company/v2", "https://athar.example", "src_all"),
+                bus);
+        wired.start(stale, Payment.Purpose.RENEW);
+
+        Payment created = payments.findByTapChargeId("chg_refreshed_ren").orElseThrow();
+        assertThat(created.getAmountHalalas()).isEqualTo(75000);
+        assertThat(created.getMember()).isSameAs(refreshed);
     }
 }

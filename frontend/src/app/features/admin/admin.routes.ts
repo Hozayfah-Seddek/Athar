@@ -29,6 +29,11 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./tiers/admin-tiers.component').then((m) => m.AdminTiersComponent),
       },
       {
+        path: 'domains',
+        title: 'المجالات والتصنيفات | أثر',
+        loadComponent: () => import('./domains/admin-domains.component').then((m) => m.AdminDomainsComponent),
+      },
+      {
         path: 'activities',
         title: 'الفعاليات والتطوع | أثر',
         loadComponent: () =>

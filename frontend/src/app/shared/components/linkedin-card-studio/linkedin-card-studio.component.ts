@@ -3,6 +3,7 @@ import {
   ChangeDetectorRef,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -29,7 +30,7 @@ const NAME_AR_WRAP_MIN_SIZE = 20;
 const NAME_AR_TOO_LONG_ERROR =
   'الاسم بالعربية أطول من المساحة المتاحة في البطاقة؛ يرجى اختصاره قبل التصدير.';
 
-type CardTier = 'AFFILIATE' | 'AMBASSADOR' | 'SUPPORTER';
+type CardTier = 'AFFILIATE' | 'AMBASSADOR' | 'STARTUP_ORG' | 'GOLD_ORG' | 'DIAMOND_ORG' | 'SUPPORTER';
 
 interface RenderedCard {
   key: string;
@@ -82,10 +83,13 @@ const SLOT = {
 const THEMES: Record<CardTier, { welcomeAr: string; ringStroke: string }> = {
   AFFILIATE: { welcomeAr: 'عضوية المنتسب', ringStroke: '#4b5563' },
   AMBASSADOR: { welcomeAr: 'عضوية السفير', ringStroke: '#5250a3' },
+  STARTUP_ORG: { welcomeAr: 'عضوية المنشآت الناشئة', ringStroke: '#047857' },
+  GOLD_ORG: { welcomeAr: 'عضوية المنشآت الذهبية', ringStroke: '#b45309' },
+  DIAMOND_ORG: { welcomeAr: 'عضوية المنشآت الماسية', ringStroke: '#2e3bff' },
   SUPPORTER: { welcomeAr: 'عضوية الداعم', ringStroke: '#5250a3' },
 };
 
-const FONT_SANS = "'IBM Plex Sans Arabic', 'Tajawal', 'Noto Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif";
+const FONT_SANS = "'Azer', 'IBM Plex Sans Arabic', 'Tajawal', 'Noto Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif";
 
 let measureCtx: CanvasRenderingContext2D | null | undefined;
 
@@ -169,7 +173,9 @@ function fitSlotText(rawText: string, maxWidth: number, opts: FitOptions): Fitte
 }
 
 function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
-  if (tierCode === 'SUPPORTER') return 'شركة';
+  if (tierCode === 'SUPPORTER' || tierCode === 'STARTUP_ORG' || tierCode === 'GOLD_ORG' || tierCode === 'DIAMOND_ORG') {
+    return 'شركة';
+  }
   const first = fullNameAr.trim().split(/\s+/)[0] ?? '';
   if (['سارة', 'نورة', 'هند', 'أمل', 'فاطمة', 'مها', 'ريم'].includes(first)) {
     return 'الاستاذة';
@@ -325,6 +331,12 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
             <p role="status" aria-live="polite" aria-atomic="true" class="min-h-5 text-sm text-slate-600">
               {{ status() ?? '' }}
             </p>
+            @if (mobileSaveUrl(); as previewUrl) {
+              <div class="rounded-xl border border-[#323A89]/25 bg-[#f8f9fa] p-3 text-center text-xs text-slate-700">
+                <p class="font-bold text-[#323A89]">حفظ سريع على الجوال: اضغط مطولاً على الصورة لحفظها في ألبوم الصور</p>
+                <img [src]="previewUrl" alt="نسخة قابلة للحفظ من بطاقة العضوية" class="mx-auto mt-2 max-h-44 rounded-lg border border-slate-200" />
+              </div>
+            }
           </form>
 
           <!-- Official 1:1 Square CXA Social Welcome Card Preview (1080 x 1080) -->
@@ -491,6 +503,7 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
 export class LinkedinCardStudioComponent {
   private static nextId = 0;
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly overlaySvg = viewChild<ElementRef<SVGSVGElement>>('overlaySvg');
   private prepareSeq = 0;
   private prepareTimer: ReturnType<typeof setTimeout> | null = null;
@@ -528,6 +541,7 @@ export class LinkedinCardStudioComponent {
   protected readonly bgVisible = computed(() => this.bgState() === 'loaded');
   protected readonly busy = signal(false);
   protected readonly status = signal<string | null>(null);
+  protected readonly mobileSaveUrl = signal<string | null>(null);
   protected readonly preparedCard = signal<RenderedCard | null>(null);
 
   protected readonly theme = computed(() => {
@@ -584,6 +598,10 @@ export class LinkedinCardStudioComponent {
   );
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      const url = this.mobileSaveUrl();
+      if (url) URL.revokeObjectURL(url);
+    });
     afterRenderEffect((onCleanup) => {
       const key = this.cardKey();
       const busy = this.busy();
@@ -712,6 +730,28 @@ export class LinkedinCardStudioComponent {
       }
       if (card.key === this.cardKey()) {
         this.preparedCard.set(card);
+      }
+      const isTouchMobile =
+        typeof window !== 'undefined' &&
+        (window.matchMedia?.('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent ?? ''));
+      if (isTouchMobile) {
+        const sharePayload: ShareData = {
+          files: [card.file],
+          title: 'بطاقة عضوية أثر',
+          text: card.membershipNumber,
+        };
+        if (typeof navigator.canShare === 'function' && navigator.canShare(sharePayload)) {
+          try {
+            await navigator.share(sharePayload);
+            this.status.set('تم فتح نافذة الحفظ والمشاركة للجوال.');
+            return;
+          } catch (err) {
+            if (err instanceof DOMException && err.name === 'AbortError') return;
+          }
+        }
+        const prev = this.mobileSaveUrl();
+        if (prev) URL.revokeObjectURL(prev);
+        this.mobileSaveUrl.set(URL.createObjectURL(card.file));
       }
       this.download(card.file);
       this.status.set(`تم تنزيل البطاقة (${EXPORT_NAME}).`);

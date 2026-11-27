@@ -14,9 +14,11 @@ import sa.cx.athar.dto.DirectoryEntryDTO;
 import sa.cx.athar.dto.OnboardingDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.repository.CxDomainRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.OrganizationRepository;
 import sa.cx.athar.service.CesService;
 import sa.cx.athar.service.MembershipService;
 import sa.cx.athar.service.PaymentWebhookService;
@@ -67,6 +69,10 @@ class PublicControllerTest {
     private MembershipTierRepository tiers;
     @MockitoBean
     private MemberProfileRepository profiles;
+    @MockitoBean
+    private OrganizationRepository organizations;
+    @MockitoBean
+    private CxDomainRepository domains;
     @MockitoBean
     private MembershipService membership;
     @MockitoBean
@@ -360,5 +366,33 @@ class PublicControllerTest {
         assertThat(body).doesNotContain("phone");
         assertThat(body).doesNotContain("membershipNumber");
         assertThat(body).doesNotContain("nationalId");
+    }
+
+    @Test
+    void domains_andOrganizations_returnPublicListsWithoutPii() throws Exception {
+        sa.cx.athar.model.CxDomain d = new sa.cx.athar.model.CxDomain();
+        d.setId(UUID.randomUUID());
+        d.setNameAr("تصميم الرحلات");
+        d.setNameEn("Journey Design");
+        d.setCategory("تجربة العميل");
+        d.setActive(true);
+        d.setSortOrder(1);
+        when(domains.findByActiveTrueOrderBySortOrderAscNameArAsc()).thenReturn(List.of(d));
+
+        mvc.perform(get("/api/public/domains"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].nameAr").value("تصميم الرحلات"));
+
+        when(organizations.findPublicOrganizations(eq(Member.Role.MEMBER), any()))
+                .thenReturn(List.of(new sa.cx.athar.dto.OrgDirectoryEntryDTO(
+                        UUID.randomUUID(), "شركة الريادة", "GOLD_ORG", "المنشآت الذهبية",
+                        "شركة استشارية", "https://riyadah-cx.sa", "لوحة CES")));
+
+        String orgBody = mvc.perform(get("/api/public/organizations"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(orgBody).contains("شركة الريادة").contains("GOLD_ORG");
+        assertThat(orgBody).doesNotContain("representativeMobile");
     }
 }

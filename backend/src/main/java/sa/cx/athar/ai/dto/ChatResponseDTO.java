@@ -12,28 +12,45 @@ import java.util.UUID;
 public record ChatResponseDTO(String answer, List<String> citations, String intent, String department,
                               UUID handoffTicketId, boolean requesterDetailsRequired,
                               String redirectPath, String redirectLabel, boolean autoRedirect,
-                              boolean escalationOffered) {
+                              boolean escalationOffered, String agentRole) {
+
+    public ChatResponseDTO(String answer, List<String> citations, String intent, String department,
+                           UUID handoffTicketId, boolean requesterDetailsRequired,
+                           String redirectPath, String redirectLabel, boolean autoRedirect,
+                           boolean escalationOffered) {
+        this(answer, citations, intent, department, handoffTicketId, requesterDetailsRequired,
+                redirectPath, redirectLabel, autoRedirect, escalationOffered, null);
+    }
+
     public ChatResponseDTO(String answer, List<String> citations, String intent, String department,
                            UUID handoffTicketId) {
-        this(answer, citations, intent, department, handoffTicketId, false, null, null, false, false);
+        this(answer, citations, intent, department, handoffTicketId, false, null, null, false, false, null);
     }
 
     public ChatResponseDTO(String answer, List<String> citations, String intent, String department,
                            UUID handoffTicketId, boolean requesterDetailsRequired) {
-        this(answer, citations, intent, department, handoffTicketId, requesterDetailsRequired, null, null, false, false);
+        this(answer, citations, intent, department, handoffTicketId, requesterDetailsRequired, null, null, false, false, null);
     }
 
     public ChatResponseDTO(String answer, List<String> citations, String intent, String department,
                            UUID handoffTicketId, boolean requesterDetailsRequired,
                            String redirectPath, String redirectLabel) {
         this(answer, citations, intent, department, handoffTicketId, requesterDetailsRequired,
-                redirectPath, redirectLabel, false, false);
+                redirectPath, redirectLabel, false, false, null);
     }
 
     public ChatResponseDTO(String answer, List<String> citations, String intent, String department,
                            UUID handoffTicketId, boolean requesterDetailsRequired,
                            String redirectPath, String redirectLabel, boolean autoRedirect) {
         this(answer, citations, intent, department, handoffTicketId, requesterDetailsRequired,
-                redirectPath, redirectLabel, autoRedirect, false);
+                redirectPath, redirectLabel, autoRedirect, false, null);
+    }
+
+    public ChatResponseDTO withAgentRole(String role) {
+        if (this.agentRole != null && !this.agentRole.isBlank()) {
+            return this;
+        }
+        return new ChatResponseDTO(answer, citations, intent, department, handoffTicketId,
+                requesterDetailsRequired, redirectPath, redirectLabel, autoRedirect, escalationOffered, role);
     }
 }

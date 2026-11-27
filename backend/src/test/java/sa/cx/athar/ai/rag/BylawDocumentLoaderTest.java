@@ -65,5 +65,18 @@ class BylawDocumentLoaderTest {
         String staffPrompt = new ClassPathResource("ai/prompts/staff-command-ar.st")
                 .getContentAsString(StandardCharsets.UTF_8);
         assertThat(staffPrompt).doesNotContain("{", "}");
+        assertThat(ragPrompt).contains("pr@cxa.sa").doesNotContain("Care@cxa.sa");
+    }
+
+    @Test
+    void loadsCxaFaqDocumentWithoutLegacyEmail() throws IOException {
+        String md = new ClassPathResource("ai/bylaws/cxa-faq.md")
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(md).contains("pr@cxa.sa").doesNotContain("Care@cxa.sa");
+
+        List<Document> docs = BylawDocumentLoader.parse("cxa-faq.md", md);
+        assertThat(docs).hasSize(7);
+        assertThat(docs.getFirst().getMetadata())
+                .containsEntry(BylawDocumentLoader.META_ARTICLE, "المادة 1");
     }
 }

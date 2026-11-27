@@ -24,6 +24,22 @@ class IntentClassifierTest {
     @Test
     void routesStaffCommand() {
         assertThat(classifier.classify("أنشئ فئة جديدة للشركات").intent()).isEqualTo(Intent.STAFF_COMMAND);
+        assertThat(classifier.classify("ما ملخص التحويلات البنكية المعلقة؟").intent()).isEqualTo(Intent.STAFF_COMMAND);
+        assertThat(classifier.classify("ما حالة التحويلات البنكية؟").intent()).isEqualTo(Intent.STAFF_COMMAND);
+        assertThat(classifier.classify("show pending bank transfers").intent()).isEqualTo(Intent.STAFF_COMMAND);
+    }
+
+    @Test
+    void routesPersonalBankTransferStatusToMemberVerification_andGeneralUpgradeToInformational() {
+        assertThat(classifier.classify("ما حالة التحويلات البنكية الخاصة بي؟").intent()).isEqualTo(Intent.MEMBER_VERIFICATION);
+        assertThat(classifier.classify("ما حالة التحويل البنكي الخاص بي؟").intent()).isEqualTo(Intent.MEMBER_VERIFICATION);
+        assertThat(classifier.classify("check my bank transfer status").intent()).isEqualTo(Intent.MEMBER_VERIFICATION);
+
+        assertThat(classifier.classify("كم فرق الترقية إلى السفير؟").intent()).isEqualTo(Intent.INFORMATIONAL);
+        assertThat(classifier.classify("what are the upgrade rules and fees?").intent()).isEqualTo(Intent.INFORMATIONAL);
+
+        assertThat(classifier.classify("أريد ترقية عضويتي").intent()).isEqualTo(Intent.MEMBER_VERIFICATION);
+        assertThat(classifier.classify("upgrade my membership").intent()).isEqualTo(Intent.MEMBER_VERIFICATION);
     }
 
     @Test

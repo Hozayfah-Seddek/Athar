@@ -29,10 +29,12 @@ public class SitemapRegistry {
             Map.entry("nav.register", new SitemapEntry("nav.register", "/register", "نموذج الانتساب والتسجيل الجديد", "Registration Wizard", List.of())),
             Map.entry("nav.login", new SitemapEntry("nav.login", "/login", "تسجيل الدخول", "Login", List.of())),
             Map.entry("nav.member", new SitemapEntry("nav.member", "/member", "لوحة تحكم العضو والبطاقة الرقمية", "Member Dashboard", List.of("ROLE_MEMBER", "ROLE_STAFF"))),
+            Map.entry("nav.directory", new SitemapEntry("nav.directory", "/directory", "دليل الأعضاء والمنشآت", "Members & Organizations Directory", List.of())),
             Map.entry("nav.studio", new SitemapEntry("nav.studio", "/studio", "استوديو بطاقة لينكد إن التفاعلي", "LinkedIn Card Studio", List.of("ROLE_MEMBER", "ROLE_STAFF"))),
             Map.entry("nav.admin", new SitemapEntry("nav.admin", "/admin", "لوحة العمليات والمؤشرات التنفيذية", "Admin KPI Dashboard", List.of("ROLE_STAFF"))),
             Map.entry("nav.admin_applications", new SitemapEntry("nav.admin_applications", "/admin/applications", "إدارة طلبات الانتساب والعضويات", "Applications Review", List.of("ROLE_STAFF"))),
             Map.entry("nav.admin_tiers", new SitemapEntry("nav.admin_tiers", "/admin/tiers", "محرر فئات العضوية والرسوم", "Tier Editor", List.of("ROLE_STAFF"))),
+            Map.entry("nav.admin_domains", new SitemapEntry("nav.admin_domains", "/admin/domains", "إدارة المجالات والتصنيفات", "CX Domains Manager", List.of("ROLE_STAFF"))),
             Map.entry("nav.admin_activities", new SitemapEntry("nav.admin_activities", "/admin/activities", "إدارة الفعاليات وتسجيل الحضور بالرمز", "Activity Management", List.of("ROLE_STAFF"))),
             Map.entry("nav.admin_tickets", new SitemapEntry("nav.admin_tickets", "/admin/tickets", "تذاكر الدعم والمسائل المعلقة", "Ticket Triage", List.of("ROLE_STAFF"))),
             Map.entry("nav.admin_bylaws", new SitemapEntry("nav.admin_bylaws", "/admin/bylaws", "إدارة وفهرسة لوائح الجمعية", "Bylaws Manager", List.of("ROLE_STAFF")))
@@ -67,6 +69,12 @@ public class SitemapRegistry {
         }
         if (q.contains("فئات") || q.contains("رسوم") || q.contains("مقارنة") || q.contains("tier") || q.contains("اسعار") || q.contains("باقات")) {
             return Optional.of(entries.get("nav.tiers"));
+        }
+        if (q.contains("دليل") || q.contains("directory") || q.contains("منشآت") || q.contains("خبراء")) {
+            return Optional.of(entries.get("nav.directory"));
+        }
+        if (q.contains("مجالات") || q.contains("تصنيفات") || q.contains("domains")) {
+            return Optional.of(entries.get("nav.admin_domains"));
         }
         if (q.contains("بطاقة") || q.contains("بطاقتي") || q.contains("عضوية") || q.contains("عضويتي") || q.contains("حسابي") || q.contains("dashboard") || q.contains("الملف الشخصي")) {
             return Optional.of(entries.get("nav.member"));

@@ -27,7 +27,22 @@ public record OnboardingDTO(
         Boolean newsletterOptIn,
         Member.AccountType accountType,
         @Valid CompanyInfo company,
-        @NotBlank String tierCode) {
+        @NotBlank String tierCode,
+        @Size(max = 255) String linkedinUrl,
+        @Size(max = 700_000) String photoUrl) {
+
+    private static final java.util.regex.Pattern LINKEDIN_URL_RE =
+            java.util.regex.Pattern.compile("(?i)^https?://([a-z0-9-]+\\.)?linkedin\\.com/.*$");
+
+    public OnboardingDTO(
+            String firstNameAr, String lastNameAr, String firstNameEn, String lastNameEn,
+            String nationalId, String phone, LocalDate birthDate, Member.Gender gender,
+            String email, String password, Boolean agreedPrivacy, Boolean agreedTerms,
+            Boolean newsletterOptIn, Member.AccountType accountType, CompanyInfo company, String tierCode) {
+        this(firstNameAr, lastNameAr, firstNameEn, lastNameEn, nationalId, phone, birthDate, gender,
+                email, password, agreedPrivacy, agreedTerms, newsletterOptIn, accountType, company, tierCode,
+                null, null);
+    }
 
     public boolean resolvedNewsletterOptIn() {
         return Boolean.TRUE.equals(newsletterOptIn);
@@ -38,7 +53,21 @@ public record OnboardingDTO(
             @NotBlank @Pattern(regexp = "^\\d{10}$", message = "10-digit Unified Number expected") String unifiedNumber,
             @NotBlank @Size(max = 160) String representativeName,
             @NotBlank @Pattern(regexp = "^(\\+9665|05)\\d{8}$", message = "Saudi mobile number expected")
-            String representativeMobile) {}
+            String representativeMobile,
+            @Size(max = 1000) String descriptionAr,
+            @Size(max = 255) String websiteUrl,
+            @Size(max = 1000) String productsSummaryAr) {
+
+        public CompanyInfo(String companyName, String unifiedNumber,
+                           String representativeName, String representativeMobile) {
+            this(companyName, unifiedNumber, representativeName, representativeMobile, null, null, null);
+        }
+    }
+
+    @AssertTrue(message = "Valid LinkedIn profile URL expected")
+    public boolean isLinkedinUrlValid() {
+        return linkedinUrl == null || linkedinUrl.isBlank() || LINKEDIN_URL_RE.matcher(linkedinUrl.strip()).matches();
+    }
 
     @AssertTrue(message = "Invalid Saudi National ID checksum")
     public boolean isNationalIdValid() {

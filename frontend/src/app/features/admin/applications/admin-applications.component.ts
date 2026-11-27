@@ -1,7 +1,8 @@
 import { Component, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { BankTransferPayment } from '../../../core/models/athar.models';
 import { AdminApiService, errorMessage } from '../admin-api.service';
-import { date, MEMBER_STATUS, num } from '../admin-format';
+import { date, MEMBER_STATUS, num, sar } from '../admin-format';
 import { ApplicationRow, MemberStatus } from '../admin.models';
 
 type Action = 'approve' | 'reject' | 'suspend' | 'reinstate';
@@ -88,6 +89,66 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
       <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{{ error() }}</p>
     }
 
+    @if (transfersError()) {
+      <div role="alert" class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
+        <span>تعذر تحميل التحويلات البنكية المعلقة: {{ transfersError() }}</span>
+        <button
+          type="button"
+          (click)="loadBankTransfers()"
+          [disabled]="transfersLoading()"
+          class="rounded-xl border border-red-300 bg-white px-3.5 py-1.5 text-xs font-bold text-red-800 hover:bg-red-100 disabled:opacity-50"
+        >
+          {{ transfersLoading() ? 'جارٍ التحديث…' : 'إعادة المحاولة' }}
+        </button>
+      </div>
+    }
+    @if (!transfersError() && pendingTransfers().length > 0) {
+      <section class="mt-5 rounded-2xl border border-amber-300 bg-amber-50/70 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-amber-950">التحويلات البنكية المعلقة للتحقق ({{ pendingTransfers().length }})</h2>
+            <p class="text-xs text-amber-900">عند تأكيد التحويل تتفعّل العضوية تلقائياً.</p>
+          </div>
+        </div>
+        <div class="mt-3 space-y-2">
+          @for (bt of pendingTransfers(); track bt.id) {
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-4 py-3 text-xs">
+              <div>
+                <p class="font-bold text-[#0b0e1d]">
+                  {{ bt.fullNameAr }} · <span class="font-mono" dir="ltr">{{ bt.membershipNumber }}</span> · {{ bt.tierNameAr }}
+                </p>
+                <p class="mt-0.5 text-slate-600">
+                  المرجع: <span class="font-mono font-bold text-slate-900" dir="ltr">{{ bt.bankTransferReference }}</span>
+                  · المبلغ: <strong class="tabular-nums">{{ sar(bt.amountHalalas) }} ر.س</strong>
+                  @if (bt.bankTransferNote) {
+                    · {{ bt.bankTransferNote }}
+                  }
+                </p>
+              </div>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  (click)="resolveBankTransfer(bt, true)"
+                  [disabled]="busy()"
+                  class="rounded-xl bg-[#012f18] px-3 py-1.5 font-bold text-white hover:bg-[#0b0e1d] disabled:opacity-50"
+                >
+                  تأكيد وتفعيل
+                </button>
+                <button
+                  type="button"
+                  (click)="resolveBankTransfer(bt, false)"
+                  [disabled]="busy()"
+                  class="rounded-xl border border-red-200 bg-white px-3 py-1.5 font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  رفض
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
     <section class="mt-5 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white" [attr.aria-busy]="loading()">
       <h2 class="visually-hidden">نتائج السجل</h2>
       <div class="overflow-x-auto">
@@ -128,6 +189,9 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
                       <button type="button" (click)="ask(row, 'reinstate')" class="rounded-xl border border-[#e5e7eb] bg-white px-3 py-1.5 text-xs font-bold text-[#0b0e1d] transition hover:bg-[#f4f6fb]">إعادة التفعيل</button>
                     } @else {
                       <button type="button" (click)="ask(row, 'suspend')" class="rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-50">إيقاف</button>
+                    }
+                    @if (row.tierCode === 'AMBASSADOR' && row.welcomePostStatus === 'SCHEDULED') {
+                      <button type="button" (click)="publishWelcomePost(row)" [disabled]="busy()" class="rounded-xl border border-[#323A89]/30 bg-[#323A89]/8 px-3 py-1.5 text-xs font-bold text-[#323A89] transition hover:bg-[#323A89]/15">نشر الترحيب</button>
                     }
                   </div>
                 </td>
@@ -192,12 +256,15 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
   ];
 
   protected readonly rows = signal<ApplicationRow[]>([]);
+  protected readonly pendingTransfers = signal<BankTransferPayment[]>([]);
   protected readonly q = signal('');
   protected readonly status = signal<MemberStatus | null>(null);
   protected readonly page = signal(0);
   protected readonly total = signal(0);
   protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
+  protected readonly transfersLoading = signal(false);
+  protected readonly transfersError = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
@@ -209,6 +276,7 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
   protected readonly Math = Math;
   protected readonly num = num;
   protected readonly date = date;
+  protected readonly sar = sar;
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private requestSeq = 0;
@@ -219,6 +287,56 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
     if (status && status in MEMBER_STATUS) this.status.set(status);
     this.q.set(qp.get('q') ?? '');
     void this.load();
+    void this.loadBankTransfers();
+  }
+
+  protected async resolveBankTransfer(bt: BankTransferPayment, confirm: boolean): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      if (confirm) {
+        await this.api.confirmBankTransfer(bt.id);
+        this.notice.set(`تم تأكيد التحويل البنكي وتفعيل عضوية ${bt.fullNameAr}`);
+      } else {
+        await this.api.rejectBankTransfer(bt.id);
+        this.notice.set(`تم رفض التحويل البنكي لـ ${bt.fullNameAr}`);
+      }
+      await Promise.all([this.load(), this.loadBankTransfers()]);
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async publishWelcomePost(row: ApplicationRow): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const updated = await this.api.updateWelcomePost(row.id, 'PUBLISHED');
+      this.rows.update((list) => list.map((r) => (r.id === updated.id ? updated : r)));
+      this.notice.set(`تم توثيق نشر ترحيب السفير لـ ${row.fullNameAr}`);
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async loadBankTransfers(): Promise<void> {
+    if (this.transfersLoading()) return;
+    this.transfersLoading.set(true);
+    this.transfersError.set(null);
+    try {
+      const list = await this.api.bankTransfers();
+      this.pendingTransfers.set(list.filter((t) => t.status === 'INITIATED'));
+    } catch (e) {
+      this.transfersError.set(errorMessage(e));
+    } finally {
+      this.transfersLoading.set(false);
+    }
   }
 
   ngOnDestroy(): void {

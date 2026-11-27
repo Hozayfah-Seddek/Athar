@@ -9,9 +9,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import sa.cx.athar.config.SecurityConfig;
 import sa.cx.athar.model.Payment;
+import sa.cx.athar.repository.CxDomainRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.OrganizationRepository;
 import sa.cx.athar.service.CesService;
 import sa.cx.athar.service.MembershipService;
 import sa.cx.athar.service.PaymentGatewayException;
@@ -37,6 +39,10 @@ class PublicControllerWebhookTest {
     private MembershipTierRepository tiers;
     @MockitoBean
     private MemberProfileRepository profiles;
+    @MockitoBean
+    private OrganizationRepository organizations;
+    @MockitoBean
+    private CxDomainRepository domains;
     @MockitoBean
     private MembershipService membership;
     @MockitoBean

@@ -27,6 +27,7 @@ public class MembershipTier {
     private String nameAr;
     private String nameEn;
     private int annualFeeHalalas;
+    private int durationMonths = 12;
     private String benefitsAr;
 
     @Enumerated(EnumType.STRING)

@@ -139,11 +139,12 @@ public class SkillDispatcher {
                     "REFUSED",
                     Department.LEGAL.name(),
                     null
-            );
+            ).withAgentRole("SUPPORT_AGENT");
         }
 
         IntentClassificationDTO classification = classifier.classify(rawMessage);
         String intentKey = classification.intent().name().toUpperCase(Locale.ROOT);
+        String defaultRole = agentRoleForIntent(classification.intent());
 
         if (classification.intent() == Intent.INFORMATIONAL) {
             if (sitemapRegistry != null && isExplicitRedirectRequest(rawMessage)) {
@@ -164,7 +165,9 @@ public class SkillDispatcher {
                                 false,
                                 entry.path(),
                                 label,
-                                true
+                                true,
+                                false,
+                                "SUPPORT_AGENT"
                         );
                     }
                     String denied = isArabic
@@ -176,7 +179,7 @@ public class SkillDispatcher {
                             classification.intent().name(),
                             classification.department().name(),
                             null
-                    );
+                    ).withAgentRole("SUPPORT_AGENT");
                 }
             }
             if (workflowRegistry != null) {
@@ -203,7 +206,7 @@ public class SkillDispatcher {
                             false,
                             redirect != null ? redirect.path() : null,
                             redirect != null ? redirect.label() : null
-                    );
+                    ).withAgentRole("SUPPORT_AGENT");
                 }
             }
             if (sitemapRegistry != null) {
@@ -224,7 +227,7 @@ public class SkillDispatcher {
                             false,
                             redirect != null ? redirect.path() : null,
                             redirect != null ? redirect.label() : null
-                    );
+                    ).withAgentRole("SUPPORT_AGENT");
                 }
             }
         }
@@ -237,7 +240,7 @@ public class SkillDispatcher {
                 return new ChatResponseDTO(
                         isArabic ? UNEXPECTED_ERROR_AR : "Service currently unavailable.",
                         List.of(), classification.intent().name(), classification.department().name(), null
-                );
+                ).withAgentRole(defaultRole);
             }
         }
 
@@ -246,18 +249,18 @@ public class SkillDispatcher {
             return new ChatResponseDTO(
                     isArabic ? AUTH_DENIED_MSG_AR : AUTH_DENIED_MSG_EN,
                     List.of(), classification.intent().name(), classification.department().name(), null
-                );
+                ).withAgentRole(defaultRole);
         }
 
         try {
             ChatResponseDTO response = skill.execute(classification, auth, requesterName, requesterEmail);
-            return enrichSkillRedirectIfAuthorized(response, auth, isArabic);
+            return enrichSkillRedirectIfAuthorized(response, auth, isArabic).withAgentRole(defaultRole);
         } catch (Exception e) {
             log.warn("Skill execution failed for {}", skill.getName(), e);
             String answer = isArabic ? BylawRagSkill.NO_ANSWER_MSG_AR : BylawRagSkill.NO_ANSWER_MSG_EN;
             return new ChatResponseDTO(
                     answer, List.of(), classification.intent().name(), classification.department().name(),
-                    null, false, null, null, false, true
+                    null, false, null, null, false, true, defaultRole
             );
         }
     }
@@ -312,8 +315,17 @@ public class SkillDispatcher {
                 result.ticketId(), false,
                 ticketRedirect != null ? ticketRedirect.path() : null,
                 ticketRedirect != null ? ticketRedirect.label() : null,
-                false, false
+                false, false, "SUPPORT_AGENT"
         );
+    }
+
+    private static String agentRoleForIntent(Intent intent) {
+        if (intent == null) return "SUPPORT_AGENT";
+        return switch (intent) {
+            case MEMBER_VERIFICATION -> "MEMBERSHIP_AGENT";
+            case STAFF_COMMAND -> "INSIGHTS_AGENT";
+            case INFORMATIONAL -> "SUPPORT_AGENT";
+        };
     }
 
     static boolean isExplicitRedirectRequest(String text) {
@@ -383,7 +395,10 @@ public class SkillDispatcher {
                 response.handoffTicketId(),
                 response.requesterDetailsRequired(),
                 target.path(),
-                target.label()
+                target.label(),
+                response.autoRedirect(),
+                response.escalationOffered(),
+                response.agentRole()
         );
     }
 

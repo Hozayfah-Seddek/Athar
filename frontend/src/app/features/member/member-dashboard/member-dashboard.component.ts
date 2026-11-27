@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { MemberDashboard } from '../../../core/models/athar.models';
+import { MemberDashboard, PartnerOffer } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
 import { date, MEMBER_STATUS } from '../../admin/admin-format';
 import { MemberStatus } from '../../admin/admin.models';
@@ -144,28 +144,146 @@ function resolveImpactLevel(points: number): ImpactLevel {
             <p class="mt-1">سيُفتح لك السداد هنا مباشرة بعد قبول الطلب.</p>
           </div>
         } @else if (d.status === 'PENDING_PAYMENT') {
-          <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
-            <div>
-              <p class="font-bold">تم قبول طلبك 🎉</p>
-              <p class="mt-1">أكمل سداد الرسوم لتفعيل عضويتك وإصدار بطاقتك الرقمية.</p>
+          <div class="mt-6 space-y-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="font-bold">تم قبول طلبك 🎉</p>
+                <p class="mt-1">أكمل السداد إلكترونياً أو قدّم مرجع التحويل البنكي لتفعيل عضويتك وإصدار بطاقتك الرقمية.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  (click)="renew()"
+                  [disabled]="renewing()"
+                  class="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                >
+                  {{ renewing() ? 'جاري التحويل للسداد...' : 'إتمام السداد الإلكتروني' }}
+                </button>
+                <button
+                  type="button"
+                  (click)="bankTransferOpen.set(!bankTransferOpen())"
+                  class="rounded-xl border border-amber-400 bg-white px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100"
+                >
+                  تحويل بنكي
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              (click)="renew()"
-              [disabled]="renewing()"
-              class="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
-            >
-              {{ renewing() ? 'جاري التحويل للسداد...' : 'إتمام السداد' }}
-            </button>
+            @if (d.pendingBankTransferRef) {
+              <p class="rounded-lg bg-white/80 px-3 py-2 text-xs font-semibold text-amber-950">
+                تم تسجيل مرجع التحويل البنكي (<span class="font-mono" dir="ltr">{{ d.pendingBankTransferRef }}</span>) وهو بانتظار مطابقة الإدارة المالية.
+              </p>
+            }
+            @if (bankTransferOpen()) {
+              <form (submit)="submitBankTransfer($event)" class="grid gap-3 rounded-xl border border-amber-200 bg-white p-4 sm:grid-cols-3">
+                <div>
+                  <label for="bank-ref" class="block text-xs font-bold text-slate-800">رقم مرجع التحويل البنكي</label>
+                  <input
+                    id="bank-ref"
+                    name="bankTransferReference"
+                    required
+                    maxlength="120"
+                    placeholder="SA-TRF-2026-0001"
+                    dir="ltr"
+                    [(ngModel)]="bankRef"
+                    class="mt-1 w-full rounded-xl border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label for="bank-note" class="block text-xs font-bold text-slate-800">ملاحظة التحويل (اختياري)</label>
+                  <input
+                    id="bank-note"
+                    name="note"
+                    maxlength="500"
+                    placeholder="اسم البنك المحوّل منه"
+                    [(ngModel)]="bankNote"
+                    class="mt-1 w-full rounded-xl border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+                <div class="flex items-end">
+                  <button
+                    type="submit"
+                    [disabled]="bankSubmitting()"
+                    class="w-full rounded-xl bg-[#0b0e1d] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#323A89] disabled:opacity-50"
+                  >
+                    {{ bankSubmitting() ? 'جارٍ الإرسال…' : 'إرسال مرجع التحويل' }}
+                  </button>
+                </div>
+              </form>
+            }
           </div>
         } @else if (d.status === 'REJECTED') {
           <div role="status" class="mt-6 rounded-xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-rose-200">
-            لم يُقبل طلب الانضمام. للاستفسار تواصل مع الجمعية عبر Care&#64;cxa.sa.
+            لم يُقبل طلب الانضمام. للاستفسار تواصل مع الجمعية عبر pr&#64;cxa.sa.
           </div>
         } @else if (d.status === 'SUSPENDED') {
           <div role="status" class="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800 ring-1 ring-red-200">
-            عضويتك موقوفة حالياً. للاستفسار تواصل مع الجمعية عبر Care&#64;cxa.sa.
+            عضويتك موقوفة حالياً. للاستفسار تواصل مع الجمعية عبر pr&#64;cxa.sa.
           </div>
+        }
+
+        @if (d.tierCode === 'AMBASSADOR' && d.welcomePostStatus && d.welcomePostStatus !== 'NOT_APPLICABLE') {
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#323A89]/20 bg-[#323A89]/5 px-4 py-3 text-sm">
+            <div>
+              <span class="font-bold text-[#323A89]">حالة ترحيب السفير عبر منصات الجمعية:</span>
+              @if (d.welcomePostStatus === 'PUBLISHED') {
+                <span class="ms-2 font-semibold text-emerald-800">تم نشر الترحيب على قنوات التواصل والبريد ✓</span>
+              } @else {
+                <span class="ms-2 font-semibold text-slate-700">
+                  مجدول للنشر وفق جدول الجمعية{{ d.welcomePostScheduledFor ? ' بتاريخ ' + d.welcomePostScheduledFor : '' }}
+                </span>
+              }
+            </div>
+          </div>
+        }
+
+        @if (d.status === 'ACTIVE' && d.upgradeOptions && d.upgradeOptions.length > 0) {
+          @for (opt of d.upgradeOptions; track opt.tierCode) {
+            <div class="mt-4 rounded-xl border border-[#2e3bff]/30 bg-gradient-to-l from-[#2e3bff]/10 to-[#012f18]/5 p-4 text-sm">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p class="font-extrabold text-[#0b0e1d]">
+                    ترقية ذاتية متاحة: انتقل إلى عضوية {{ opt.tierNameAr }}
+                  </p>
+                  <p class="mt-0.5 text-xs text-slate-600">
+                    سدد فرق الرسوم فقط (<strong class="text-[#323A89]">{{ opt.differenceHalalas / 100 }} ريال سعودي</strong>) للوصول للفعاليات الحصرية والترحيب الرسمي.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  (click)="upgradePanelOpen.set(!upgradePanelOpen())"
+                  class="rounded-xl bg-[#2e3bff] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#252c6d]"
+                >
+                  {{ upgradePanelOpen() ? 'إخفاء' : 'ترقية العضوية الآن' }}
+                </button>
+              </div>
+              @if (upgradePanelOpen()) {
+                <form (submit)="upgradeTo($event, opt.tierCode)" class="mt-3 flex flex-wrap items-end gap-3 border-t border-slate-200 pt-3">
+                  @if (opt.requiresLinkedin && !d.linkedinUrl) {
+                    <div class="min-w-[240px] flex-1">
+                      <label for="upgrade-linkedin" class="block text-xs font-bold text-slate-800">رابط حساب LinkedIn (مطلوب للسفير)</label>
+                      <input
+                        id="upgrade-linkedin"
+                        name="linkedinUrl"
+                        type="url"
+                        required
+                        dir="ltr"
+                        placeholder="https://www.linkedin.com/in/username"
+                        [(ngModel)]="upgradeLinkedinUrl"
+                        class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                      />
+                    </div>
+                  }
+                  <button
+                    type="submit"
+                    [disabled]="upgrading()"
+                    class="rounded-xl bg-[#012f18] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0b0e1d] disabled:opacity-50"
+                  >
+                    {{ upgrading() ? 'جارٍ الترقية…' : 'سداد الفرق (' + (opt.differenceHalalas / 100) + ' ر.س) والترقية' }}
+                  </button>
+                </form>
+              }
+            </div>
+          }
         }
         <div class="mt-8 grid gap-6 md:grid-cols-3">
           <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:col-span-2">
@@ -293,6 +411,48 @@ function resolveImpactLevel(points: number): ImpactLevel {
             </p>
           </aside>
         </div>
+
+        <!-- Partner Offers Section (Q9 & FAQ) -->
+        @if (offers().length > 0) {
+          <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900">عروض وخصومات الشركاء</h2>
+                <p class="text-xs text-slate-500">مزايا حصرية لأعضاء الجمعية من شركاء تجربة العميل.</p>
+              </div>
+              <span class="rounded-full bg-[#323A89]/10 px-3 py-1 text-xs font-bold text-[#323A89]">
+                {{ offers().length }} عروض نشطة
+              </span>
+            </div>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+              @for (offer of offers(); track offer.id) {
+                <article class="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                  <div>
+                    <p class="text-xs font-bold text-[#323A89]">{{ offer.partnerNameAr }}</p>
+                    <h3 class="mt-1 text-sm font-extrabold text-slate-900">{{ offer.titleAr }}</h3>
+                    @if (offer.descriptionAr) {
+                      <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ offer.descriptionAr }}</p>
+                    }
+                  </div>
+                  @if (offer.discountCode) {
+                    <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
+                      <code class="rounded bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#012f18] ring-1 ring-slate-200" dir="ltr">
+                        {{ offer.discountCode }}
+                      </code>
+                      <button
+                        type="button"
+                        (click)="copyOfferCode(offer.discountCode)"
+                        class="text-xs font-bold text-[#323A89] hover:underline"
+                      >
+                        {{ copiedCode() === offer.discountCode ? 'تم النسخ ✓' : 'نسخ الكود' }}
+                      </button>
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          </section>
+        }
       } @else if (loading()) {
         <p class="mt-8 text-sm text-slate-600" role="status">جاري تحميل بيانات العضو...</p>
       } @else {
@@ -525,6 +685,15 @@ export class MemberDashboardComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly renewing = signal(false);
   protected readonly dashboard = signal<MemberDashboard | null>(null);
+  protected readonly offers = signal<PartnerOffer[]>([]);
+  protected readonly copiedCode = signal<string | null>(null);
+  protected readonly upgradePanelOpen = signal(false);
+  protected readonly upgrading = signal(false);
+  protected upgradeLinkedinUrl = '';
+  protected readonly bankTransferOpen = signal(false);
+  protected readonly bankSubmitting = signal(false);
+  protected bankRef = '';
+  protected bankNote = '';
   protected readonly notice = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   protected readonly showRenewalCes = signal(false);
   protected readonly cardOpen = signal(false);
@@ -589,10 +758,81 @@ export class MemberDashboardComponent implements OnInit {
     this.loading.set(true);
     try {
       this.dashboard.set(await firstValueFrom(this.api.getMemberDashboard()));
+      try {
+        this.offers.set(await firstValueFrom(this.api.getPartnerOffers()));
+      } catch {
+        this.offers.set([]);
+      }
     } catch {
       this.dashboard.set(null);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  protected async upgradeTo(event: Event, targetTierCode: string): Promise<void> {
+    event.preventDefault();
+    if (this.upgrading()) return;
+    this.upgrading.set(true);
+    this.notice.set(null);
+    try {
+      const res = await firstValueFrom(
+        this.api.upgradeMembership({
+          targetTierCode,
+          linkedinUrl: this.upgradeLinkedinUrl.trim() || undefined,
+        }),
+      );
+      if (res?.checkoutUrl) {
+        window.location.assign(res.checkoutUrl);
+        return;
+      }
+      this.upgradePanelOpen.set(false);
+      await this.load();
+      this.notice.set({ kind: 'ok', text: 'تمت ترقية عضويتك بنجاح!' });
+    } catch (err) {
+      this.notice.set({ kind: 'error', text: this.errorText(err, 'تعذر إتمام الترقية. تأكد من إدخال رابط LinkedIn صحيح.') });
+    } finally {
+      this.upgrading.set(false);
+    }
+  }
+
+  protected async submitBankTransfer(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.bankSubmitting() || !this.bankRef.trim()) return;
+    this.bankSubmitting.set(true);
+    this.notice.set(null);
+    try {
+      await firstValueFrom(
+        this.api.submitBankTransfer({
+          bankTransferReference: this.bankRef.trim(),
+          note: this.bankNote.trim() || undefined,
+        }),
+      );
+      this.bankRef = '';
+      this.bankNote = '';
+      this.bankTransferOpen.set(false);
+      await this.load();
+      this.notice.set({ kind: 'ok', text: 'تم إرسال مرجع التحويل البنكي وسيتم التحقق منه وتفعيل العضوية قريباً.' });
+    } catch (err) {
+      this.notice.set({ kind: 'error', text: this.errorText(err, 'تعذر إرسال مرجع التحويل البنكي.') });
+    } finally {
+      this.bankSubmitting.set(false);
+    }
+  }
+
+  protected async copyOfferCode(code: string): Promise<void> {
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      this.notice.set({ kind: 'error', text: 'تعذر نسخ رمز العرض؛ يرجى نسخه يدوياً.' });
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(code);
+      this.copiedCode.set(code);
+      setTimeout(() => {
+        if (this.copiedCode() === code) this.copiedCode.set(null);
+      }, 2000);
+    } catch {
+      this.notice.set({ kind: 'error', text: 'تعذر نسخ رمز العرض؛ يرجى نسخه يدوياً.' });
     }
   }
 

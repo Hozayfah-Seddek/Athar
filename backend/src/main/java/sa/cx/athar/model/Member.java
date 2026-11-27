@@ -8,6 +8,7 @@ import lombok.Setter;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -32,8 +33,11 @@ public class Member {
 
     public enum AccountType { INDIVIDUAL, COMPANY }
 
+    public enum WelcomePostStatus { NOT_APPLICABLE, SCHEDULED, PUBLISHED }
+
     static final Duration TERM = Duration.ofDays(365);
     public static final Duration GRACE_WINDOW = Duration.ofDays(30);
+    private static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -90,6 +94,14 @@ public class Member {
     private int points;
     private Instant joinedAt;
     private Instant expiresAt;
+    private String linkedinUrl;
+    private String photoUrl;
+
+    @Enumerated(EnumType.STRING)
+    private WelcomePostStatus welcomePostStatus = WelcomePostStatus.NOT_APPLICABLE;
+
+    private LocalDate welcomePostScheduledFor;
+    private long paymentSequence;
 
     @Column(insertable = false, updatable = false)
     private Instant createdAt;
@@ -99,6 +111,11 @@ public class Member {
     @Column(name = "badge")
     private Set<String> badges = new HashSet<>();
 
+    /** Shared per-member monotonic payment sequence (called while holding the member row lock). */
+    public long nextPaymentOrder() {
+        return ++this.paymentSequence;
+    }
+
     /** Payment confirmed for a new or lapsed membership. */
     public void activate(Instant now) {
         if (status != Status.PENDING_PAYMENT && status != Status.EXPIRED && status != Status.GRACE_PERIOD) {
@@ -106,7 +123,7 @@ public class Member {
         }
         status = Status.ACTIVE;
         if (joinedAt == null) joinedAt = now;
-        expiresAt = now.plus(TERM);
+        expiresAt = now.plus(resolvedTerm(now));
     }
 
     /** Renewal extends from the current expiry if still valid, otherwise from now. */
@@ -115,8 +132,15 @@ public class Member {
             throw new IllegalStateException("Cannot renew member in status " + status);
         }
         Instant base = (expiresAt != null && expiresAt.isAfter(now)) ? expiresAt : now;
-        expiresAt = base.plus(TERM);
+        expiresAt = base.plus(resolvedTerm(base));
         status = Status.ACTIVE;
+    }
+
+    private Duration resolvedTerm(Instant from) {
+        if (tier == null || tier.getDurationMonths() <= 0 || tier.getDurationMonths() == 12) {
+            return TERM;
+        }
+        return Duration.between(from, from.atZone(RIYADH).plusMonths(tier.getDurationMonths()).toInstant());
     }
 
     public void expire() {

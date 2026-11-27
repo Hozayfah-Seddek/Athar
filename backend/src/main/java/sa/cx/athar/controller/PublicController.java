@@ -6,14 +6,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import sa.cx.athar.dto.CESScoreDTO;
+import sa.cx.athar.dto.CxDomainDTO;
 import sa.cx.athar.dto.DirectoryEntryDTO;
 import sa.cx.athar.dto.OnboardingDTO;
+import sa.cx.athar.dto.OrgDirectoryEntryDTO;
 import sa.cx.athar.dto.TierDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.Payment;
+import sa.cx.athar.repository.CxDomainRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.OrganizationRepository;
 import sa.cx.athar.service.CesService;
 import sa.cx.athar.service.MembershipService;
 import sa.cx.athar.service.PaymentService;
@@ -24,7 +28,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
-/** Unauthenticated endpoints: tier comparison, public directory, onboarding, anonymous CES pulse, payment webhook. */
+/** Unauthenticated endpoints: tier comparison, public directory, domains, organizations, onboarding, CES, webhooks. */
 @RestController
 @RequestMapping("/api/public")
 @RequiredArgsConstructor
@@ -32,6 +36,8 @@ public class PublicController {
 
     private final MembershipTierRepository tiers;
     private final MemberProfileRepository profiles;
+    private final OrganizationRepository organizations;
+    private final CxDomainRepository domains;
     private final MembershipService membership;
     private final CesService ces;
     private final PaymentWebhookService webhooks;
@@ -43,9 +49,22 @@ public class PublicController {
                 .stream().map(TierDTO::of).toList();
     }
 
+    @GetMapping("/domains")
+    public List<CxDomainDTO> domains() {
+        return domains.findByActiveTrueOrderBySortOrderAscNameArAsc().stream()
+                .map(CxDomainDTO::of).toList();
+    }
+
     @GetMapping("/directory")
     public List<DirectoryEntryDTO> directory() {
         return profiles.findPublicDirectory(
+                Member.Role.MEMBER,
+                EnumSet.of(Member.Status.ACTIVE, Member.Status.GRACE_PERIOD));
+    }
+
+    @GetMapping("/organizations")
+    public List<OrgDirectoryEntryDTO> organizations() {
+        return organizations.findPublicOrganizations(
                 Member.Role.MEMBER,
                 EnumSet.of(Member.Status.ACTIVE, Member.Status.GRACE_PERIOD));
     }
