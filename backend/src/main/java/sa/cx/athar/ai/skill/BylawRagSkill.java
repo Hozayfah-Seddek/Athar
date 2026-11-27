@@ -14,10 +14,11 @@ import sa.cx.athar.ai.guardrails.HandoffTicketService;
 import sa.cx.athar.ai.rag.SemanticSearchService;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Informational bylaw question-answering skill using vector search (RAG) + confidence guardrail.
- * Answers with grounded citations when confidence >= threshold, or hands off to staff ticket.
+ * Answers with grounded citations when confidence >= threshold, or offers optional ticket escalation.
  */
 @Slf4j
 @Component
@@ -25,10 +26,21 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BylawRagSkill implements Skill {
 
+    public static final String NO_ANSWER_MSG_AR = "لم أجد إجابة.";
+    public static final String NO_ANSWER_MSG_EN = "I couldn't find an answer.";
     public static final String HANDOFF_MSG =
-            "لم أجد إجابة موثوقة. إحالة استفسارك للدعم الفني وفتح تذكرة بذلك.";
+            "تم إنشاء تذكرة الدعم بنجاح، ويمكنك متابعتها في صفحة التذاكر الخاصة بك.";
     public static final String REQUESTER_DETAILS_REQUIRED_MSG =
-            "لم أجد إجابة موثوقة. أدخل اسمك وبريدك الإلكتروني لإحالة استفسارك للدعم الفني وفتح تذكرة بذلك.";
+            "لفتح تذكرة الدعم، يرجى إدخال اسمك وبريدك الإلكتروني.";
+    public static final String REQUESTER_DETAILS_REQUIRED_MSG_EN =
+            "To open a support ticket, please enter your name and email.";
+
+    public static String ticketCreatedMessage(UUID ticketId, boolean isArabic) {
+        if (isArabic) {
+            return "تم إنشاء تذكرة الدعم بنجاح، رقم التذكرة: #" + ticketId + "، ويمكنك متابعتها في صفحة التذاكر الخاصة بك.";
+        }
+        return "Support ticket created successfully, ticket number: #" + ticketId + ". You can find it on your tickets page.";
+    }
 
     private final SemanticSearchService search;
     private final ConfidenceEvaluator confidence;
@@ -59,26 +71,25 @@ public class BylawRagSkill implements Skill {
     public ChatResponseDTO execute(IntentClassificationDTO c, Authentication auth,
                                    String requesterName, String requesterEmail) {
         if (props.mockMode()) {
-            return handoff(c, auth, requesterName, requesterEmail);
+            return offerEscalation(c);
         }
         try {
             List<Document> matches = search.search(c.redactedText());
             if (!confidence.isConfident(matches)) {
-                return handoff(c, auth, requesterName, requesterEmail);
+                return offerEscalation(c);
             }
             SemanticSearchService.Answer a = search.answer(c.redactedText(), confidence.confidentOnly(matches));
             return new ChatResponseDTO(a.text(), a.citations(), c.intent().name(), c.department().name(), null);
         } catch (RuntimeException e) {
-            log.warn("RAG pipeline failed, handing off", e);
-            return handoff(c, auth, requesterName, requesterEmail);
+            log.warn("RAG pipeline failed, offering escalation", e);
+            return offerEscalation(c);
         }
     }
 
-    private ChatResponseDTO handoff(IntentClassificationDTO c, Authentication auth,
-                                    String requesterName, String requesterEmail) {
-        HandoffTicketService.Result result = handoff.open(c, auth, requesterName, requesterEmail);
-        String answer = result.requesterDetailsRequired() ? REQUESTER_DETAILS_REQUIRED_MSG : HANDOFF_MSG;
+    private ChatResponseDTO offerEscalation(IntentClassificationDTO c) {
+        boolean isArabic = SkillDispatcher.isArabicText(c.redactedText());
+        String answer = isArabic ? NO_ANSWER_MSG_AR : NO_ANSWER_MSG_EN;
         return new ChatResponseDTO(answer, List.of(), c.intent().name(), c.department().name(),
-                result.ticketId(), result.requesterDetailsRequired());
+                null, false, null, null, false, true);
     }
 }

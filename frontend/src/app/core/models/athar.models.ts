@@ -151,6 +151,7 @@ export interface ChatRequest {
   message: string;
   requesterName?: string;
   requesterEmail?: string;
+  escalate?: boolean;
 }
 
 export interface ChatResponse {
@@ -160,6 +161,10 @@ export interface ChatResponse {
   department: string;
   handoffTicketId: string | null;
   requesterDetailsRequired: boolean;
+  redirectPath?: string | null;
+  redirectLabel?: string | null;
+  autoRedirect?: boolean;
+  escalationOffered?: boolean;
 }
 
 export interface AuthMe {

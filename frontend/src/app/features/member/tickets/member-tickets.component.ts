@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { dateTime, departmentLabel, intentLabel, num, TICKET_STATUS } from '../../admin/admin-format';
 import { Department, TicketMessage, TicketPriority, TicketStatus } from '../../admin/admin.models';
@@ -287,6 +288,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
 })
 export class MemberTicketsComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly route = inject(ActivatedRoute);
   private readonly closeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('closeDialog');
 
   protected readonly filterTabs: { value: TicketFilter; label: string }[] = [
@@ -349,9 +351,16 @@ export class MemberTicketsComponent implements OnInit {
     try {
       const list = await firstValueFrom(this.http.get<MemberTicket[]>('/api/member/tickets'));
       this.tickets.set(list);
+      const requestedId = this.route.snapshot.queryParamMap.get('ticket');
+      const requested = requestedId ? list.find((t) => t.id === requestedId) : undefined;
       const visible = this.filteredTickets();
       const current = this.selectedId();
-      if (current && list.some((t) => t.id === current)) {
+      if (requested) {
+        if (requested.status === 'CLOSED' && this.filter() === 'LIVE') {
+          this.filter.set('ALL');
+        }
+        this.selectTicket(requested);
+      } else if (current && list.some((t) => t.id === current)) {
         void this.loadMessages(current, this.selectionSeq);
       } else if (visible.length > 0) {
         this.selectTicket(visible[0]);

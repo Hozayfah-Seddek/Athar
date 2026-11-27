@@ -13,6 +13,7 @@ import sa.cx.athar.ai.skill.annotation.RequiresRole;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -47,6 +48,18 @@ public class AuthorizationChecker {
         Set<String> authorities = extractAuthorities(auth);
         return isRolePermitted(classAnnotation, authorities, "Class-level", skill.getName())
                 && isRolePermitted(methodAnnotation, authorities, "Method-level", skill.getName());
+    }
+
+    /** Returns true if requiredRoles is empty (public route) or the authenticated user holds at least one required role. */
+    public boolean hasAnyRole(Collection<String> requiredRoles, Authentication auth) {
+        if (requiredRoles == null || requiredRoles.isEmpty()) {
+            return true;
+        }
+        if (auth == null || !auth.isAuthenticated()) {
+            return false;
+        }
+        Set<String> authorities = extractAuthorities(auth);
+        return requiredRoles.stream().anyMatch(authorities::contains);
     }
 
     private static boolean hasRoleRequirement(RequiresRole annotation) {

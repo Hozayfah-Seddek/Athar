@@ -43,6 +43,9 @@ public class AiAssistantController {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                     "Too many requests. Please wait a moment before trying again.");
         }
+        if (Boolean.TRUE.equals(req.escalate())) {
+            return dispatcher.escalate(req.message(), auth, req.requesterName(), req.requesterEmail());
+        }
         return dispatcher.dispatch(req.message(), auth, req.requesterName(), req.requesterEmail());
     }
 

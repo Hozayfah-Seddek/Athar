@@ -36,17 +36,17 @@ class BylawRagSkillTest {
     private BylawRagSkill skill;
 
     @Test
-    void execute_shouldHandoffWhenInMockMode() {
+    void execute_shouldOfferEscalationWhenInMockMode() {
         IntentClassificationDTO dto = new IntentClassificationDTO(
                 Intent.INFORMATIONAL, Department.LEGAL, "ما هي شروط العضوية؟");
         when(props.mockMode()).thenReturn(true);
-        when(handoff.open(dto, null, null, null)).thenReturn(new HandoffTicketService.Result(null, true));
 
         ChatResponseDTO response = skill.execute(dto, null);
 
-        assertThat(response.answer()).isEqualTo(BylawRagSkill.REQUESTER_DETAILS_REQUIRED_MSG);
+        assertThat(response.answer()).isEqualTo(BylawRagSkill.NO_ANSWER_MSG_AR);
         assertThat(response.handoffTicketId()).isNull();
-        assertThat(response.requesterDetailsRequired()).isTrue();
+        assertThat(response.escalationOffered()).isTrue();
+        verify(handoff, never()).open(any(), any(), any(), any());
         verify(search, never()).search(any());
     }
 
@@ -73,7 +73,7 @@ class BylawRagSkillTest {
     }
 
     @Test
-    void execute_shouldHandoffWhenConfidenceLow() {
+    void execute_shouldOfferEscalationWhenConfidenceLow() {
         IntentClassificationDTO dto = new IntentClassificationDTO(
                 Intent.INFORMATIONAL, Department.LEGAL, "سؤال غير موجود باللوائح");
         when(props.mockMode()).thenReturn(false);
@@ -81,12 +81,12 @@ class BylawRagSkillTest {
         List<Document> matches = List.of(new Document("غير مطابق"));
         when(search.search("سؤال غير موجود باللوائح")).thenReturn(matches);
         when(confidence.isConfident(matches)).thenReturn(false);
-        when(handoff.open(dto, null, null, null)).thenReturn(new HandoffTicketService.Result(null, true));
 
         ChatResponseDTO response = skill.execute(dto, null);
 
-        assertThat(response.answer()).isEqualTo(BylawRagSkill.REQUESTER_DETAILS_REQUIRED_MSG);
+        assertThat(response.answer()).isEqualTo(BylawRagSkill.NO_ANSWER_MSG_AR);
         assertThat(response.handoffTicketId()).isNull();
-        assertThat(response.requesterDetailsRequired()).isTrue();
+        assertThat(response.escalationOffered()).isTrue();
+        verify(handoff, never()).open(any(), any(), any(), any());
     }
 }
