@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AccountType, Tier } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
+import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
 import { hasFeature, MATRIX_FEATURES, parseBenefits } from './tier-benefits';
 
 const FALLBACK_TIERS: Tier[] = [
@@ -71,7 +72,7 @@ interface TierView extends Tier {
 @Component({
   selector: 'athar-tier-comparison',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, CesPulseComponent],
   template: `
     <!-- 1. Exact CXA Emerald Crystal Hero (Screenshot 1) -->
     <section class="cxa-hero">
@@ -220,6 +221,113 @@ interface TierView extends Tier {
           اختر المستوى الذي يناسب أهدافك، وانضم إلى مجتمع متنامٍ من قادة تجربة العميل، واحصل على مزايا حصرية، وساهم في تشكيل مستقبل تجربة العميل في المملكة العربية السعودية.
         </p>
 
+        <!-- Optional 2-Question Tier Recommender (non-blocking helper; cards below remain directly clickable) -->
+        <aside
+          aria-label="مرشّح العضوية الاختياري"
+          class="mx-auto mt-8 max-w-3xl rounded-2xl border border-white/15 bg-white/[0.04] p-5 text-start backdrop-blur-sm"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">غير متأكد أي عضوية تناسبك؟</h3>
+              <p class="mt-0.5 text-xs text-[#9ca3af]">أجب عن سؤالين لنقترح لك الفئة الأنسب — أو اختر الفئة مباشرة أدناه.</p>
+            </div>
+            @if (quizAudience()) {
+              <button
+                type="button"
+                (click)="resetQuiz()"
+                class="rounded-lg border border-white/15 px-3 py-1 text-xs font-semibold text-white/80 transition hover:bg-white/10 hover:text-white"
+              >
+                إعادة الاختيار
+              </button>
+            }
+          </div>
+
+          <div class="mt-4 grid gap-4 md:grid-cols-2">
+            <fieldset class="space-y-2">
+              <legend class="text-xs font-bold text-white/90">١. لمن العضوية؟</legend>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="cursor-pointer">
+                  <input
+                    type="radio"
+                    name="quizAudience"
+                    value="INDIVIDUAL"
+                    [checked]="quizAudience() === 'INDIVIDUAL'"
+                    (change)="onQuizAudience('INDIVIDUAL')"
+                    class="peer sr-only"
+                  />
+                  <span class="block rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-center text-xs font-semibold text-white/85 transition hover:border-white/30 peer-checked:border-[#2e3bff] peer-checked:bg-[#2e3bff]/25 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-white">
+                    فرد / ممارس
+                  </span>
+                </label>
+                <label class="cursor-pointer">
+                  <input
+                    type="radio"
+                    name="quizAudience"
+                    value="COMPANY"
+                    [checked]="quizAudience() === 'COMPANY'"
+                    (change)="onQuizAudience('COMPANY')"
+                    class="peer sr-only"
+                  />
+                  <span class="block rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-center text-xs font-semibold text-white/85 transition hover:border-white/30 peer-checked:border-[#2e3bff] peer-checked:bg-[#2e3bff]/25 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-white">
+                    جهة أو شركة
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            @if (quizAudience() === 'INDIVIDUAL') {
+              <fieldset class="space-y-2">
+                <legend class="text-xs font-bold text-white/90">٢. ما مستوى المزايا المطلوب؟</legend>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="cursor-pointer">
+                    <input
+                      type="radio"
+                      name="quizGoal"
+                      value="STANDARD"
+                      [checked]="quizGoal() === 'STANDARD'"
+                      (change)="quizGoal.set('STANDARD')"
+                      class="peer sr-only"
+                    />
+                    <span class="block rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-center text-xs font-semibold text-white/85 transition hover:border-white/30 peer-checked:border-[#2e3bff] peer-checked:bg-[#2e3bff]/25 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-white">
+                      فعاليات وخصومات
+                    </span>
+                  </label>
+                  <label class="cursor-pointer">
+                    <input
+                      type="radio"
+                      name="quizGoal"
+                      value="PREMIUM"
+                      [checked]="quizGoal() === 'PREMIUM'"
+                      (change)="quizGoal.set('PREMIUM')"
+                      class="peer sr-only"
+                    />
+                    <span class="block rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-center text-xs font-semibold text-white/85 transition hover:border-white/30 peer-checked:border-[#2e3bff] peer-checked:bg-[#2e3bff]/25 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-white">
+                      حصرية وترحيب رسمي
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+            }
+          </div>
+
+          @if (recommendedTier(); as rec) {
+            <div role="status" class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2e3bff]/60 bg-[#2e3bff]/15 px-4 py-3 text-sm text-white">
+              <div>
+                <span class="text-xs text-white/80">الفئة المقترحة لك: </span>
+                <strong class="font-extrabold">{{ rec.nameAr }}</strong>
+                <span class="ms-2 text-xs text-white/85">({{ rec.annualFeeHalalas === 0 ? 'مجاناً' : rec.fee + ' ريال سنوياً' }})</span>
+              </div>
+              <a
+                [routerLink]="['/register']"
+                [queryParams]="{ tier: rec.code }"
+                class="rounded-lg bg-white px-4 py-2 text-xs font-bold text-[#0b0e1d] transition hover:bg-white/90"
+              >
+                التسجيل في الفئة المقترحة ←
+              </a>
+            </div>
+          }
+        </aside>
+
         <!-- Qistas-style Engraved Sliding Switcher (Personal vs Organization) -->
         <div class="mt-8 flex justify-center">
           <div
@@ -291,7 +399,13 @@ interface TierView extends Tier {
               <div>
                 <!-- Glossy Vertical Membership Card -->
                 <div class="relative flex justify-center py-4">
-                  @if (tier.code === 'AMBASSADOR') {
+                  @if (recommendedTier()?.code === tier.code) {
+                    <span
+                      class="absolute -top-1 start-[calc(50%+3.5rem)] z-20 whitespace-nowrap rounded-full bg-emerald-500 px-3.5 py-1 text-xs font-bold text-white shadow-lg"
+                    >
+                      مقترحة لك
+                    </span>
+                  } @else if (tier.code === 'AMBASSADOR') {
                     <span
                       class="absolute -top-1 end-[calc(50%+3.5rem)] z-20 whitespace-nowrap rounded-full bg-[#2e3bff] px-3.5 py-1 text-xs font-bold text-white shadow-lg"
                     >
@@ -440,6 +554,13 @@ interface TierView extends Tier {
             فتح استوديو البطاقة
           </a>
         </div>
+
+        <athar-ces-pulse
+          class="mt-8 block"
+          touchpoint="PUBLIC_TIERS"
+          mode="public"
+          prompt="ما مدى سهولة مقارنة فئات العضوية اليوم؟"
+        />
       </div>
     </section>
   `,
@@ -457,6 +578,21 @@ export class TierComparisonComponent implements OnInit, OnDestroy {
   protected readonly features = MATRIX_FEATURES;
   protected readonly tiers = signal<Tier[]>(FALLBACK_TIERS);
   protected readonly selectedAudience = signal<AccountType>('INDIVIDUAL');
+  protected readonly quizAudience = signal<AccountType | null>(null);
+  protected readonly quizGoal = signal<'STANDARD' | 'PREMIUM' | null>(null);
+
+  protected readonly recommendedTier = computed<TierView | null>(() => {
+    const audience = this.quizAudience();
+    if (!audience) return null;
+    const all = this.tierViews();
+    if (audience === 'COMPANY') {
+      return all.find((t) => t.code === 'SUPPORTER') ?? all.find((t) => t.audience === 'COMPANY') ?? null;
+    }
+    const goal = this.quizGoal();
+    if (!goal) return null;
+    const targetCode = goal === 'PREMIUM' ? 'AMBASSADOR' : 'AFFILIATE';
+    return all.find((t) => t.code === targetCode) ?? all.find((t) => (t.audience ?? 'INDIVIDUAL') === 'INDIVIDUAL') ?? null;
+  });
 
   protected readonly tierViews = computed<TierView[]>(() =>
     this.tiers().map((t) => {
@@ -535,6 +671,19 @@ export class TierComparisonComponent implements OnInit, OnDestroy {
     if (this.selectedAudience() === audience) return;
     this.hasInteracted = true;
     this.selectedAudience.set(audience);
+  }
+
+  protected onQuizAudience(audience: AccountType): void {
+    this.quizAudience.set(audience);
+    if (audience === 'COMPANY') {
+      this.quizGoal.set(null);
+    }
+    this.selectAudience(audience);
+  }
+
+  protected resetQuiz(): void {
+    this.quizAudience.set(null);
+    this.quizGoal.set(null);
   }
 
   protected onAudienceKeydown(event: KeyboardEvent): void {

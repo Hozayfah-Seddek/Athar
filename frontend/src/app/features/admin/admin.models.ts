@@ -27,6 +27,12 @@ export interface DepartmentCount {
   tickets: number;
 }
 
+export interface CesTouchpoint {
+  touchpoint: string;
+  averageScore: number;
+  responses: number;
+}
+
 export interface AdminKpis {
   activeMembers: number;
   pendingApplications: number;
@@ -43,6 +49,10 @@ export interface AdminKpis {
   activeByTier: TierCount[];
   unresolvedByDepartment: DepartmentCount[];
   pendingReview: number;
+  gracePeriodMembers?: number;
+  expiringSoonMembers?: number;
+  zeroPointsActiveMembers?: number;
+  cesByTouchpoint?: CesTouchpoint[];
 }
 
 export interface ApplicationRow {

@@ -12,6 +12,7 @@ import {
 } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
 import {
   DemoHelperService,
   generateValidSaudiNationalId,
@@ -82,7 +83,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
 @Component({
   selector: 'athar-registration-wizard',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, CesPulseComponent],
   template: `
     <div class="cxa-page-shell">
       <div class="cxa-page-hero">
@@ -916,6 +917,13 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 العودة لفئات العضوية
               </a>
             </div>
+
+            <athar-ces-pulse
+              class="block pt-2"
+              touchpoint="ONBOARDING"
+              mode="public"
+              prompt="ما مدى سهولة تقديم طلب العضوية؟"
+            />
           } @else if (safeCheckoutUrl(); as checkoutUrl) {
             <h2 #step3Heading tabindex="-1" class="text-xl font-bold text-slate-900">
               جاري التحويل إلى بوابة الدفع...

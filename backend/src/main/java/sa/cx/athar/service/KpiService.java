@@ -65,6 +65,7 @@ public class KpiService {
                 SupportTicket.Status.OPEN,
                 SupportTicket.Status.IN_PROGRESS,
                 SupportTicket.Status.WAITING_FOR_MEMBER);
+        var cesTouchpoints = ces.averageByTouchpointSince(since);
         KpiSnapshotDTO s = new KpiSnapshotDTO(
                 members.countByStatus(Member.Status.ACTIVE),
                 members.countByStatus(Member.Status.PENDING_PAYMENT),
@@ -80,7 +81,12 @@ public class KpiService {
                 tickets.countByStatusInAndPriority(unresolved, SupportTicket.Priority.HIGH),
                 members.countByTier(Member.Status.ACTIVE, Member.Role.MEMBER),
                 tickets.countByDepartmentForStatuses(unresolved),
-                members.countByStatus(Member.Status.PENDING_REVIEW));
+                members.countByStatus(Member.Status.PENDING_REVIEW),
+                members.countByStatus(Member.Status.GRACE_PERIOD),
+                members.countByStatusAndRoleAndExpiresAtBetween(
+                        Member.Status.ACTIVE, Member.Role.MEMBER, now, now.plus(Duration.ofDays(30))),
+                members.countByStatusAndRoleAndPoints(Member.Status.ACTIVE, Member.Role.MEMBER, 0),
+                cesTouchpoints != null ? cesTouchpoints : java.util.List.of());
         // Store only if nothing was evicted meanwhile; otherwise the next read recomputes.
         cache.updateAndGet(c -> c.generation() == gen ? new CachedSnapshot(gen, s) : c);
         return s;

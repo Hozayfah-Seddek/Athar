@@ -1,12 +1,13 @@
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MemberDashboard } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
 import { date, MEMBER_STATUS } from '../../admin/admin-format';
 import { MemberStatus } from '../../admin/admin.models';
+import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
 import { LinkedinCardStudioComponent } from '../../../shared/components/linkedin-card-studio/linkedin-card-studio.component';
 import { encodeQr } from '../../../shared/components/linkedin-card-studio/qr-matrix';
 
@@ -23,10 +24,54 @@ const BADGES: Record<string, { label: string; hint: string }> = {
 const CES_MIN_LABEL = 'صعب جداً';
 const CES_MAX_LABEL = 'سهل جداً';
 
+interface ImpactLevel {
+  level: number;
+  title: string;
+  minPoints: number;
+  nextPoints: number | null;
+  progressPercent: number;
+  pointsToNext: number;
+}
+
+function resolveImpactLevel(points: number): ImpactLevel {
+  const safe = Math.max(0, points);
+  if (safe >= 300) {
+    return { level: 4, title: 'قائد أثر', minPoints: 300, nextPoints: null, progressPercent: 100, pointsToNext: 0 };
+  }
+  if (safe >= 150) {
+    return {
+      level: 3,
+      title: 'مؤثّر',
+      minPoints: 150,
+      nextPoints: 300,
+      progressPercent: Math.round(((safe - 150) / 150) * 100),
+      pointsToNext: 300 - safe,
+    };
+  }
+  if (safe >= 50) {
+    return {
+      level: 2,
+      title: 'مساهم',
+      minPoints: 50,
+      nextPoints: 150,
+      progressPercent: Math.round(((safe - 50) / 100) * 100),
+      pointsToNext: 150 - safe,
+    };
+  }
+  return {
+    level: 1,
+    title: 'مبادر',
+    minPoints: 0,
+    nextPoints: 50,
+    progressPercent: Math.round((safe / 50) * 100),
+    pointsToNext: 50 - safe,
+  };
+}
+
 @Component({
   selector: 'athar-member-dashboard',
   standalone: true,
-  imports: [FormsModule, RouterLink, LinkedinCardStudioComponent],
+  imports: [FormsModule, RouterLink, LinkedinCardStudioComponent, CesPulseComponent],
   template: `
     <div class="cxa-page-shell">
       <div class="cxa-page-hero">
@@ -37,6 +82,13 @@ const CES_MAX_LABEL = 'سهل جداً';
             <p class="mt-1.5 text-sm text-white/75">بطاقة العضوية، نقاط الأثر، وتجديد الاشتراك السنوي.</p>
           </div>
           <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              (click)="openHarvestDialog()"
+              class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
+            >
+              حصادك في الجمعية
+            </button>
             <button
               type="button"
               (click)="openCesDialog()"
@@ -73,6 +125,16 @@ const CES_MAX_LABEL = 'سهل جداً';
         >
           {{ n.text }}
         </div>
+      }
+
+      @if (showRenewalCes()) {
+        <athar-ces-pulse
+          class="mt-4 block"
+          touchpoint="RENEWAL"
+          mode="member"
+          prompt="ما مدى سهولة إتمام السداد وتجديد عضويتك؟"
+          (submitted)="load()"
+        />
       }
 
       @if (dashboard(); as d) {
@@ -139,6 +201,34 @@ const CES_MAX_LABEL = 'سهل جداً';
               </div>
             </dl>
 
+            <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span class="font-bold text-slate-900">
+                  مستوى الأثر: المستوى {{ impactLevel().level }} من ٤ — {{ impactLevel().title }}
+                </span>
+                <span class="text-xs font-semibold text-emerald-800">
+                  @if (impactLevel().nextPoints !== null) {
+                    متبقي {{ impactLevel().pointsToNext }} نقطة للمستوى التالي
+                  } @else {
+                    وصلت إلى أعلى مستوى
+                  }
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="تقدم مستوى الأثر"
+                [attr.aria-valuenow]="impactLevel().progressPercent"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                class="mt-2.5 h-2.5 overflow-hidden rounded-full bg-slate-200"
+              >
+                <div
+                  class="h-full rounded-full bg-gradient-to-l from-[#2e3bff] to-[#012f18] transition-all"
+                  [style.width.%]="impactLevel().progressPercent"
+                ></div>
+              </div>
+            </div>
+
             <div class="mt-6">
               <h3 class="text-sm font-bold text-slate-800">شارات العضوية</h3>
               @if (d.badges.length === 0) {
@@ -168,6 +258,13 @@ const CES_MAX_LABEL = 'سهل جداً';
                   {{ renewing() ? 'جاري التجديد...' : 'تجديد العضوية لسنة إضافية' }}
                 </button>
               }
+              <button
+                type="button"
+                (click)="openHarvestDialog()"
+                class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
+              >
+                عرض حصاد العام
+              </button>
               <a routerLink="/checkin" class="text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline">
                 تسجيل حضور فعالية
               </a>
@@ -210,6 +307,89 @@ const CES_MAX_LABEL = 'سهل جداً';
           </button>
         </div>
       }
+
+      <dialog
+        #harvestDialog
+        closedby="any"
+        aria-labelledby="harvest-dialog-title"
+        class="m-auto w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+      >
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs font-bold text-[#323A89]">ملخص أثر عضويتك</p>
+            <h2 id="harvest-dialog-title" class="mt-1 text-xl font-extrabold text-slate-900">حصادك في الجمعية</h2>
+          </div>
+          <button
+            type="button"
+            (click)="harvestDialog.close()"
+            aria-label="إغلاق نافذة الحصاد"
+            class="rounded-lg border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            إغلاق
+          </button>
+        </div>
+
+        @if (dashboard(); as d) {
+          <div class="mt-5 rounded-2xl bg-gradient-to-br from-[#012f18] via-[#072226] to-[#0b0e1d] p-5 text-white">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-xs text-white/75">المستوى {{ impactLevel().level }} من ٤ · {{ impactLevel().title }}</p>
+                <p class="mt-1 text-3xl font-extrabold tabular-nums">{{ d.points }} <span class="text-sm font-semibold text-white/80">نقطة أثر</span></p>
+              </div>
+              <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{{ d.tierNameAr }}</span>
+            </div>
+          </div>
+
+          <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div class="rounded-xl bg-slate-50 p-3.5 text-center">
+              <dt class="text-xs text-slate-500">الفعاليات</dt>
+              <dd class="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">{{ d.eventsAttended ?? 0 }}</dd>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-3.5 text-center">
+              <dt class="text-xs text-slate-500">ورش العمل</dt>
+              <dd class="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">{{ d.workshopsAttended ?? 0 }}</dd>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-3.5 text-center">
+              <dt class="text-xs text-slate-500">مبادرات التطوع</dt>
+              <dd class="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">{{ d.volunteerCount ?? 0 }}</dd>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-3.5 text-center">
+              <dt class="text-xs text-slate-500">الشارات المكتسبة</dt>
+              <dd class="mt-1 text-2xl font-extrabold text-amber-700 tabular-nums">{{ d.badges.length }} / 4</dd>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-3.5 text-center">
+              <dt class="text-xs text-slate-500">تقييمات السهولة</dt>
+              <dd class="mt-1 text-2xl font-extrabold text-[#323A89] tabular-nums">{{ d.cesResponses ?? 0 }}</dd>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-3.5 text-center">
+              <dt class="text-xs text-slate-500">تاريخ الانضمام</dt>
+              <dd class="mt-1 text-xs font-bold text-slate-800">{{ joined() }}</dd>
+            </div>
+          </dl>
+
+          <p class="mt-4 text-xs text-slate-500">تنتهي العضوية الحالية في: <strong class="text-slate-700">{{ expiry() }}</strong></p>
+
+          <div class="mt-5 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              (click)="harvestDialog.close()"
+              class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              إغلاق
+            </button>
+            @if (canRenew()) {
+              <button
+                type="button"
+                (click)="renewFromHarvest()"
+                [disabled]="renewing()"
+                class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+              >
+                {{ renewing() ? 'جاري التجديد...' : 'تجديد العضوية لسنة إضافية' }}
+              </button>
+            }
+          </div>
+        }
+      </dialog>
 
       <dialog
         #cardDialog
@@ -333,8 +513,10 @@ const CES_MAX_LABEL = 'سهل جداً';
 })
 export class MemberDashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
   private readonly cesDialog = viewChild<ElementRef<HTMLDialogElement>>('cesDialog');
   private readonly cardDialog = viewChild<ElementRef<HTMLDialogElement>>('cardDialog');
+  private readonly harvestDialog = viewChild<ElementRef<HTMLDialogElement>>('harvestDialog');
 
   protected readonly cesScale = [1, 2, 3, 4, 5, 6, 7];
   protected readonly cesMinLabel = CES_MIN_LABEL;
@@ -344,6 +526,7 @@ export class MemberDashboardComponent implements OnInit {
   protected readonly renewing = signal(false);
   protected readonly dashboard = signal<MemberDashboard | null>(null);
   protected readonly notice = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  protected readonly showRenewalCes = signal(false);
   protected readonly cardOpen = signal(false);
   protected readonly cesScore = signal(7);
   protected readonly cesSubmitting = signal(false);
@@ -370,6 +553,8 @@ export class MemberDashboardComponent implements OnInit {
   );
 
   protected readonly expiry = computed(() => date(this.dashboard()?.expiresAt));
+  protected readonly joined = computed(() => date(this.dashboard()?.joinedAt));
+  protected readonly impactLevel = computed(() => resolveImpactLevel(this.dashboard()?.points ?? 0));
 
   /** Real QR of the canonical membership number (same payload staff and the AI assistant verify). */
   protected readonly qr = computed(() => {
@@ -391,6 +576,13 @@ export class MemberDashboardComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.load();
+    const payment = this.route.snapshot.queryParamMap.get('payment')?.toLowerCase();
+    if (payment === 'captured' && this.dashboard()?.status === 'ACTIVE') {
+      this.notice.set({ kind: 'ok', text: 'تم تجديد العضوية بنجاح لسنة إضافية.' });
+      this.showRenewalCes.set(true);
+    } else if (payment === 'failed') {
+      this.notice.set({ kind: 'error', text: 'لم تكتمل عملية السداد. يمكنك المحاولة مرة أخرى.' });
+    }
   }
 
   protected async load(): Promise<void> {
@@ -425,10 +617,20 @@ export class MemberDashboardComponent implements OnInit {
     this.cesDialog()?.nativeElement.showModal();
   }
 
+  protected openHarvestDialog(): void {
+    this.harvestDialog()?.nativeElement.showModal();
+  }
+
+  protected async renewFromHarvest(): Promise<void> {
+    this.harvestDialog()?.nativeElement.close();
+    await this.renew();
+  }
+
   protected async renew(): Promise<void> {
     if (this.renewing()) return;
     this.renewing.set(true);
     this.notice.set(null);
+    this.showRenewalCes.set(false);
     const joining = this.dashboard()?.status === 'PENDING_PAYMENT';
     try {
       const res = await firstValueFrom(this.api.renewMembership());
@@ -446,6 +648,7 @@ export class MemberDashboardComponent implements OnInit {
         );
       } else {
         this.notice.set({ kind: 'ok', text: 'تم تجديد العضوية بنجاح لسنة إضافية.' });
+        this.showRenewalCes.set(true);
       }
     } catch (err) {
       this.notice.set({ kind: 'error', text: this.errorText(err, joining ? 'تعذر بدء السداد الآن، حاول مرة أخرى.' : 'تعذر تجديد العضوية الآن، حاول مرة أخرى.') });

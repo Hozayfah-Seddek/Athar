@@ -33,6 +33,10 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
 
     long countByStatus(Member.Status status);
 
+    long countByStatusAndRoleAndExpiresAtBetween(Member.Status status, Member.Role role, Instant start, Instant end);
+
+    long countByStatusAndRoleAndPoints(Member.Status status, Member.Role role, int points);
+
     List<Member> findByStatusAndExpiresAtBefore(Member.Status status, Instant cutoff);
 
     @EntityGraph(attributePaths = "tier")

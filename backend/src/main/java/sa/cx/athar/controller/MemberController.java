@@ -12,10 +12,13 @@ import sa.cx.athar.dto.MemberProfileDTO;
 import sa.cx.athar.dto.MemberTicketDTO;
 import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.dto.TicketMessageDTO;
+import sa.cx.athar.model.Activity;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MemberProfile;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.model.SupportTicketMessage;
+import sa.cx.athar.repository.ActivityAttendanceRepository;
+import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
@@ -39,6 +42,8 @@ public class MemberController {
 
     private final MemberRepository members;
     private final MemberProfileRepository profiles;
+    private final ActivityAttendanceRepository attendance;
+    private final CESEvaluationRepository cesEvaluations;
     private final MembershipService membership;
     private final CesService ces;
     private final SupportTicketRepository tickets;
@@ -46,8 +51,15 @@ public class MemberController {
     private final KpiService kpis;
 
     @GetMapping("/me")
+    @Transactional(readOnly = true)
     public MemberDashboardDTO dashboard(Authentication auth) {
-        return MemberDashboardDTO.of(current(auth));
+        Member m = current(auth);
+        UUID memberId = m.getId();
+        long eventsAttended = attendance.countByMemberIdAndActivityType(memberId, Activity.Type.EVENT);
+        long workshopsAttended = attendance.countByMemberIdAndActivityType(memberId, Activity.Type.WORKSHOP);
+        long volunteerCount = attendance.countByMemberIdAndActivityType(memberId, Activity.Type.VOLUNTEER);
+        long cesResponses = cesEvaluations.countByMemberId(memberId);
+        return MemberDashboardDTO.of(m, eventsAttended, workshopsAttended, volunteerCount, cesResponses);
     }
 
     @GetMapping("/profile")

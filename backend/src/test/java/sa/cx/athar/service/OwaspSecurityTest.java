@@ -23,6 +23,8 @@ import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.dto.TapChargeDTO;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.Payment;
+import sa.cx.athar.repository.ActivityAttendanceRepository;
+import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
@@ -67,6 +69,12 @@ class OwaspSecurityTest {
 
     @MockitoBean
     private MemberProfileRepository profiles;
+
+    @MockitoBean
+    private ActivityAttendanceRepository attendance;
+
+    @MockitoBean
+    private CESEvaluationRepository cesEvaluations;
 
     @MockitoBean
     private MembershipTierRepository tiers;

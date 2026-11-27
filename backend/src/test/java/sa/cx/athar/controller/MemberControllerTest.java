@@ -11,11 +11,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import sa.cx.athar.config.SecurityConfig;
 import sa.cx.athar.dto.CESScoreDTO;
 import sa.cx.athar.dto.PaymentCheckoutDTO;
+import sa.cx.athar.model.Activity;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MemberProfile;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.model.SupportTicketMessage;
+import sa.cx.athar.repository.ActivityAttendanceRepository;
+import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
@@ -55,6 +58,10 @@ class MemberControllerTest {
     private MemberRepository members;
     @MockitoBean
     private MemberProfileRepository profiles;
+    @MockitoBean
+    private ActivityAttendanceRepository attendance;
+    @MockitoBean
+    private CESEvaluationRepository cesEvaluations;
     @MockitoBean
     private MembershipService membership;
     @MockitoBean
@@ -105,9 +112,17 @@ class MemberControllerTest {
     @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
     void dashboard_authenticated_returnsPrincipalProfile() throws Exception {
         when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+        when(attendance.countByMemberIdAndActivityType(MEMBER_ID, Activity.Type.EVENT)).thenReturn(3L);
+        when(attendance.countByMemberIdAndActivityType(MEMBER_ID, Activity.Type.WORKSHOP)).thenReturn(2L);
+        when(attendance.countByMemberIdAndActivityType(MEMBER_ID, Activity.Type.VOLUNTEER)).thenReturn(1L);
+        when(cesEvaluations.countByMemberId(MEMBER_ID)).thenReturn(4L);
 
         mvc.perform(get("/api/member/me"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eventsAttended").value(3))
+                .andExpect(jsonPath("$.workshopsAttended").value(2))
+                .andExpect(jsonPath("$.volunteerCount").value(1))
+                .andExpect(jsonPath("$.cesResponses").value(4));
 
         verify(members).findByEmailIgnoreCase("member@athar.cx.sa");
     }

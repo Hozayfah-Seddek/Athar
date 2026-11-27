@@ -92,6 +92,10 @@ export interface MemberDashboard {
   badges: string[];
   joinedAt: string | null;
   expiresAt: string | null;
+  eventsAttended?: number;
+  workshopsAttended?: number;
+  volunteerCount?: number;
+  cesResponses?: number;
 }
 
 export interface CESScoreRequest {

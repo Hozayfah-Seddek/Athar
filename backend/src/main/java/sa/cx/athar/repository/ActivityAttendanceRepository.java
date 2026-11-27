@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import sa.cx.athar.dto.ActivityCountDTO;
+import sa.cx.athar.model.Activity;
 import sa.cx.athar.model.ActivityAttendance;
 
 import java.time.Instant;
@@ -15,6 +16,8 @@ public interface ActivityAttendanceRepository extends JpaRepository<ActivityAtte
     boolean existsByActivityIdAndMemberId(UUID activityId, UUID memberId);
 
     long countByMemberId(UUID memberId);
+
+    long countByMemberIdAndActivityType(UUID memberId, Activity.Type type);
 
     long countByActivityId(UUID activityId);
 

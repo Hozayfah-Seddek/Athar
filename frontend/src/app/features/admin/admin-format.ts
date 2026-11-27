@@ -110,3 +110,15 @@ export const INTENT: Record<string, string> = {
 export function intentLabel(intent: string): string {
   return INTENT[intent] ?? intent;
 }
+
+export const CES_TOUCHPOINT: Record<string, string> = {
+  ONBOARDING: 'التسجيل والانضمام',
+  PUBLIC_TIERS: 'مقارنة فئات العضوية',
+  MEMBER_PORTAL: 'بوابة العضو',
+  RENEWAL: 'تجديد العضوية',
+  EVENT_CHECKIN: 'حضور الفعاليات',
+};
+
+export function touchpointLabel(code: string): string {
+  return CES_TOUCHPOINT[code] ?? code;
+}

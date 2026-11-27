@@ -1,7 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AdminApiService, errorMessage } from '../admin-api.service';
-import { date, dateTime, DEPARTMENT, num, priorityBadge, sar, TICKET_STATUS } from '../admin-format';
+import { date, dateTime, DEPARTMENT, num, priorityBadge, sar, TICKET_STATUS, touchpointLabel } from '../admin-format';
 import { AdminKpis, TicketRow } from '../admin.models';
 
 /** /admin — executive KPIs, membership mix, unresolved AI tickets. */
@@ -99,6 +99,18 @@ import { AdminKpis, TicketRow } from '../admin.models';
           </div>
           <p class="mt-2 text-xs font-bold text-red-800 group-hover:underline">فتح صندوق التذاكر ←</p>
         </a>
+
+        <a routerLink="/admin/applications" [queryParams]="{ status: 'GRACE_PERIOD' }" class="group rounded-2xl border border-sky-200 bg-sky-50/70 p-5 transition hover:border-sky-300 hover:bg-sky-50">
+          <h2 class="text-xs font-bold text-sky-900">تنبيه مبكر للتجديد</h2>
+          <p class="mt-3 text-3xl font-extrabold text-sky-950 tabular-nums">{{ num((k.gracePeriodMembers ?? 0) + (k.expiringSoonMembers ?? 0)) }}</p>
+          <p class="mt-2 text-xs text-sky-900">{{ num(k.gracePeriodMembers ?? 0) }} فترة سماح · {{ num(k.expiringSoonMembers ?? 0) }} تنتهي خلال ٣٠ يوماً</p>
+        </a>
+
+        <a routerLink="/admin/applications" [queryParams]="{ status: 'ACTIVE' }" class="group rounded-2xl border border-slate-200 bg-[#f8f9fa]/70 p-5 transition hover:border-[#323A89]/40 hover:bg-white">
+          <h2 class="text-xs font-semibold text-[#666666]">جوازات فارغة (بلا نقاط)</h2>
+          <p class="mt-3 text-3xl font-extrabold text-[#0b0e1d] tabular-nums">{{ num(k.zeroPointsActiveMembers ?? 0) }}</p>
+          <p class="mt-2 text-xs text-[#666666]">أعضاء نشطون بدون مشاركة مسجّلة</p>
+        </a>
       </section>
 
       <div class="mt-6 grid gap-6 xl:grid-cols-2">
@@ -138,6 +150,39 @@ import { AdminKpis, TicketRow } from '../admin.models';
               </li>
             } @empty {
               <li class="text-sm text-[#666666]">لا توجد تذاكر معلّقة. ممتاز!</li>
+            }
+          </ul>
+        </section>
+        <section class="rounded-2xl border border-[#e5e7eb] bg-white p-6 xl:col-span-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-extrabold text-[#0b0e1d]">متوسط سهولة التجربة (CES) حسب المحطة (٣٠ يوماً)</h2>
+            <span class="text-xs text-[#666666]">المحطات دون ٤ من ٧ تُميَّز كمحطة تعثر</span>
+          </div>
+          <ul class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            @for (tp of k.cesByTouchpoint ?? []; track tp.touchpoint) {
+              <li class="rounded-xl border border-[#f0f2f7] bg-[#f8f9fa]/60 p-4">
+                <div class="flex items-baseline justify-between gap-2 text-sm">
+                  <span class="font-bold text-[#0b0e1d]">{{ touchpointLabel(tp.touchpoint) }}</span>
+                  <span class="rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="touchpointStatus(tp.averageScore).tone">
+                    {{ touchpointStatus(tp.averageScore).label }}
+                  </span>
+                </div>
+                <div class="mt-2 flex items-baseline justify-between text-xs text-[#666666]">
+                  <span class="text-lg font-extrabold tabular-nums text-[#0b0e1d]">
+                    {{ tp.averageScore.toFixed(1) }} <span class="text-xs font-normal text-[#666666]">/ 7</span>
+                  </span>
+                  <span>{{ num(tp.responses) }} استجابة</span>
+                </div>
+                <div class="mt-2 h-2 overflow-hidden rounded-full bg-[#e5e7eb]" aria-hidden="true">
+                  <div
+                    class="h-full rounded-full"
+                    [class]="touchpointStatus(tp.averageScore).bar"
+                    [style.width.%]="touchpointPercent(tp.averageScore)"
+                  ></div>
+                </div>
+              </li>
+            } @empty {
+              <li class="text-sm text-[#666666]">لا توجد تقييمات سهولة مسجّلة خلال آخر ٣٠ يوماً.</li>
             }
           </ul>
         </section>
@@ -202,6 +247,7 @@ export class AdminOverviewComponent implements OnInit {
   protected readonly DEPARTMENT = DEPARTMENT;
   protected readonly TICKET_STATUS = TICKET_STATUS;
   protected readonly priorityBadge = priorityBadge;
+  protected readonly touchpointLabel = touchpointLabel;
 
   ngOnInit(): void {
     void this.load(false);
@@ -228,5 +274,19 @@ export class AdminOverviewComponent implements OnInit {
 
   protected share(value: number, max: number): number {
     return Math.round((value / max) * 100);
+  }
+
+  protected touchpointPercent(score: number): number {
+    return Math.min(100, Math.max(0, Math.round((score / 7) * 100)));
+  }
+
+  protected touchpointStatus(score: number): { label: string; tone: string; bar: string } {
+    if (score < 4) {
+      return { label: 'محطة تعثر', tone: 'bg-red-100 text-red-800', bar: 'bg-red-600' };
+    }
+    if (score < 5.5) {
+      return { label: 'تحتاج تحسين', tone: 'bg-amber-100 text-amber-900', bar: 'bg-amber-500' };
+    }
+    return { label: 'تجربة سلسة', tone: 'bg-emerald-100 text-emerald-900', bar: 'bg-[#012f18]' };
   }
 }

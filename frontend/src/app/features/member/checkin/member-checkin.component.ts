@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
 
 interface CheckInResult {
   membershipNumber: string;
@@ -26,7 +27,7 @@ type State =
  */
 @Component({
   selector: 'athar-member-checkin',
-  imports: [RouterLink],
+  imports: [RouterLink, CesPulseComponent],
   template: `
     <div class="cxa-page-shell flex items-center justify-center px-4 py-12">
       <main dir="rtl" class="w-full max-w-md rounded-3xl border border-[#e5e7eb] bg-white p-8 text-center shadow-lg">
@@ -51,6 +52,12 @@ type State =
               } @else {
                 <p class="mt-4 text-sm text-slate-500">لا تُضاف نقاط عند المسح مرة ثانية.</p>
               }
+              <athar-ces-pulse
+                class="mt-6 block"
+                touchpoint="EVENT_CHECKIN"
+                mode="member"
+                prompt="ما مدى سهولة تسجيل حضورك للفعالية؟"
+              />
             }
           }
           @case ('error') {
