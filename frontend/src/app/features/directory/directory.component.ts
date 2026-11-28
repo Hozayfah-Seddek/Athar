@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CxDomain, DirectoryEntry, OrgDirectoryEntry } from '../../core/models/athar.models';
@@ -211,6 +211,21 @@ export class DirectoryComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly orgsError = signal<string | null>(null);
+  private didInitSessionSync = false;
+  private loadSeq = 0;
+
+  constructor() {
+    effect(() => {
+      this.auth.sessionVersion();
+      if (!this.didInitSessionSync) {
+        this.didInitSessionSync = true;
+        return;
+      }
+      untracked(() => {
+        void this.load();
+      });
+    });
+  }
 
   protected readonly allSpecialties = computed(() => {
     const set = new Set<string>();
@@ -234,6 +249,7 @@ export class DirectoryComponent implements OnInit {
   }
 
   protected async load(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set(null);
     this.orgsError.set(null);
@@ -243,6 +259,7 @@ export class DirectoryComponent implements OnInit {
         firstValueFrom(this.api.getOrganizationDirectory()),
         firstValueFrom(this.api.getPublicDomains()),
       ]);
+      if (seq !== this.loadSeq) return;
       if (membersRes.status === 'fulfilled') {
         this.entries.set(membersRes.value);
       } else {
@@ -256,7 +273,9 @@ export class DirectoryComponent implements OnInit {
       }
       this.domains.set(domainsRes.status === 'fulfilled' ? domainsRes.value : []);
     } finally {
-      this.loading.set(false);
+      if (seq === this.loadSeq) {
+        this.loading.set(false);
+      }
     }
   }
 }

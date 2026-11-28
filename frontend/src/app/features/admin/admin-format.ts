@@ -2,13 +2,21 @@ import { AccountType, ActivityType, Department, MemberStatus, TicketPriority, Ti
 
 const RIYADH = 'Asia/Riyadh';
 
-const sarFormat = new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 2 });
-const intFormat = new Intl.NumberFormat('ar-SA');
-const dateFormat = new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { timeZone: RIYADH, dateStyle: 'medium' });
-const dateTimeFormat = new Intl.DateTimeFormat('ar-SA-u-ca-gregory', {
+const sarFormat = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigits: 2 });
+const intFormat = new Intl.NumberFormat('ar-SA-u-nu-latn');
+const dateFormat = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
   timeZone: RIYADH,
-  dateStyle: 'medium',
-  timeStyle: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+const dateTimeFormat = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
+  timeZone: RIYADH,
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
 });
 
 /** Money arrives as integer halalas; only divide at display time. */
@@ -105,6 +113,8 @@ export const INTENT: Record<string, string> = {
   INFORMATIONAL: 'استفسار',
   MEMBER_VERIFICATION: 'تحقق من عضوية',
   STAFF_COMMAND: 'أمر إداري',
+  MEMBER_DIRECT: 'تذكرة مباشرة',
+  SUPPORT_TICKET: 'طلب دعم',
 };
 
 export function intentLabel(intent: string): string {

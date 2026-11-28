@@ -42,6 +42,23 @@ public class SkillDispatcher {
             "(?:خذني|ودني|انقلني|وجهني|حولني|افتح(?:\\s+لي)?|أفتح(?:\\s+لي)?|انتقل(?:\\s+بي)?|اذهب(?:\\s+بي)?|أريد\\s+الانتقال|اريد\\s+الانتقال|أبغى\\s+أروح|ابغى\\s+اروح|أبي\\s+أروح|ابي\\s+اروح|أدخلني|ادخلني)");
     private static final Pattern EXPLICIT_REDIRECT_EN = Pattern.compile(
             "(?i)\\b(?:take\\s+me\\s+to|redirect\\s+me\\s+to|redirect\\s+to|go\\s+to|navigate\\s+(?:me\\s+)?to|open(?:\\s+the)?|bring\\s+me\\s+to|send\\s+me\\s+to)\\b");
+    private static final Pattern PROCEDURAL_AR = Pattern.compile(
+            "(?:كيف|خطوات|طريقة|بعد|قبل|التالي|سابق|أريد\\s+تجديد|اريد\\s+تجديد|أريد\\s+استخراج|اريد\\s+استخراج|أبغى\\s+أجدد|ابغى\\s+اجدد)");
+    private static final Pattern PROCEDURAL_EN = Pattern.compile(
+            "(?i)\\b(?:how|steps|step|after|before|next|prev|previous|renew|renewal|upgrade|check-?in|badge)\\b");
+    private static final Pattern NAVIGATION_AR = Pattern.compile(
+            "(?:أين|اين|وين|رابط|صفحة|انتقال|الانتقال|لوحة|مقارنة\\s+فئات|دليل\\s+الأعضاء|دليل\\s+الاعضاء|دليل\\s+المنشآت|تسجيل\\s+الدخول|تسجيل\\s+دخول|افتح|أفتح|خذني|ودني)");
+    private static final Pattern NAVIGATION_EN = Pattern.compile(
+            "(?i)\\b(?:where|link|page|navigate|go\\s+to|take\\s+me|open|dashboard|login|sign\\s*in|compare\\s+tiers)\\b");
+    private static final Pattern PATH_PATTERN = Pattern.compile("/[a-z][a-z0-9/_-]*");
+    private static final Pattern LEADING_TICKET_CMD = Pattern.compile(
+            "(?i)^\\s*(?:(?:أريد|اريد|أحتاج|احتاج|أبغى|ابغى|أبي|ابي|ممكن|فضلاً|فضلا|لو\\s+سمحت|please|can\\s+i|i\\s+want\\s+to|i\\s+need\\s+to|want\\s+to|need\\s+to)\\s+)*"
+                    + "(?:فتح|افتح(?:\\s+لي)?|أفتح(?:\\s+لي)?|إنشاء|انشاء|رفع|أرفع|ارفع|(?:open|create|file|submit)(?:\\s+me)?)"
+                    + "(?:\\s+(?:a|new|support|تذكرة|استعلامية|دعم|فني|جديدة|لي|ticket))*"
+                    + "(?:\\s+(?:فوراً|فورا|الآن|الان|now|asap|please))*"
+                    + "(?:\\s*(?:عن|بخصوص|حول|\\b(?:about|for|regarding)\\b|:|-|،|,))*");
+    private static final Pattern TRAILING_TICKET_MODIFIER = Pattern.compile(
+            "(?i)(?:\\s+(?:فوراً|فورا|الآن|الان|من\\s+فضلك|now|please|asap))+$");
 
     private record RedirectTarget(String path, String label) {}
 
@@ -52,12 +69,13 @@ public class SkillDispatcher {
     private final SitemapRegistry sitemapRegistry;
     private final WorkflowRegistry workflowRegistry;
     private final SensitiveRequestGuard sensitiveGuard;
+    private final LiveCatalogResponder liveCatalog;
 
     public SkillDispatcher(List<Skill> skillList,
                            IntentClassifier classifier,
                            AuthorizationChecker authChecker,
                            HandoffTicketService handoff) {
-        this(skillList, classifier, authChecker, handoff, null, null, new SensitiveRequestGuard());
+        this(skillList, classifier, authChecker, handoff, null, null, new SensitiveRequestGuard(), null);
     }
 
     public SkillDispatcher(List<Skill> skillList,
@@ -66,7 +84,17 @@ public class SkillDispatcher {
                            HandoffTicketService handoff,
                            SitemapRegistry sitemapRegistry,
                            WorkflowRegistry workflowRegistry) {
-        this(skillList, classifier, authChecker, handoff, sitemapRegistry, workflowRegistry, new SensitiveRequestGuard());
+        this(skillList, classifier, authChecker, handoff, sitemapRegistry, workflowRegistry, new SensitiveRequestGuard(), null);
+    }
+
+    public SkillDispatcher(List<Skill> skillList,
+                           IntentClassifier classifier,
+                           AuthorizationChecker authChecker,
+                           HandoffTicketService handoff,
+                           SitemapRegistry sitemapRegistry,
+                           WorkflowRegistry workflowRegistry,
+                           SensitiveRequestGuard sensitiveGuard) {
+        this(skillList, classifier, authChecker, handoff, sitemapRegistry, workflowRegistry, sensitiveGuard, null);
     }
 
     @Autowired
@@ -76,7 +104,8 @@ public class SkillDispatcher {
                            HandoffTicketService handoff,
                            @Autowired(required = false) SitemapRegistry sitemapRegistry,
                            @Autowired(required = false) WorkflowRegistry workflowRegistry,
-                           @Autowired(required = false) SensitiveRequestGuard sensitiveGuard) {
+                           @Autowired(required = false) SensitiveRequestGuard sensitiveGuard,
+                           @Autowired(required = false) LiveCatalogResponder liveCatalog) {
         this.skills = skillList.stream().collect(Collectors.toMap(
                 s -> s.getName().toUpperCase(Locale.ROOT),
                 Function.identity(),
@@ -88,6 +117,7 @@ public class SkillDispatcher {
         this.sitemapRegistry = sitemapRegistry;
         this.workflowRegistry = workflowRegistry;
         this.sensitiveGuard = sensitiveGuard != null ? sensitiveGuard : new SensitiveRequestGuard();
+        this.liveCatalog = liveCatalog;
         log.info("SkillDispatcher initialized with {} skills: {}", skills.size(), skills.keySet());
     }
 
@@ -146,9 +176,13 @@ public class SkillDispatcher {
         String intentKey = classification.intent().name().toUpperCase(Locale.ROOT);
         String defaultRole = agentRoleForIntent(classification.intent());
 
+        if (classification.intent() == Intent.SUPPORT_TICKET) {
+            return handleSupportTicketRequest(rawMessage, classification, auth, requesterName, requesterEmail, isArabic);
+        }
+
         if (classification.intent() == Intent.INFORMATIONAL) {
             if (sitemapRegistry != null && isExplicitRedirectRequest(rawMessage)) {
-                var entryOpt = sitemapRegistry.findMatchByQuery(rawMessage);
+                var entryOpt = sitemapRegistry.findMatchByQuery(rawMessage, auth);
                 if (entryOpt.isPresent()) {
                     var entry = entryOpt.get();
                     String label = isArabic ? entry.titleAr() : entry.titleEn();
@@ -182,7 +216,7 @@ public class SkillDispatcher {
                     ).withAgentRole("SUPPORT_AGENT");
                 }
             }
-            if (workflowRegistry != null) {
+            if (workflowRegistry != null && isProceduralQuery(rawMessage)) {
                 var wfOpt = workflowRegistry.findMatchByQuery(rawMessage);
                 if (wfOpt.isPresent()) {
                     var wf = wfOpt.get();
@@ -209,14 +243,21 @@ public class SkillDispatcher {
                     ).withAgentRole("SUPPORT_AGENT");
                 }
             }
-            if (sitemapRegistry != null) {
-                var entryOpt = sitemapRegistry.findMatchByQuery(rawMessage);
+            if (sitemapRegistry != null && isNavigationQuery(rawMessage)) {
+                var entryOpt = sitemapRegistry.findMatchByQuery(rawMessage, auth);
                 if (entryOpt.isPresent()) {
                     var entry = entryOpt.get();
-                    String msg = isArabic
-                            ? "يمكنك الانتقال إلى " + entry.titleAr() + " عبر الرابط: " + entry.path()
-                            : "You can navigate to " + entry.titleEn() + " at: " + entry.path();
                     RedirectTarget redirect = resolveAuthorizedRedirect(entry.pageKey(), entry.path(), auth, isArabic);
+                    String msg;
+                    if (redirect != null) {
+                        msg = isArabic
+                                ? "تجد ذلك في صفحة «" + entry.titleAr() + "»."
+                                : "You can find this in \"" + entry.titleEn() + "\".";
+                    } else {
+                        msg = isArabic
+                                ? "صفحة «" + entry.titleAr() + "» تتطلب تسجيل الدخول أو الصلاحية المناسبة للوصول إليها."
+                                : "The \"" + entry.titleEn() + "\" page requires sign-in or appropriate permissions.";
+                    }
                     String answer = appendRedirectPrompt(msg, redirect, isArabic);
                     return new ChatResponseDTO(
                             answer,
@@ -228,6 +269,12 @@ public class SkillDispatcher {
                             redirect != null ? redirect.path() : null,
                             redirect != null ? redirect.label() : null
                     ).withAgentRole("SUPPORT_AGENT");
+                }
+            }
+            if (liveCatalog != null) {
+                var liveOpt = liveCatalog.tryAnswer(classification, auth, isArabic);
+                if (liveOpt.isPresent()) {
+                    return liveOpt.get();
                 }
             }
         }
@@ -265,25 +312,43 @@ public class SkillDispatcher {
         }
     }
 
-    /**
-     * Explicit user-confirmed escalation to a support ticket.
-     * Runs SensitiveRequestGuard and PrivacyFilter (via IntentClassifier) before opening the ticket.
-     */
-    public ChatResponseDTO escalate(String rawMessage, Authentication auth,
-                                    String requesterName, String requesterEmail) {
-        boolean isArabic = isArabicText(rawMessage);
-        if (sensitiveGuard != null && sensitiveGuard.isSensitiveRequest(rawMessage)) {
-            log.warn("Refused sensitive information escalation request");
+    private ChatResponseDTO handleSupportTicketRequest(String rawMessage,
+                                                     IntentClassificationDTO classification,
+                                                     Authentication auth,
+                                                     String requesterName,
+                                                     String requesterEmail,
+                                                     boolean isArabic) {
+        if (isBareTicketRequest(classification.redactedText())
+                && authChecker.hasAnyRole(List.of("ROLE_MEMBER"), auth)) {
+            RedirectTarget target = new RedirectTarget(
+                    "/member/tickets?new=1",
+                    isArabic ? "فتح تذكرة جديدة" : "Open New Ticket"
+            );
+            String msg = isArabic
+                    ? "يمكنك كتابة تفاصيل طلبك هنا لأفتح لك التذكرة فوراً، أو الانتقال لصفحة التذاكر لفتح تذكرة جديدة."
+                    : "You can share your issue details right here and I will open the ticket, or open the new-ticket form in your tickets page.";
             return new ChatResponseDTO(
-                    isArabic ? SensitiveRequestGuard.REFUSAL_MSG_AR : SensitiveRequestGuard.REFUSAL_MSG_EN,
-                    List.of(),
-                    "REFUSED",
-                    Department.LEGAL.name(),
-                    null
+                    appendRedirectPrompt(msg, target, isArabic),
+                    List.of("/member/tickets"),
+                    classification.intent().name(),
+                    classification.department().name(),
+                    null,
+                    false,
+                    target.path(),
+                    target.label(),
+                    false,
+                    false,
+                    "SUPPORT_AGENT"
             );
         }
+        return openTicketFromClassification(classification, auth, requesterName, requesterEmail, isArabic);
+    }
 
-        IntentClassificationDTO classification = classifier.classify(rawMessage);
+    private ChatResponseDTO openTicketFromClassification(IntentClassificationDTO classification,
+                                                         Authentication auth,
+                                                         String requesterName,
+                                                         String requesterEmail,
+                                                         boolean isArabic) {
         HandoffTicketService.Result result = handoff.open(classification, auth, requesterName, requesterEmail);
         if (result.requesterDetailsRequired()) {
             String answer = isArabic
@@ -292,7 +357,7 @@ public class SkillDispatcher {
             return new ChatResponseDTO(
                     answer, List.of(), classification.intent().name(), classification.department().name(),
                     null, true
-            );
+            ).withAgentRole("SUPPORT_AGENT");
         }
         String baseAnswer = BylawRagSkill.ticketCreatedMessage(result.ticketId(), isArabic);
         RedirectTarget ticketRedirect = null;
@@ -319,18 +384,60 @@ public class SkillDispatcher {
         );
     }
 
+    /**
+     * Explicit user-confirmed escalation to a support ticket.
+     * Runs SensitiveRequestGuard and PrivacyFilter (via IntentClassifier) before opening the ticket.
+     */
+    public ChatResponseDTO escalate(String rawMessage, Authentication auth,
+                                    String requesterName, String requesterEmail) {
+        boolean isArabic = isArabicText(rawMessage);
+        if (sensitiveGuard != null && sensitiveGuard.isSensitiveRequest(rawMessage)) {
+            log.warn("Refused sensitive information escalation request");
+            return new ChatResponseDTO(
+                    isArabic ? SensitiveRequestGuard.REFUSAL_MSG_AR : SensitiveRequestGuard.REFUSAL_MSG_EN,
+                    List.of(),
+                    "REFUSED",
+                    Department.LEGAL.name(),
+                    null
+            );
+        }
+
+        IntentClassificationDTO classification = classifier.classify(rawMessage);
+        return openTicketFromClassification(classification, auth, requesterName, requesterEmail, isArabic);
+    }
+
     private static String agentRoleForIntent(Intent intent) {
         if (intent == null) return "SUPPORT_AGENT";
         return switch (intent) {
             case MEMBER_VERIFICATION -> "MEMBERSHIP_AGENT";
             case STAFF_COMMAND -> "INSIGHTS_AGENT";
-            case INFORMATIONAL -> "SUPPORT_AGENT";
+            case SUPPORT_TICKET, INFORMATIONAL -> "SUPPORT_AGENT";
         };
     }
 
     static boolean isExplicitRedirectRequest(String text) {
         if (text == null || text.isBlank()) return false;
         return EXPLICIT_REDIRECT_AR.matcher(text).find() || EXPLICIT_REDIRECT_EN.matcher(text).find();
+    }
+
+    static boolean isProceduralQuery(String text) {
+        if (text == null || text.isBlank()) return false;
+        return PROCEDURAL_AR.matcher(text).find() || PROCEDURAL_EN.matcher(text).find();
+    }
+
+    static boolean isNavigationQuery(String text) {
+        if (text == null || text.isBlank()) return false;
+        return NAVIGATION_AR.matcher(text).find()
+                || NAVIGATION_EN.matcher(text).find()
+                || PATH_PATTERN.matcher(text).find();
+    }
+
+    static boolean isBareTicketRequest(String text) {
+        if (text == null || text.isBlank()) return true;
+        String remainder = LEADING_TICKET_CMD.matcher(text).replaceFirst("");
+        remainder = TRAILING_TICKET_MODIFIER.matcher(remainder).replaceFirst("");
+        remainder = remainder.replaceAll("[\\s\\p{Punct}؟،]+", "");
+        return remainder.length() < 8;
     }
 
     private RedirectTarget resolveAuthorizedRedirect(String pageKey, String targetPath,

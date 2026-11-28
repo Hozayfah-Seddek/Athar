@@ -331,6 +331,60 @@ class MemberControllerTest {
 
     @Test
     @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void createMyTicket_redactsPiiAndDefaultsFields() throws Exception {
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
+        when(tickets.save(any(SupportTicket.class))).thenAnswer(inv -> {
+            SupportTicket t = inv.getArgument(0);
+            t.setId(UUID.fromString("00000000-0000-0000-0000-000000000088"));
+            return t;
+        });
+
+        mvc.perform(post("/api/member/tickets")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "department": "FINANCE",
+                                  "category": "COMPLAINT",
+                                  "subject": "تكلفة العضوية 0551234567",
+                                  "message": "تواصلوا معي على test@cxa.sa أو 0551234567"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.department").value("FINANCE"))
+                .andExpect(jsonPath("$.priority").value("HIGH"))
+                .andExpect(jsonPath("$.intent").value("MEMBER_DIRECT"))
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.summaryAr").value("المالية: تكلفة العضوية [PHONE]"))
+                .andExpect(jsonPath("$.questionRedacted").value("تواصلوا معي على [EMAIL] أو [PHONE]"));
+    }
+
+    @Test
+    void createMyTicket_unauthenticatedReturns401_andBlankMessageReturns400() throws Exception {
+        mvc.perform(post("/api/member/tickets")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"مساعدة\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void createMyTicket_blankMessageReturns400_andMissingCsrfReturns403() throws Exception {
+        mvc.perform(post("/api/member/tickets")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/member/tickets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"سؤال\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
     void upgrade_bankTransfer_andOffers_endpointsWorkForAuthenticatedMember() throws Exception {
         when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
         when(membership.startUpgrade(eq(MEMBER_ID), any()))

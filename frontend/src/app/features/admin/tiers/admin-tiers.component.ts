@@ -1,8 +1,19 @@
-import { Component, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { AfterViewInit, Component, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { sar, TIER_AUDIENCE, TIER_STATUS, TIER_VISIBILITY } from '../admin-format';
 import { AccountType, AdminTier, TierStatus, TierVisibility } from '../admin.models';
+
+interface CreateTierPrefill {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  feeSar: string;
+  durationMonths: string;
+  audience: AccountType;
+  fromAi: boolean;
+}
 
 /** SAR typed by staff -> integer halalas sent to the API (never float money on the wire). */
 function toHalalas(value: FormDataEntryValue | null): number {
@@ -146,72 +157,82 @@ function toMonths(value: FormDataEntryValue | null): number {
 
     <!-- Create dialog -->
     <dialog #createDialog closedby="any" (close)="onCreateClosed()" class="m-auto w-full max-w-lg rounded-2xl p-0 shadow-xl">
-      <form (submit)="create($event)" class="p-6">
-        <div class="flex items-start justify-between gap-4">
-          <h2 class="text-xl font-bold text-slate-900">فئة جديدة</h2>
-          <button type="button" (click)="createDialog.close()" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="إغلاق">✕</button>
-        </div>
-        <p class="mt-1 text-sm text-slate-600">تُنشأ كمسودة خاصة، ثم تنشرها من «تحرير» بعد المراجعة.</p>
-        <div class="mt-5 space-y-4">
-          <div>
-            <label for="n-code" class="block text-sm font-semibold text-slate-800">رمز الفئة</label>
-            <p class="text-xs text-slate-500">أحرف إنجليزية كبيرة وأرقام و _ فقط، مثل CORPORATE</p>
-            <input id="n-code" name="code" required pattern="[A-Z][A-Z0-9_]{1,39}" dir="ltr" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" class="mt-1 w-full rounded-xl border border-slate-300 px-3 font-mono" />
-            <span class="error-msg">الرمز يبدأ بحرف كبير ويتكون من 2–40 حرفاً.</span>
+      @if (createPrefill(); as prefill) {
+        <form (submit)="create($event)" class="p-6">
+          <div class="flex items-start justify-between gap-4">
+            <h2 class="text-xl font-bold text-slate-900">فئة جديدة</h2>
+            <button type="button" (click)="createDialog.close()" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="إغلاق">✕</button>
           </div>
-          <div>
-            <label for="n-name-ar" class="block text-sm font-semibold text-slate-800">الاسم بالعربية</label>
-            <input id="n-name-ar" name="nameAr" required maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
-            <span class="error-msg">الاسم بالعربية مطلوب.</span>
-          </div>
-          <div>
-            <label for="n-name-en" class="block text-sm font-semibold text-slate-800">الاسم بالإنجليزية</label>
-            <input id="n-name-en" name="nameEn" required maxlength="120" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
-            <span class="error-msg">الاسم بالإنجليزية مطلوب.</span>
-          </div>
-          <div class="grid gap-4 sm:grid-cols-2">
+          <p class="mt-1 text-sm text-slate-600">تُنشأ كمسودة خاصة، ثم تنشرها من «تحرير» بعد المراجعة.</p>
+          @if (prefill.fromAi) {
+            <p class="mt-3 rounded-xl border border-[#323A89]/20 bg-[#323A89]/8 px-3.5 py-2 text-xs font-semibold text-[#323A89]">
+              تم تعبئة الحقول من مساعد أثر — راجعها وأكمل أي حقول ناقصة ثم اضغط «إنشاء المسودة».
+            </p>
+          }
+          <div class="mt-5 space-y-4">
             <div>
-              <label for="n-fee" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-                <span>رسوم الاشتراك (للمدة المحددة)</span>
-                <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
-              </label>
-              <input id="n-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required value="0" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
-              <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
+              <label for="n-code" class="block text-sm font-semibold text-slate-800">رمز الفئة</label>
+              <p class="text-xs text-slate-500">أحرف إنجليزية كبيرة وأرقام و _ فقط، مثل CORPORATE</p>
+              <input id="n-code" name="code" required pattern="[A-Z][A-Z0-9_]{1,39}" dir="ltr" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" [value]="prefill.code" class="mt-1 w-full rounded-xl border border-slate-300 px-3 font-mono" />
+              <span class="error-msg">الرمز يبدأ بحرف كبير ويتكون من 2–40 حرفاً.</span>
             </div>
             <div>
-              <label for="n-duration" class="block text-sm font-semibold text-slate-800">المدة (بالأشهر)</label>
-              <input id="n-duration" name="durationMonths" type="number" min="1" max="120" required value="12" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
-              <span class="error-msg">أدخل مدة بين 1 و 120 شهراً.</span>
+              <label for="n-name-ar" class="block text-sm font-semibold text-slate-800">الاسم بالعربية</label>
+              <input id="n-name-ar" name="nameAr" required maxlength="120" [value]="prefill.nameAr" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
+              <span class="error-msg">الاسم بالعربية مطلوب.</span>
             </div>
+            <div>
+              <label for="n-name-en" class="block text-sm font-semibold text-slate-800">الاسم بالإنجليزية</label>
+              <input id="n-name-en" name="nameEn" required maxlength="120" dir="ltr" [value]="prefill.nameEn" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
+              <span class="error-msg">الاسم بالإنجليزية مطلوب.</span>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label for="n-fee" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                  <span>رسوم الاشتراك (للمدة المحددة)</span>
+                  <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
+                </label>
+                <input id="n-fee" name="feeSar" type="number" inputmode="decimal" min="0" step="0.01" required [value]="prefill.feeSar" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
+                <span class="error-msg">أدخل مبلغاً صحيحاً (0 أو أكثر).</span>
+              </div>
+              <div>
+                <label for="n-duration" class="block text-sm font-semibold text-slate-800">المدة (بالأشهر)</label>
+                <input id="n-duration" name="durationMonths" type="number" min="1" max="120" required [value]="prefill.durationMonths" dir="ltr" class="mt-1 w-full rounded-xl border border-slate-300 px-3" />
+                <span class="error-msg">أدخل مدة بين 1 و 120 شهراً.</span>
+              </div>
+            </div>
+            <fieldset>
+              <legend class="text-sm font-semibold text-slate-800">الجمهور المستهدف</legend>
+              <div class="mt-2 flex flex-wrap gap-4">
+                @for (a of audiences; track a) {
+                  <label class="flex items-center gap-2 text-sm"><input type="radio" name="audience" [value]="a" [checked]="a === prefill.audience" class="h-4 w-4 accent-emerald-700" /> {{ TIER_AUDIENCE[a] }}</label>
+                }
+              </div>
+            </fieldset>
           </div>
-          <fieldset>
-            <legend class="text-sm font-semibold text-slate-800">الجمهور المستهدف</legend>
-            <div class="mt-2 flex flex-wrap gap-4">
-              @for (a of audiences; track a) {
-                <label class="flex items-center gap-2 text-sm"><input type="radio" name="audience" [value]="a" [checked]="a === 'INDIVIDUAL'" class="h-4 w-4 accent-emerald-700" /> {{ TIER_AUDIENCE[a] }}</label>
-              }
-            </div>
-          </fieldset>
-        </div>
-        @if (createError()) {
-          <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ createError() }}</p>
-        }
-        <div class="mt-6 flex justify-end gap-2">
-          <button type="button" (click)="createDialog.close()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">إلغاء</button>
-          <button type="submit" [disabled]="saving()" class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60">{{ saving() ? 'جارٍ الإنشاء…' : 'إنشاء المسودة' }}</button>
-        </div>
-      </form>
+          @if (createError()) {
+            <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ createError() }}</p>
+          }
+          <div class="mt-6 flex justify-end gap-2">
+            <button type="button" (click)="createDialog.close()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">إلغاء</button>
+            <button type="submit" [disabled]="saving()" class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60">{{ saving() ? 'جارٍ الإنشاء…' : 'إنشاء المسودة' }}</button>
+          </div>
+        </form>
+      }
     </dialog>
   `,
 })
-export class AdminTiersComponent implements OnInit {
+export class AdminTiersComponent implements OnInit, AfterViewInit {
   private readonly api = inject(AdminApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly editDialog = viewChild.required<ElementRef<HTMLDialogElement>>('editDialog');
   private readonly createDialog = viewChild.required<ElementRef<HTMLDialogElement>>('createDialog');
 
   protected readonly tiers = signal<AdminTier[]>([]);
   protected readonly editing = signal<AdminTier | null>(null);
+  protected readonly createPrefill = signal<CreateTierPrefill | null>(null);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -233,12 +254,53 @@ export class AdminTiersComponent implements OnInit {
   /** Bumped on every list request, so only the newest answer is shown. */
   private loadSeq = 0;
   private createSession = 0;
+  private viewReady = false;
+  private pendingEditId: string | null = null;
 
   async ngOnInit(): Promise<void> {
     await this.load();
     const id = this.route.snapshot.paramMap.get('id');
-    const target = id ? this.tiers().find((t) => t.id === id) : undefined;
-    if (target) this.openEdit(target);
+    if (id) {
+      if (this.viewReady) {
+        const target = this.tiers().find((t) => t.id === id);
+        if (target) this.openEdit(target);
+      } else {
+        this.pendingEditId = id;
+      }
+    }
+  }
+
+  ngAfterViewInit(): void {
+    this.viewReady = true;
+    if (this.pendingEditId) {
+      const target = this.tiers().find((t) => t.id === this.pendingEditId);
+      this.pendingEditId = null;
+      if (target) this.openEdit(target);
+    }
+
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      if (params.get('create') !== '1') return;
+      const rawCode = (params.get('code') ?? '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
+      const rawFee = Number(params.get('feeSar'));
+      const rawDur = Math.round(Number(params.get('durationMonths')));
+      const rawAudience = (params.get('audience') ?? '').trim().toUpperCase();
+      const prefill: CreateTierPrefill = {
+        code: rawCode.slice(0, 40),
+        nameAr: (params.get('nameAr') ?? '').trim().slice(0, 120),
+        nameEn: (params.get('nameEn') ?? '').trim().slice(0, 120),
+        feeSar: Number.isFinite(rawFee) && rawFee >= 0 ? String(rawFee) : '0',
+        durationMonths: Number.isFinite(rawDur) && rawDur >= 1 ? String(Math.min(120, rawDur)) : '12',
+        audience: rawAudience === 'COMPANY' ? 'COMPANY' : 'INDIVIDUAL',
+        fromAi: true,
+      };
+      if (this.editDialog().nativeElement.open) {
+        this.editDialog().nativeElement.close();
+      }
+      this.openCreate(prefill);
+      if (this.createDialog().nativeElement.open) {
+        void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+      }
+    });
   }
 
   protected isLive(t: AdminTier): boolean {
@@ -259,15 +321,30 @@ export class AdminTiersComponent implements OnInit {
     this.editError.set(null);
   }
 
-  protected openCreate(): void {
+  protected openCreate(prefill?: CreateTierPrefill): void {
     this.createSession++;
     this.createError.set(null);
-    this.createDialog().nativeElement.showModal();
+    this.createPrefill.set(
+      prefill ?? {
+        code: '',
+        nameAr: '',
+        nameEn: '',
+        feeSar: '0',
+        durationMonths: '12',
+        audience: 'INDIVIDUAL',
+        fromAi: false,
+      },
+    );
+    const dialog = this.createDialog().nativeElement;
+    if (!dialog.open) {
+      dialog.showModal();
+    }
   }
 
   protected onCreateClosed(): void {
     this.createSession++;
     this.createError.set(null);
+    this.createPrefill.set(null);
   }
 
   protected async save(event: Event, t: AdminTier): Promise<void> {

@@ -1,9 +1,13 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { AfterViewInit, Component, computed, DestroyRef, effect, ElementRef, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../../core/services/auth.service';
 import { dateTime, departmentLabel, intentLabel, num, TICKET_STATUS } from '../../admin/admin-format';
 import { Department, TicketMessage, TicketPriority, TicketStatus } from '../../admin/admin.models';
+
+type TicketCategory = 'INQUIRY' | 'SERVICE_REQUEST' | 'COMPLAINT' | 'SUGGESTION';
 
 interface MemberTicket {
   id: string;
@@ -74,17 +78,26 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
               </button>
             }
           </div>
-          <button
-            type="button"
-            (click)="loadTickets()"
-            [disabled]="loading()"
-            class="inline-flex items-center gap-2 rounded-xl border border-[#e5e7eb] bg-white px-4 py-2 text-sm font-semibold text-[#0b0e1d] transition hover:bg-[#f4f6fb] disabled:opacity-50"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" [class.animate-spin]="loading()" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />
-            </svg>
-            تحديث
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="openCreate()"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-[#323A89] px-4 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-[#252c6d]"
+            >
+              + فتح تذكرة جديدة
+            </button>
+            <button
+              type="button"
+              (click)="loadTickets()"
+              [disabled]="loading()"
+              class="inline-flex items-center gap-2 rounded-xl border border-[#e5e7eb] bg-white px-4 py-2 text-sm font-semibold text-[#0b0e1d] transition hover:bg-[#f4f6fb] disabled:opacity-50"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" [class.animate-spin]="loading()" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />
+              </svg>
+              تحديث
+            </button>
+          </div>
         </div>
 
         <div class="grid gap-6 lg:grid-cols-12">
@@ -123,7 +136,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                   @if (loading()) {
                     جارٍ تحميل تذاكرك…
                   } @else if (filter() === 'LIVE') {
-                    لا توجد لديك تذاكر نشطة حالياً. يمكنك فتح تذكرة عبر المساعد الذكي متى احتجت لمساعدة الفريق.
+                    لا توجد لديك تذاكر نشطة حالياً. يمكنك فتح تذكرة مباشرة عبر زر «+ فتح تذكرة جديدة» أو عبر المساعد الذكي.
                   } @else if (filter() === 'CLOSED') {
                     لا توجد تذاكر مغلقة في سجل المراجعة بعد.
                   } @else {
@@ -284,12 +297,126 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
         </div>
       }
     </dialog>
+
+    <dialog #createDialog closedby="any" aria-labelledby="new-ticket-title" (close)="onCreateClosed()" class="m-auto w-full max-w-lg rounded-2xl border border-[#e5e7eb] p-0 shadow-2xl">
+      @if (createOpen()) {
+        <form (submit)="createTicket($event)" class="p-6">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h1 id="new-ticket-title" class="text-lg font-extrabold text-[#0b0e1d]">فتح تذكرة دعم جديدة</h1>
+              <p class="mt-1 text-xs text-[#666666]">أرسل استفسارك أو طلبك مباشرة إلى الفريق المختص.</p>
+            </div>
+            <button type="button" (click)="createDialog.close()" class="rounded-xl px-2.5 py-1 text-[#666666] hover:bg-[#f4f6fb]" aria-label="إغلاق">✕</button>
+          </div>
+          <div class="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label for="nt-dept" class="block text-xs font-bold text-[#0b0e1d]">القسم المختص</label>
+              <select id="nt-dept" name="department" class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 py-2 text-sm">
+                @for (d of departments; track d.value) {
+                  <option [value]="d.value" [selected]="d.value === 'MEMBERSHIP'">{{ d.label }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label for="nt-cat" class="block text-xs font-bold text-[#0b0e1d]">نوع الطلب</label>
+              <select id="nt-cat" name="category" class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 py-2 text-sm">
+                @for (c of categories; track c.value) {
+                  <option [value]="c.value" [selected]="c.value === 'INQUIRY'">{{ c.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="nt-subject" class="block text-xs font-bold text-[#0b0e1d]">عنوان مختصر (اختياري)</label>
+              <input
+                id="nt-subject"
+                name="subject"
+                type="text"
+                maxlength="120"
+                placeholder="مثال: استفسار عن رسوم التجديد"
+                class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="nt-message" class="block text-xs font-bold text-[#0b0e1d]">تفاصيل الطلب</label>
+              <textarea
+                id="nt-message"
+                name="message"
+                rows="4"
+                required
+                maxlength="2000"
+                placeholder="اكتب استفسارك أو المشكلة بالتفصيل…"
+                class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] px-3.5 py-2.5 text-sm"
+              ></textarea>
+              <p class="mt-1 text-[11px] text-[#666666]">تُحجب البيانات الشخصية الحساسة تلقائياً حمايةً لخصوصيتك.</p>
+            </div>
+          </div>
+          @if (createError()) {
+            <p role="alert" class="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{{ createError() }}</p>
+          }
+          <div class="mt-6 flex justify-end gap-2">
+            <button type="button" (click)="createDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#0b0e1d] hover:bg-[#f4f6fb]">إلغاء</button>
+            <button type="submit" [disabled]="creating()" class="rounded-xl bg-[#323A89] px-5 py-2 text-sm font-bold text-white hover:bg-[#252c6d] disabled:opacity-50">
+              {{ creating() ? 'جارٍ الفتح…' : 'فتح التذكرة' }}
+            </button>
+          </div>
+        </form>
+      }
+    </dialog>
   `,
 })
-export class MemberTicketsComponent implements OnInit {
+export class MemberTicketsComponent implements OnInit, AfterViewInit {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly closeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('closeDialog');
+  private readonly createDialog = viewChild.required<ElementRef<HTMLDialogElement>>('createDialog');
+  private didInitSessionSync = false;
+
+  constructor() {
+    effect(() => {
+      this.auth.sessionVersion();
+      if (!this.didInitSessionSync) {
+        this.didInitSessionSync = true;
+        return;
+      }
+      untracked(() => {
+        this.selectionSeq++;
+        this.msgSeq++;
+        this.createSession++;
+        this.tickets.set([]);
+        this.selectedId.set(null);
+        this.messages.set([]);
+        this.messagesLoaded.set(false);
+        this.messagesError.set(null);
+        this.replyDraft.set('');
+        this.replyError.set(null);
+        this.createError.set(null);
+        this.creating.set(false);
+        this.sending.set(false);
+        this.closing.set(false);
+        this.notice.set(null);
+        this.error.set(null);
+        if (this.createDialog().nativeElement.open) this.createDialog().nativeElement.close();
+        if (this.closeDialog().nativeElement.open) this.closeDialog().nativeElement.close();
+        void this.loadTickets();
+      });
+    });
+  }
+
+  protected readonly departments: { value: Department; label: string }[] = [
+    { value: 'MEMBERSHIP', label: 'العضويات' },
+    { value: 'FINANCE', label: 'المالية' },
+    { value: 'EVENTS', label: 'الفعاليات' },
+    { value: 'LEGAL', label: 'الشؤون القانونية' },
+  ];
+  protected readonly categories: { value: TicketCategory; label: string }[] = [
+    { value: 'INQUIRY', label: 'استفسار' },
+    { value: 'SERVICE_REQUEST', label: 'طلب خدمة' },
+    { value: 'COMPLAINT', label: 'شكوى' },
+    { value: 'SUGGESTION', label: 'اقتراح' },
+  ];
 
   protected readonly filterTabs: { value: TicketFilter; label: string }[] = [
     { value: 'LIVE', label: 'التذاكر النشطة' },
@@ -308,8 +435,11 @@ export class MemberTicketsComponent implements OnInit {
   protected readonly messagesError = signal<string | null>(null);
   protected readonly sending = signal(false);
   protected readonly closing = signal(false);
+  protected readonly creating = signal(false);
+  protected readonly createOpen = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly replyError = signal<string | null>(null);
+  protected readonly createError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
 
   protected readonly liveCount = computed(() => this.tickets().filter((t) => t.status !== 'CLOSED').length);
@@ -328,9 +458,107 @@ export class MemberTicketsComponent implements OnInit {
 
   private msgSeq = 0;
   private selectionSeq = 0;
+  private loadSeq = 0;
+  private createSession = 0;
+  private initialTicketParamApplied = false;
 
   ngOnInit(): void {
     void this.loadTickets();
+  }
+
+  ngAfterViewInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      if (params.get('new') === '1') {
+        this.openCreate();
+        if (this.createDialog().nativeElement.open) {
+          void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+        }
+        return;
+      }
+      const requestedId = params.get('ticket');
+      if (requestedId) {
+        const match = this.tickets().find((t) => t.id === requestedId);
+        if (match) {
+          if (match.status === 'CLOSED' && this.filter() === 'LIVE') {
+            this.filter.set('ALL');
+          }
+          this.selectTicket(match);
+        }
+      }
+    });
+  }
+
+  protected openCreate(): void {
+    this.createSession++;
+    this.creating.set(false);
+    this.createError.set(null);
+    this.createOpen.set(true);
+    const dialog = this.createDialog().nativeElement;
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+  }
+
+  protected onCreateClosed(): void {
+    this.createSession++;
+    this.creating.set(false);
+    this.createOpen.set(false);
+    this.createError.set(null);
+  }
+
+  protected async createTicket(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.creating()) return;
+    const session = this.createSession;
+    const authGen = this.auth.sessionVersion();
+    const form = event.target as HTMLFormElement;
+    const data = new FormData(form);
+    const message = String(data.get('message') ?? '').trim();
+    if (!message) {
+      this.createError.set('يرجى كتابة تفاصيل الطلب.');
+      return;
+    }
+    const subjectRaw = String(data.get('subject') ?? '').trim();
+    const payload = {
+      department: (data.get('department') as Department) || 'MEMBERSHIP',
+      category: (data.get('category') as TicketCategory) || 'INQUIRY',
+      subject: subjectRaw || null,
+      message,
+    };
+    this.creating.set(true);
+    this.createError.set(null);
+    this.notice.set(null);
+    try {
+      const res = await firstValueFrom(this.http.post<MemberTicket>('/api/member/tickets', payload));
+      if (this.auth.sessionVersion() !== authGen) return;
+      const created: MemberTicket = {
+        ...res,
+        createdAt: res.createdAt ?? new Date().toISOString(),
+      };
+      this.loadSeq++;
+      this.loading.set(false);
+      this.tickets.update((list) => [created, ...list.filter((x) => x.id !== created.id)]);
+      this.notice.set('تم فتح تذكرة الدعم بنجاح.');
+      if (session === this.createSession) {
+        if (this.filter() === 'CLOSED') {
+          this.filter.set('LIVE');
+        }
+        this.selectTicket(created);
+        this.createDialog().nativeElement.close();
+      }
+      void this.loadTickets();
+    } catch (e) {
+      if (this.auth.sessionVersion() !== authGen) return;
+      if (session === this.createSession) {
+        this.createError.set(this.messageOf(e));
+      } else {
+        this.error.set(this.messageOf(e));
+      }
+    } finally {
+      if (this.auth.sessionVersion() === authGen && session === this.createSession) {
+        this.creating.set(false);
+      }
+    }
   }
 
   protected setFilter(value: TicketFilter): void {
@@ -346,12 +574,17 @@ export class MemberTicketsComponent implements OnInit {
   }
 
   protected async loadTickets(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set(null);
     try {
       const list = await firstValueFrom(this.http.get<MemberTicket[]>('/api/member/tickets'));
+      if (seq !== this.loadSeq) return;
       this.tickets.set(list);
-      const requestedId = this.route.snapshot.queryParamMap.get('ticket');
+      const requestedId = this.initialTicketParamApplied
+        ? null
+        : this.route.snapshot.queryParamMap.get('ticket');
+      this.initialTicketParamApplied = true;
       const requested = requestedId ? list.find((t) => t.id === requestedId) : undefined;
       const visible = this.filteredTickets();
       const current = this.selectedId();
@@ -370,9 +603,13 @@ export class MemberTicketsComponent implements OnInit {
         this.messages.set([]);
       }
     } catch (e) {
-      this.error.set(this.messageOf(e));
+      if (seq === this.loadSeq) {
+        this.error.set(this.messageOf(e));
+      }
     } finally {
-      this.loading.set(false);
+      if (seq === this.loadSeq) {
+        this.loading.set(false);
+      }
     }
   }
 
@@ -428,6 +665,7 @@ export class MemberTicketsComponent implements OnInit {
     const submitted = this.replyDraft();
     const body = submitted.trim();
     if (!body || this.sending() || this.closing()) return;
+    const authGen = this.auth.sessionVersion();
     const selSeq = this.selectionSeq;
     const ticketId = t.id;
     this.sending.set(true);
@@ -437,6 +675,7 @@ export class MemberTicketsComponent implements OnInit {
       const created = await firstValueFrom(
         this.http.post<TicketMessage>(`/api/member/tickets/${ticketId}/messages`, { body }),
       );
+      if (this.auth.sessionVersion() !== authGen) return;
       this.tickets.update((list) =>
         list.map((x) =>
           x.id === ticketId && x.status !== 'CLOSED'
@@ -452,13 +691,16 @@ export class MemberTicketsComponent implements OnInit {
       }
       this.notice.set('تم إرسال ردك لفريق الدعم.');
     } catch (e) {
+      if (this.auth.sessionVersion() !== authGen) return;
       if (selSeq === this.selectionSeq && this.selectedId() === ticketId) {
         this.replyError.set(this.messageOf(e));
       } else {
         this.error.set(this.messageOf(e));
       }
     } finally {
-      this.sending.set(false);
+      if (this.auth.sessionVersion() === authGen) {
+        this.sending.set(false);
+      }
     }
   }
 
@@ -467,17 +709,22 @@ export class MemberTicketsComponent implements OnInit {
   }
 
   protected async confirmClose(t: MemberTicket): Promise<void> {
+    const authGen = this.auth.sessionVersion();
     this.closing.set(true);
     this.error.set(null);
     try {
       const updated = await firstValueFrom(this.http.post<MemberTicket>(`/api/member/tickets/${t.id}/close`, {}));
+      if (this.auth.sessionVersion() !== authGen) return;
       this.tickets.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
       this.closeDialog().nativeElement.close();
       this.notice.set('تم إغلاق التذكرة وحفظها في سجل المراجعة.');
     } catch (e) {
+      if (this.auth.sessionVersion() !== authGen) return;
       this.error.set(this.messageOf(e));
     } finally {
-      this.closing.set(false);
+      if (this.auth.sessionVersion() === authGen) {
+        this.closing.set(false);
+      }
     }
   }
 

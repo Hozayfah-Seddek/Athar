@@ -11,9 +11,11 @@ import sa.cx.athar.ai.tools.MemberVerificationTool;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.Payment;
+import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.PaymentRepository;
+import sa.cx.athar.repository.SupportTicketRepository;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -26,7 +28,7 @@ import java.util.regex.Matcher;
  * Membership Agent (وكيل العضوية):
  * - Deterministic Zero-PII verification by ATH-######## certificate number.
  * - Authenticated member self-service: live status, renewal reminders, Ambassador welcome-post schedule,
- *   bank transfer status, and Affiliate -> Ambassador upgrade fee quote.
+ *   bank transfer status, Affiliate -> Ambassador upgrade fee quote, and personal support ticket status.
  */
 @Component
 @ConditionalOnAiEnabled
@@ -38,20 +40,30 @@ public class MemberVerificationSkill implements Skill {
     private final MemberRepository members;
     private final MembershipTierRepository tiers;
     private final PaymentRepository payments;
+    private final SupportTicketRepository tickets;
 
     public MemberVerificationSkill(MemberVerificationTool verification) {
-        this(verification, null, null, null);
+        this(verification, null, null, null, null);
+    }
+
+    public MemberVerificationSkill(MemberVerificationTool verification,
+                                   MemberRepository members,
+                                   MembershipTierRepository tiers,
+                                   PaymentRepository payments) {
+        this(verification, members, tiers, payments, null);
     }
 
     @Autowired
     public MemberVerificationSkill(MemberVerificationTool verification,
                                    @Autowired(required = false) MemberRepository members,
                                    @Autowired(required = false) MembershipTierRepository tiers,
-                                   @Autowired(required = false) PaymentRepository payments) {
+                                   @Autowired(required = false) PaymentRepository payments,
+                                   @Autowired(required = false) SupportTicketRepository tickets) {
         this.verification = verification;
         this.members = members;
         this.tiers = tiers;
         this.payments = payments;
+        this.tickets = tickets;
     }
 
     @Override
@@ -99,6 +111,9 @@ public class MemberVerificationSkill implements Skill {
 
     private ChatResponseDTO buildMemberInsight(Member m, IntentClassificationDTO c, boolean isArabic) {
         String lower = c.redactedText().toLowerCase(Locale.ROOT);
+        if (tickets != null && isTicketStatusQuery(lower)) {
+            return buildMemberTicketsSummary(m, c, isArabic);
+        }
         StringBuilder sb = new StringBuilder();
         sb.append(isArabic
                 ? "حالة عضويتك (%s — فئة %s): %s.".formatted(m.getMembershipNumber(), m.getTier().getNameAr(), statusAr(m.getStatus()))
@@ -164,6 +179,58 @@ public class MemberVerificationSkill implements Skill {
                 false,
                 AGENT_ROLE
         );
+    }
+
+    private ChatResponseDTO buildMemberTicketsSummary(Member m, IntentClassificationDTO c, boolean isArabic) {
+        List<SupportTicket> list = tickets.findByMemberIdOrderByCreatedAtDesc(m.getId());
+        if (list.isEmpty()) {
+            String msg = isArabic
+                    ? "لا توجد لديك تذاكر دعم حالياً. يمكنك فتح تذكرة جديدة من صفحة التذاكر أو عبر إخباري بالمشكلة."
+                    : "You currently have no support tickets. You can open one from your tickets page or tell me your issue.";
+            return new ChatResponseDTO(msg, List.of("/member/tickets"), c.intent().name(), c.department().name(),
+                    null, false, "/member/tickets", isArabic ? "تذاكر الدعم الخاصة بي" : "My Support Tickets",
+                    false, false, AGENT_ROLE);
+        }
+        long openCount = list.stream().filter(t -> t.getStatus() != SupportTicket.Status.CLOSED).count();
+        long closedCount = list.size() - openCount;
+        StringBuilder sb = new StringBuilder();
+        sb.append(isArabic
+                ? "ملخص تذاكرك (%d نشطة · %d مغلقة):".formatted(openCount, closedCount)
+                : "Your support tickets (%d active · %d closed):".formatted(openCount, closedCount));
+        list.stream().limit(3).forEach(t -> {
+            String shortId = t.getId() != null ? t.getId().toString().substring(0, 8) : "—";
+            String status = isArabic ? ticketStatusAr(t.getStatus()) : t.getStatus().name();
+            String title = t.getSummaryAr() != null ? t.getSummaryAr() : t.getQuestionRedacted();
+            sb.append("\n• #").append(shortId).append(" (").append(status).append("): ").append(title);
+        });
+        return new ChatResponseDTO(
+                sb.toString(),
+                List.of("/member/tickets"),
+                c.intent().name(),
+                c.department().name(),
+                null,
+                false,
+                "/member/tickets",
+                isArabic ? "تذاكر الدعم الخاصة بي" : "My Support Tickets",
+                false,
+                false,
+                AGENT_ROLE
+        );
+    }
+
+    private static boolean isTicketStatusQuery(String lower) {
+        return lower.contains("تذكرتي") || lower.contains("تذاكري") || lower.contains("تذاكر")
+                || lower.contains("my ticket") || lower.contains("my tickets") || lower.contains("ticket status");
+    }
+
+    private static String ticketStatusAr(SupportTicket.Status s) {
+        if (s == null) return "مفتوحة";
+        return switch (s) {
+            case OPEN -> "مفتوحة";
+            case IN_PROGRESS -> "قيد المعالجة";
+            case WAITING_FOR_MEMBER -> "بانتظار ردك";
+            case CLOSED -> "مغلقة";
+        };
     }
 
     private static String statusAr(Member.Status s) {

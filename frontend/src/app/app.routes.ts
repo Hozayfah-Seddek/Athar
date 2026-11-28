@@ -4,7 +4,6 @@ import { MemberDashboardComponent } from './features/member/member-dashboard/mem
 import { LoginComponent } from './features/public/login/login.component';
 import { RegistrationWizardComponent } from './features/public/registration-wizard/registration-wizard.component';
 import { TierComparisonComponent } from './features/public/tier-comparison/tier-comparison.component';
-import { LinkedinCardStudioComponent } from './shared/components/linkedin-card-studio/linkedin-card-studio.component';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'tiers', pathMatch: 'full' },
@@ -28,22 +27,25 @@ export const routes: Routes = [
   },
   {
     path: 'studio',
-    component: LinkedinCardStudioComponent,
-    canActivate: [personaGuard('member')],
+    loadComponent: () =>
+      import('./features/member/studio/member-studio-page.component').then(
+        (m) => m.MemberStudioPageComponent,
+      ),
+    canActivate: [personaGuard('active-member')],
     title: 'بطاقة لينكدإن | أثر',
   },
   {
     path: 'directory',
     loadComponent: () =>
       import('./features/directory/directory.component').then((m) => m.DirectoryComponent),
-    canActivate: [personaGuard('member')],
+    canActivate: [personaGuard('active-member')],
     title: 'دليل الأعضاء | أثر',
   },
   {
     path: 'directory/me',
     loadComponent: () =>
       import('./features/directory/profile-editor.component').then((m) => m.ProfileEditorComponent),
-    canActivate: [personaGuard('member')],
+    canActivate: [personaGuard('active-member')],
     title: 'ملفي في الدليل | أثر',
   },
   {
@@ -58,7 +60,7 @@ export const routes: Routes = [
       import('./features/member/tickets/member-tickets.component').then(
         (m) => m.MemberTicketsComponent,
       ),
-    canActivate: [personaGuard('member')],
+    canActivate: [personaGuard('active-member')],
     title: 'تذاكري | أثر',
   },
   {
@@ -67,7 +69,7 @@ export const routes: Routes = [
       import('./features/member/checkin/member-checkin.component').then(
         (m) => m.MemberCheckInComponent,
       ),
-    canActivate: [personaGuard('member')],
+    canActivate: [personaGuard('active-member')],
     title: 'تسجيل الحضور | أثر',
   },
 

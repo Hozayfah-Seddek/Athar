@@ -274,4 +274,34 @@ describe('AuthService & Route Guards', () => {
     const staffRes = await staffGuardPromise;
     expect(staffRes).toBe(true);
   });
+
+  it('ignores an older loadMe() response resolving after a newer loadMe() in the same authEpoch', async () => {
+    const first = service.loadMe();
+    const second = service.loadMe();
+
+    const reqs = httpMock.match('/api/auth/me');
+    expect(reqs.length).toBe(2);
+
+    // Newer request finishes first with member B
+    reqs[1].flush({
+      authenticated: true,
+      username: 'new-member@athar.cx.sa',
+      roles: ['ROLE_MEMBER'],
+      memberStatus: 'ACTIVE',
+    });
+    await second;
+    expect(service.me().username).toBe('new-member@athar.cx.sa');
+
+    // Older request finishes later with member A -> must be ignored
+    reqs[0].flush({
+      authenticated: true,
+      username: 'stale-member@athar.cx.sa',
+      roles: ['ROLE_MEMBER'],
+      memberStatus: 'EXPIRED',
+    });
+    await first;
+
+    expect(service.me().username).toBe('new-member@athar.cx.sa');
+    expect(service.memberStatus()).toBe('ACTIVE');
+  });
 });

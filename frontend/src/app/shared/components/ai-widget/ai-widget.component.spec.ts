@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AiWidgetComponent } from './ai-widget.component';
 import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ChatResponse } from '../../../core/models/athar.models';
 
 describe('AiWidgetComponent redirect confirmation', () => {
@@ -282,5 +283,52 @@ describe('AiWidgetComponent redirect confirmation', () => {
       expect(retryBtn).toBeUndefined();
       expect(root.textContent).toContain('لتجنب تكرار التذكرة');
     }
+  });
+
+  it('drops stale response and auto-redirect when auth identity changes before effect flushes', async () => {
+    const response$ = new Subject<ChatResponse>();
+    apiMock.chat.mockReturnValue(response$.asObservable());
+    const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const auth = TestBed.inject(AuthService);
+    auth.me.set({ authenticated: true, username: 'member1@athar.cx.sa', roles: ['ROLE_MEMBER'], memberStatus: 'ACTIVE' });
+
+    const fixture = TestBed.createComponent(AiWidgetComponent);
+    const comp = fixture.componentInstance as unknown as {
+      open: { set: (v: boolean) => void };
+      draft: string;
+      messages: () => { sender: string; text: string }[];
+      send: () => Promise<void>;
+    };
+    comp.open.set(true);
+    fixture.detectChanges();
+
+    comp.draft = 'افتح لوحة التحكم';
+    const sendPromise = comp.send();
+
+    // Switch user BEFORE detectChanges() flushes the Angular component effect
+    auth.me.set({ authenticated: true, username: 'member2@athar.cx.sa', roles: ['ROLE_MEMBER'], memberStatus: 'ACTIVE' });
+
+    // Stale request completes while username-reset effect has not yet run
+    response$.next({
+      answer: 'تم فتح لوحة التحكم',
+      citations: ['/admin'],
+      intent: 'INFORMATIONAL',
+      department: 'MEMBERSHIP',
+      handoffTicketId: null,
+      requesterDetailsRequired: false,
+      redirectPath: '/admin',
+      redirectLabel: 'لوحة العمليات',
+      autoRedirect: true,
+    });
+    response$.complete();
+    await sendPromise;
+
+    expect(navSpy).not.toHaveBeenCalled();
+    expect(comp.messages().some((m) => m.text.includes('تم فتح لوحة التحكم'))).toBe(false);
+
+    fixture.detectChanges();
+    expect(comp.messages().length).toBe(1);
+    expect(comp.messages()[0].sender).toBe('assistant');
   });
 });

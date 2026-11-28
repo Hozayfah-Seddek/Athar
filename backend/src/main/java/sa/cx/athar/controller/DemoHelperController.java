@@ -126,7 +126,10 @@ public class DemoHelperController {
                 roles.add(ga.getAuthority());
             }
         }
-        return new AuthController.Me(true, user.getUsername(), List.copyOf(roles));
+        String memberStatus = members.findByEmailIgnoreCase(email)
+                .map(m -> m.getStatus().name())
+                .orElse(null);
+        return new AuthController.Me(true, user.getUsername(), List.copyOf(roles), memberStatus);
     }
 
     @PostMapping("/checkin-link")

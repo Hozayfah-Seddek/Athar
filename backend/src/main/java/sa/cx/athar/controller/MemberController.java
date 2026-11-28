@@ -170,6 +170,61 @@ public class MemberController {
                 .map(MemberTicketDTO::of).toList();
     }
 
+    @PostMapping("/tickets")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public MemberTicketDTO createMyTicket(Authentication auth, @Valid @RequestBody MemberTicketDTO.Create req) {
+        Member m = current(auth);
+        SupportTicket.Department dept = req.department() != null
+                ? req.department()
+                : SupportTicket.Department.MEMBERSHIP;
+        SupportTicket.Category category = req.category() != null
+                ? req.category()
+                : SupportTicket.Category.INQUIRY;
+        String redactedMessage = NoteRedactor.redact(req.message().strip());
+        String redactedSubject = req.subject() == null || req.subject().isBlank()
+                ? null
+                : NoteRedactor.redact(req.subject().strip());
+
+        SupportTicket t = new SupportTicket();
+        t.setDepartment(dept);
+        t.setCategory(category);
+        t.setIntent("MEMBER_DIRECT");
+        t.setPriority(priorityForCategory(category));
+        t.setSummaryAr(buildTicketSummary(dept, redactedSubject, redactedMessage));
+        t.setQuestionRedacted(redactedMessage);
+        t.setStatus(SupportTicket.Status.OPEN);
+        t.setMemberId(m.getId());
+        t.setMembershipNumber(m.getMembershipNumber());
+        t.setUpdatedAt(Instant.now());
+
+        SupportTicket saved = tickets.save(t);
+        kpis.refreshAfterCommit();
+        return MemberTicketDTO.of(saved);
+    }
+
+    private static SupportTicket.Priority priorityForCategory(SupportTicket.Category category) {
+        return switch (category) {
+            case COMPLAINT -> SupportTicket.Priority.HIGH;
+            case SUGGESTION -> SupportTicket.Priority.LOW;
+            default -> SupportTicket.Priority.NORMAL;
+        };
+    }
+
+    private static String buildTicketSummary(SupportTicket.Department dept, String subject, String message) {
+        String title = subject != null ? subject : message.replaceAll("\\s+", " ").strip();
+        if (title.length() > 80) {
+            title = title.substring(0, 80).strip() + "…";
+        }
+        String deptAr = switch (dept) {
+            case MEMBERSHIP -> "العضويات";
+            case FINANCE -> "المالية";
+            case EVENTS -> "الفعاليات";
+            case LEGAL -> "الشؤون القانونية";
+        };
+        return deptAr + ": " + (title.isEmpty() ? "طلب دعم" : title);
+    }
+
     @GetMapping("/tickets/{id}/messages")
     @Transactional(readOnly = true)
     public List<TicketMessageDTO> myTicketMessages(Authentication auth, @PathVariable UUID id) {

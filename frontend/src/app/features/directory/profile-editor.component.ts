@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CxDomain } from '../../core/models/athar.models';
@@ -167,6 +167,26 @@ export class ProfileEditorComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly notice = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
+  private didInitSessionSync = false;
+  private loadSeq = 0;
+  private pendingSessionReload = false;
+
+  constructor() {
+    effect(() => {
+      this.auth.sessionVersion();
+      if (!this.didInitSessionSync) {
+        this.didInitSessionSync = true;
+        return;
+      }
+      untracked(() => {
+        if (this.saving()) {
+          this.pendingSessionReload = true;
+        } else {
+          void this.loadProfile();
+        }
+      });
+    });
+  }
 
   ngOnInit(): void {
     void this.loadProfile();
@@ -227,13 +247,16 @@ export class ProfileEditorComponent implements OnInit {
   }
 
   protected async loadProfile(): Promise<void> {
-    if (this.loading()) return;
+    const seq = ++this.loadSeq;
+    const session = this.auth.sessionVersion();
+    this.pendingSessionReload = false;
     this.loading.set(true);
     this.loaded.set(false);
     this.error.set(null);
     this.notice.set(null);
     try {
       const p = await firstValueFrom(this.api.getMemberProfile());
+      if (seq !== this.loadSeq || session !== this.auth.sessionVersion()) return;
       const loadedSpecs = [...(p.specialties ?? [])];
       this.bioAr.set(p.bioAr ?? '');
       this.specialties.set(loadedSpecs);
@@ -242,15 +265,20 @@ export class ProfileEditorComponent implements OnInit {
       this.speakerAvailable.set(p.speakerAvailable);
       this.loaded.set(true);
     } catch {
-      this.error.set('تعذر تحميل بيانات ملفك.');
+      if (seq === this.loadSeq && session === this.auth.sessionVersion()) {
+        this.error.set('تعذر تحميل بيانات ملفك.');
+      }
     } finally {
-      this.loading.set(false);
+      if (seq === this.loadSeq) {
+        this.loading.set(false);
+      }
     }
   }
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     if (!this.loaded() || this.saving()) return;
+    const saveSession = this.auth.sessionVersion();
     const specialties = this.specialties().slice(0, 10);
     const payload = {
       bioAr: this.bioAr().trim(),
@@ -264,7 +292,9 @@ export class ProfileEditorComponent implements OnInit {
     this.error.set(null);
     try {
       await this.auth.ensureCsrf();
+      if (this.auth.sessionVersion() !== saveSession) return;
       const updated = await firstValueFrom(this.api.updateMemberProfile(payload));
+      if (this.auth.sessionVersion() !== saveSession) return;
       const savedSpecs = [...(updated.specialties ?? [])];
       this.bioAr.set(updated.bioAr ?? '');
       this.specialties.set(savedSpecs);
@@ -273,9 +303,15 @@ export class ProfileEditorComponent implements OnInit {
       this.speakerAvailable.set(updated.speakerAvailable);
       this.notice.set('تم حفظ ملفك وتفضيلات الظهور بنجاح.');
     } catch {
-      this.error.set('تعذر حفظ الملف. تحقق من الحقول المدخلة وحاول مرة أخرى.');
+      if (this.auth.sessionVersion() === saveSession) {
+        this.error.set('تعذر حفظ الملف. تحقق من الحقول المدخلة وحاول مرة أخرى.');
+      }
     } finally {
       this.saving.set(false);
+      if (this.pendingSessionReload || this.auth.sessionVersion() !== saveSession) {
+        this.pendingSessionReload = false;
+        void this.loadProfile();
+      }
     }
   }
 }

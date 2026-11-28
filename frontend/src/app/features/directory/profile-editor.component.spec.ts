@@ -249,4 +249,92 @@ describe('ProfileEditorComponent', () => {
     });
     await fixture.whenStable();
   });
+
+  it('supersedes an in-flight loadProfile() on session change and ignores the stale response', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const auth = (fixture.componentInstance as unknown as { auth: { sessionVersion: { update: (fn: (v: number) => number) => void } } }).auth;
+
+    const reqA = httpMock.expectOne('/api/member/profile');
+    // Session switches from A to B while A's profile load is still pending
+    auth.sessionVersion.update((v) => v + 1);
+    fixture.detectChanges();
+
+    const reqsAfterSwitch = httpMock.match('/api/member/profile');
+    expect(reqsAfterSwitch.length).toBe(1);
+    const reqB = reqsAfterSwitch[0];
+
+    // B finishes first
+    reqB.flush({
+      bioAr: 'ملف العضو ب',
+      specialties: ['قياس الأثر'],
+      showInDirectory: true,
+      speakerAvailable: false,
+    });
+    await flushMicrotasks();
+    fixture.detectChanges();
+
+    expect((root.querySelector('#dir-bio') as HTMLTextAreaElement).value).toBe('ملف العضو ب');
+
+    // A finishes later -> must not overwrite B's form or loaded state
+    reqA.flush({
+      bioAr: 'ملف العضو أ القديم',
+      specialties: ['تصميم الرحلات'],
+      showInDirectory: false,
+      speakerAvailable: true,
+    });
+    await flushMicrotasks();
+    fixture.detectChanges();
+
+    expect((root.querySelector('#dir-bio') as HTMLTextAreaElement).value).toBe('ملف العضو ب');
+  });
+
+  it('defers session reload while save is in flight and retries cleanly without applying stale save response', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const auth = (fixture.componentInstance as unknown as { auth: { sessionVersion: { update: (fn: (v: number) => number) => void } } }).auth;
+
+    httpMock.expectOne('/api/member/profile').flush({
+      bioAr: 'نبذة العضو أ',
+      specialties: [],
+      showInDirectory: false,
+      speakerAvailable: false,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    httpMock.expectOne('/api/auth/me').flush({ authenticated: true, username: 'a@athar.cx.sa', roles: ['ROLE_MEMBER'] });
+    await flushMicrotasks();
+
+    const putReq = httpMock.expectOne((r) => r.url === '/api/member/profile' && r.method === 'PUT');
+
+    // Session switches while PUT is in flight -> no immediate GET yet
+    auth.sessionVersion.update((v) => v + 1);
+    fixture.detectChanges();
+    httpMock.expectNone((r) => r.url === '/api/member/profile' && r.method === 'GET');
+
+    // Old PUT finishes -> ignored; triggers deferred GET for new session
+    putReq.flush({
+      bioAr: 'نبذة أ المحفوظة متأخراً',
+      specialties: [],
+      showInDirectory: true,
+      speakerAvailable: true,
+    });
+    await flushMicrotasks();
+    fixture.detectChanges();
+
+    const reloadReq = httpMock.expectOne((r) => r.url === '/api/member/profile' && r.method === 'GET');
+    reloadReq.flush({
+      bioAr: 'نبذة العضو ب الجديدة',
+      specialties: ['تصميم الرحلات'],
+      showInDirectory: false,
+      speakerAvailable: false,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((root.querySelector('#dir-bio') as HTMLTextAreaElement).value).toBe('نبذة العضو ب الجديدة');
+    expect(root.textContent).not.toContain('تم حفظ ملفك وتفضيلات الظهور بنجاح.');
+  });
 });

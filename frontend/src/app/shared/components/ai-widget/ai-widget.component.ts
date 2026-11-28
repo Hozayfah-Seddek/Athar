@@ -8,10 +8,88 @@ import { AuthService } from '../../../core/services/auth.service';
 import { DemoHelperService } from '../../../core/services/demo-helper.service';
 import { ChatResponse } from '../../../core/models/athar.models';
 
+interface TextSegment {
+  text: string;
+  bold: boolean;
+}
+
+interface OrderedListItem {
+  marker: string;
+  segments: TextSegment[];
+}
+
+type MessageBlock =
+  | { type: 'paragraph'; segments: TextSegment[] }
+  | { type: 'list'; items: TextSegment[][] }
+  | { type: 'ordered-list'; items: OrderedListItem[] };
+
+function parseInlineBold(line: string): TextSegment[] {
+  const segments: TextSegment[] = [];
+  const boldRe = /\*\*([^*]+)\*\*/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = boldRe.exec(line)) !== null) {
+    if (match.index > last) {
+      segments.push({ text: line.slice(last, match.index), bold: false });
+    }
+    segments.push({ text: match[1], bold: true });
+    last = match.index + match[0].length;
+  }
+  if (last < line.length) {
+    segments.push({ text: line.slice(last), bold: false });
+  }
+  return segments.length > 0 ? segments : [{ text: line, bold: false }];
+}
+
+function parseMessageBlocks(text: string): MessageBlock[] {
+  const blocks: MessageBlock[] = [];
+  let listItems: TextSegment[][] = [];
+  let orderedItems: OrderedListItem[] = [];
+  const flushUnordered = () => {
+    if (listItems.length > 0) {
+      blocks.push({ type: 'list', items: listItems });
+      listItems = [];
+    }
+  };
+  const flushOrdered = () => {
+    if (orderedItems.length > 0) {
+      blocks.push({ type: 'ordered-list', items: orderedItems });
+      orderedItems = [];
+    }
+  };
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushUnordered();
+      flushOrdered();
+      continue;
+    }
+    const bulletMatch = /^[•\-*]\s+(.+)$/.exec(line);
+    if (bulletMatch) {
+      flushOrdered();
+      listItems.push(parseInlineBold(bulletMatch[1].trim()));
+      continue;
+    }
+    const orderedMatch = /^([0-9٠-٩]+[.)])\s+(.+)$/.exec(line);
+    if (orderedMatch) {
+      flushUnordered();
+      orderedItems.push({ marker: orderedMatch[1], segments: parseInlineBold(orderedMatch[2].trim()) });
+      continue;
+    }
+    flushUnordered();
+    flushOrdered();
+    blocks.push({ type: 'paragraph', segments: parseInlineBold(line) });
+  }
+  flushUnordered();
+  flushOrdered();
+  return blocks;
+}
+
 interface ChatMessage {
   id: number;
   sender: 'user' | 'assistant';
   text: string;
+  blocks: MessageBlock[];
   agentRole?: string | null;
   citations?: string[];
   handoffTicketId?: string | null;
@@ -159,28 +237,81 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
                 </span>
 
                 <div
-                  class="max-w-[82%] px-3.5 py-2.5 leading-relaxed shadow-sm"
+                  class="max-w-[85%] px-4 py-3 text-[13.5px] leading-relaxed shadow-sm"
                   [class]="
                     msg.sender === 'user'
                       ? 'rounded-2xl rounded-ee-xs border border-[#2e3bff]/50 bg-[#2e3bff]/30 text-white'
-                      : 'rounded-2xl rounded-es-xs border border-white/10 bg-white/[0.07] text-slate-100'
+                      : 'rounded-2xl rounded-es-xs border border-white/10 bg-white/[0.08] text-slate-100'
                   "
                 >
-                  <p class="whitespace-pre-line">{{ msg.text }}</p>
                   @if (msg.sender === 'assistant' && agentLabel(msg.agentRole); as roleLabel) {
-                    <p class="mt-2 inline-block rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-indigo-200">
-                      {{ roleLabel }}
-                    </p>
+                    <div class="mb-2 flex items-center gap-1.5 border-b border-white/10 pb-1.5 text-[11px] font-semibold text-indigo-200/90">
+                      <span class="h-1.5 w-1.5 rounded-full bg-indigo-400" aria-hidden="true"></span>
+                      <span>{{ roleLabel }}</span>
+                    </div>
                   }
 
-                  @if (msg.citations && msg.citations.length > 0) {
-                    <ul class="mt-2.5 flex flex-wrap gap-1.5">
-                      @for (cite of msg.citations; track cite) {
-                        <li class="rounded-md border border-sky-400/30 bg-sky-400/15 px-2 py-0.5 text-[11px] font-semibold text-sky-200">
-                          {{ cite }}
-                        </li>
+                  <div class="space-y-2">
+                    @for (block of msg.blocks; track $index) {
+                      @if (block.type === 'list') {
+                        <ul class="space-y-1.5 ps-1">
+                          @for (item of block.items; track $index) {
+                            <li class="flex items-start gap-2">
+                              <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#60a5fa]" aria-hidden="true"></span>
+                              <span>
+                                @for (seg of item; track $index) {
+                                  @if (seg.bold) {
+                                    <strong class="font-bold text-white">{{ seg.text }}</strong>
+                                  } @else {
+                                    {{ seg.text }}
+                                  }
+                                }
+                              </span>
+                            </li>
+                          }
+                        </ul>
+                      } @else if (block.type === 'ordered-list') {
+                        <ol class="space-y-1.5 ps-1">
+                          @for (item of block.items; track $index) {
+                            <li class="flex items-start gap-2">
+                              <span class="shrink-0 font-bold text-[#60a5fa] tabular-nums">{{ item.marker }}</span>
+                              <span>
+                                @for (seg of item.segments; track $index) {
+                                  @if (seg.bold) {
+                                    <strong class="font-bold text-white">{{ seg.text }}</strong>
+                                  } @else {
+                                    {{ seg.text }}
+                                  }
+                                }
+                              </span>
+                            </li>
+                          }
+                        </ol>
+                      } @else {
+                        <p>
+                          @for (seg of block.segments; track $index) {
+                            @if (seg.bold) {
+                              <strong class="font-bold text-white">{{ seg.text }}</strong>
+                            } @else {
+                              {{ seg.text }}
+                            }
+                          }
+                        </p>
                       }
-                    </ul>
+                    }
+                  </div>
+
+                  @if (msg.citations && msg.citations.length > 0) {
+                    <div class="mt-2.5 border-t border-white/10 pt-2">
+                      <p class="mb-1.5 text-[10px] font-semibold text-slate-400">المصادر</p>
+                      <ul class="flex flex-wrap gap-1.5">
+                        @for (cite of msg.citations; track cite) {
+                          <li class="rounded-md border border-sky-400/25 bg-sky-400/10 px-2 py-0.5 text-[11px] font-medium text-sky-200">
+                            {{ cite }}
+                          </li>
+                        }
+                      </ul>
+                    </div>
                   }
 
                   @if (msg.redirectPath && msg.redirectState === 'pending') {
@@ -228,9 +359,12 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
                   }
 
                   @if (msg.handoffTicketId) {
-                    <div class="mt-2.5 inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-400/15 px-3 py-1.5 text-xs text-emerald-100">
+                    <div
+                      [title]="msg.handoffTicketId"
+                      class="mt-2.5 inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-400/15 px-3 py-1.5 text-xs text-emerald-100"
+                    >
                       <span>رقم التذكرة:</span>
-                      <span class="font-mono font-bold" dir="ltr">#{{ msg.handoffTicketId }}</span>
+                      <span class="font-mono font-bold" dir="ltr">#{{ msg.handoffTicketId.slice(0, 8) }}</span>
                     </div>
                   }
 
@@ -385,6 +519,7 @@ export class AiWidgetComponent {
   private readonly demoHelper = inject(DemoHelperService);
   private readonly scrollArea = viewChild<ElementRef<HTMLElement>>('scrollArea');
   private nextId = 2;
+  private conversationEpoch = 0;
   private lastPromptNonce = 0;
 
   protected readonly quickChips = computed(() => {
@@ -401,12 +536,44 @@ export class AiWidgetComponent {
       id: 1,
       sender: 'assistant',
       text: 'مرحباً! أنا مساعد أثر. اسألني عمّا يخص الجمعية وخدماتها أو طريقة استخدام المنصة، واطلب مني شرح أي خطوة.',
+      blocks: parseMessageBlocks(
+        'مرحباً! أنا مساعد أثر. اسألني عمّا يخص الجمعية وخدماتها أو طريقة استخدام المنصة، واطلب مني شرح أي خطوة.',
+      ),
     },
   ]);
 
   protected draft = '';
+  private lastUsername: string | null = null;
+  private didInitUserTrack = false;
 
   constructor() {
+    effect(() => {
+      const username = this.auth.me().username;
+      if (!this.didInitUserTrack) {
+        this.didInitUserTrack = true;
+        this.lastUsername = username;
+        return;
+      }
+      if (username !== this.lastUsername) {
+        this.lastUsername = username;
+        untracked(() => {
+          this.conversationEpoch++;
+          this.draft = '';
+          this.loading.set(false);
+          this.nextId = 2;
+          this.messages.set([
+            {
+              id: 1,
+              sender: 'assistant',
+              text: 'مرحباً! أنا مساعد أثر. اسألني عمّا يخص الجمعية وخدماتها أو طريقة استخدام المنصة، واطلب مني شرح أي خطوة.',
+              blocks: parseMessageBlocks(
+                'مرحباً! أنا مساعد أثر. اسألني عمّا يخص الجمعية وخدماتها أو طريقة استخدام المنصة، واطلب مني شرح أي خطوة.',
+              ),
+            },
+          ]);
+        });
+      }
+    });
     effect(() => {
       const req = this.demoHelper.aiPromptRequest();
       if (!req || req.nonce === this.lastPromptNonce) return;
@@ -455,13 +622,13 @@ export class AiWidgetComponent {
     const pendingRedirect = this.findLatestPendingRedirect();
     if (pendingRedirect && AFFIRMATIVE_REPLY.test(text)) {
       this.draft = '';
-      this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
+      this.pushUserMessage(text);
       this.confirmRedirect(pendingRedirect);
       return;
     }
     if (pendingRedirect && NEGATIVE_REPLY.test(text)) {
       this.draft = '';
-      this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
+      this.pushUserMessage(text);
       this.dismissRedirect(pendingRedirect);
       return;
     }
@@ -469,37 +636,43 @@ export class AiWidgetComponent {
     const pendingEscalation = this.findLatestPendingEscalation();
     if (pendingEscalation && AFFIRMATIVE_REPLY.test(text)) {
       this.draft = '';
-      this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
+      this.pushUserMessage(text);
       await this.confirmEscalation(pendingEscalation);
       return;
     }
     if (pendingEscalation && NEGATIVE_REPLY.test(text)) {
       this.draft = '';
-      this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
+      this.pushUserMessage(text);
       this.dismissEscalation(pendingEscalation);
       return;
     }
 
+    const epoch = this.conversationEpoch;
+    const identity = this.currentAuthIdentity();
+    const isStale = (): boolean => epoch !== this.conversationEpoch || this.currentAuthIdentity() !== identity;
     this.draft = '';
-    this.messages.update((list) => [...list, { id: this.nextId++, sender: 'user', text }]);
+    this.pushUserMessage(text);
     this.loading.set(true);
     this.scrollToBottom();
 
     try {
       const res = await firstValueFrom(this.api.chat(text));
+      if (isStale()) return;
       this.appendAssistantResponse(res, text);
     } catch {
+      if (isStale()) return;
       this.messages.update((list) => [
         ...list,
-        {
-          id: this.nextId++,
+        this.makeMsg({
           sender: 'assistant',
           text: 'تعذر الاتصال بخدمة المساعد حالياً. تأكد من تشغيل الخادم الخلفي.',
-        },
+        }),
       ]);
     } finally {
-      this.loading.set(false);
-      this.scrollToBottom();
+      if (!isStale()) {
+        this.loading.set(false);
+        this.scrollToBottom();
+      }
     }
   }
 
@@ -529,10 +702,14 @@ export class AiWidgetComponent {
       return;
     }
 
+    const epoch = this.conversationEpoch;
+    const identity = this.currentAuthIdentity();
+    const isStale = (): boolean => epoch !== this.conversationEpoch || this.currentAuthIdentity() !== identity;
     this.loading.set(true);
     this.scrollToBottom();
     try {
       const res = await firstValueFrom(this.api.chat(msg.ticketQuestion, name, email, true));
+      if (isStale()) return;
       this.messages.update((list) =>
         list.map((message) =>
           message.id === msg.id
@@ -547,17 +724,19 @@ export class AiWidgetComponent {
       );
       this.appendAssistantResponse(res, msg.ticketQuestion);
     } catch {
+      if (isStale()) return;
       this.messages.update((list) => [
         ...list,
-        {
-          id: this.nextId++,
+        this.makeMsg({
           sender: 'assistant',
           text: 'تعذر إرسال بيانات التواصل إلى فريق الدعم. حاول مرة أخرى.',
-        },
+        }),
       ]);
     } finally {
-      this.loading.set(false);
-      this.scrollToBottom();
+      if (!isStale()) {
+        this.loading.set(false);
+        this.scrollToBottom();
+      }
     }
   }
 
@@ -567,11 +746,10 @@ export class AiWidgetComponent {
     const label = msg.redirectLabel || path;
     this.messages.update((list) => [
       ...list.map((m) => (m.id === msg.id ? { ...m, redirectState: 'accepted' as const } : m)),
-      {
-        id: this.nextId++,
+      this.makeMsg({
         sender: 'assistant',
         text: `جارٍ نقلك إلى «${label}»…`,
-      },
+      }),
     ]);
     this.scrollToBottom();
     if (this.expanded()) {
@@ -583,26 +761,30 @@ export class AiWidgetComponent {
   protected dismissRedirect(msg: ChatMessage): void {
     this.messages.update((list) => [
       ...list.map((m) => (m.id === msg.id ? { ...m, redirectState: 'dismissed' as const } : m)),
-      {
-        id: this.nextId++,
+      this.makeMsg({
         sender: 'assistant',
         text: 'حسناً، أخبرني إذا احتجت أي مساعدة أخرى.',
-      },
+      }),
     ]);
     this.scrollToBottom();
   }
 
   protected async confirmEscalation(msg: ChatMessage): Promise<void> {
     if (!msg.ticketQuestion || this.loading()) return;
+    const epoch = this.conversationEpoch;
+    const identity = this.currentAuthIdentity();
+    const isStale = (): boolean => epoch !== this.conversationEpoch || this.currentAuthIdentity() !== identity;
     this.loading.set(true);
     this.scrollToBottom();
     try {
       const res = await firstValueFrom(this.api.chat(msg.ticketQuestion, undefined, undefined, true));
+      if (isStale()) return;
       this.messages.update((list) =>
         list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'accepted' as const } : m)),
       );
       this.appendAssistantResponse(res, msg.ticketQuestion);
     } catch (err) {
+      if (isStale()) return;
       const confirmedRejection = err instanceof HttpErrorResponse && PRE_WRITE_REJECTION_STATUSES.has(err.status);
       if (confirmedRejection) {
         const text =
@@ -611,39 +793,38 @@ export class AiWidgetComponent {
             : 'تعذر فتح تذكرة الدعم حالياً. لم تُفتح التذكرة، ويمكنك إعادة المحاولة.';
         this.messages.update((list) => [
           ...list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'dismissed' as const } : m)),
-          {
-            id: this.nextId++,
+          this.makeMsg({
             sender: 'assistant',
             text,
             escalationOffered: true,
             escalationState: 'pending',
             ticketQuestion: msg.ticketQuestion,
-          },
+          }),
         ]);
       } else {
         this.messages.update((list) => [
           ...list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'dismissed' as const } : m)),
-          {
-            id: this.nextId++,
+          this.makeMsg({
             sender: 'assistant',
             text: 'حدث انقطاع أثناء معالجة طلب التذكرة. يرجى التحقق من صفحة التذاكر قبل إعادة المحاولة لتجنب تكرار التذكرة.',
-          },
+          }),
         ]);
       }
     } finally {
-      this.loading.set(false);
-      this.scrollToBottom();
+      if (!isStale()) {
+        this.loading.set(false);
+        this.scrollToBottom();
+      }
     }
   }
 
   protected dismissEscalation(msg: ChatMessage): void {
     this.messages.update((list) => [
       ...list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'dismissed' as const } : m)),
-      {
-        id: this.nextId++,
+      this.makeMsg({
         sender: 'assistant',
         text: 'حسناً، أخبرني إذا احتجت أي مساعدة أخرى.',
-      },
+      }),
     ]);
     this.scrollToBottom();
   }
@@ -672,18 +853,35 @@ export class AiWidgetComponent {
     return role ? (AGENT_BADGES[role] ?? null) : null;
   }
 
+  private currentAuthIdentity(): string {
+    const me = this.auth.me();
+    return `${me.authenticated ? '1' : '0'}:${me.username ?? ''}`;
+  }
+
+  private pushUserMessage(text: string): void {
+    this.messages.update((list) => [...list, this.makeMsg({ sender: 'user', text })]);
+  }
+
+  private makeMsg(fields: Omit<ChatMessage, 'id' | 'blocks'>): ChatMessage {
+    return {
+      ...fields,
+      id: this.nextId++,
+      blocks: parseMessageBlocks(fields.text),
+    };
+  }
+
   private appendAssistantResponse(res: ChatResponse, question: string): void {
     const redirectPath = res.redirectPath && res.redirectPath.startsWith('/') ? res.redirectPath : null;
     const autoRedirect = Boolean(redirectPath && res.autoRedirect);
     const escalationOffered = Boolean(res.escalationOffered);
+    const docCitations = (res.citations ?? []).filter((c) => c && !c.trim().startsWith('/'));
     this.messages.update((list) => [
       ...list,
-      {
-        id: this.nextId++,
+      this.makeMsg({
         sender: 'assistant',
         text: res.answer,
         agentRole: res.agentRole,
-        citations: res.citations,
+        citations: docCitations,
         handoffTicketId: res.handoffTicketId,
         requiresRequesterDetails: res.requesterDetailsRequired,
         ticketQuestion: res.requesterDetailsRequired || escalationOffered ? question : undefined,
@@ -692,7 +890,7 @@ export class AiWidgetComponent {
         redirectState: redirectPath ? (autoRedirect ? 'accepted' : 'pending') : undefined,
         escalationOffered,
         escalationState: escalationOffered ? 'pending' : undefined,
-      },
+      }),
     ]);
     if (autoRedirect && redirectPath) {
       if (this.expanded()) {

@@ -2,19 +2,27 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-export type PersonaScope = 'guest' | 'member' | 'staff';
+export type PersonaScope = 'guest' | 'member' | 'active-member' | 'staff';
 
 export const personaGuard = (allowed: PersonaScope): CanActivateFn => {
   return async () => {
     const auth = inject(AuthService);
     const router = inject(Router);
     const me = auth.isLoggedIn() ? auth.me() : await auth.loadMe();
-    const actual: PersonaScope = !me.authenticated
+    const actual: 'guest' | 'member' | 'staff' = !me.authenticated
       ? 'guest'
       : me.roles.includes('ROLE_STAFF')
         ? 'staff'
         : 'member';
-    if (actual === allowed) {
+    if (actual === 'member') {
+      if (allowed === 'member') {
+        return true;
+      }
+      if (allowed === 'active-member') {
+        const unlocked = me.memberStatus == null || ['ACTIVE', 'GRACE_PERIOD'].includes(me.memberStatus);
+        return unlocked ? true : router.createUrlTree(['/member']);
+      }
+    } else if (actual === allowed) {
       return true;
     }
     return router.createUrlTree([

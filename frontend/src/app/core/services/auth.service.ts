@@ -3,7 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, switchMap, tap } from 'rxjs';
 import { AuthMe } from '../models/athar.models';
 
-const GUEST: AuthMe = { authenticated: false, username: null, roles: [] };
+const GUEST: AuthMe = { authenticated: false, username: null, roles: [], memberStatus: null };
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -11,26 +11,41 @@ export class AuthService {
   private readonly xsrf = inject(HttpXsrfTokenExtractor);
   private csrfPrimed = false;
   private primedCsrfToken: string | null = null;
+  private hasLoadedMe = false;
   private authEpoch = 0;
+  private fetchSeq = 0;
+  private lastAppliedFetchSeq = 0;
   private logoutInFlight = 0;
 
   readonly me = signal<AuthMe>(GUEST);
+  readonly sessionVersion = signal(0);
   readonly isLoggedIn = computed(() => this.me().authenticated);
   readonly isStaff = computed(() => this.me().roles.includes('ROLE_STAFF'));
+  readonly memberStatus = computed(() => this.me().memberStatus ?? null);
+  readonly hasUnlockedPortal = computed(
+    () =>
+      this.isStaff() ||
+      (this.isLoggedIn() &&
+        (this.memberStatus() == null || ['ACTIVE', 'GRACE_PERIOD'].includes(this.memberStatus()!))),
+  );
 
   private async fetchMe(): Promise<AuthMe> {
     const epoch = this.authEpoch;
+    const seq = ++this.fetchSeq;
     try {
       const state = await firstValueFrom(this.http.get<AuthMe>('/api/auth/me'));
-      if (epoch !== this.authEpoch || this.logoutInFlight > 0) {
+      if (epoch !== this.authEpoch || this.logoutInFlight > 0 || seq <= this.lastAppliedFetchSeq) {
         return this.me();
       }
+      this.lastAppliedFetchSeq = seq;
       this.csrfPrimed = true;
       this.primedCsrfToken = this.xsrf.getToken();
-      this.me.set(state);
+      const hadLoaded = this.hasLoadedMe;
+      this.hasLoadedMe = true;
+      this.applyMe(state, hadLoaded);
       return state;
     } catch (err) {
-      if (epoch === this.authEpoch && this.logoutInFlight === 0) {
+      if (epoch === this.authEpoch && this.logoutInFlight === 0 && seq > this.lastAppliedFetchSeq) {
         this.csrfPrimed = false;
         this.primedCsrfToken = null;
       }
@@ -66,7 +81,8 @@ export class AuthService {
           if (loginEpoch === this.authEpoch && this.logoutInFlight === 0) {
             this.csrfPrimed = true;
             this.primedCsrfToken = this.xsrf.getToken();
-            this.me.set(state);
+            this.hasLoadedMe = true;
+            this.applyMe(state, true);
           }
         }),
       ),
@@ -81,10 +97,24 @@ export class AuthService {
       this.authEpoch++;
       this.csrfPrimed = false;
       this.primedCsrfToken = null;
-      this.me.set(GUEST);
+      this.hasLoadedMe = true;
+      this.applyMe(GUEST, true);
     } finally {
       this.logoutInFlight--;
     }
     await this.loadMe();
+  }
+
+  private applyMe(next: AuthMe, allowNotify: boolean): void {
+    const prev = this.me();
+    const changed =
+      prev.authenticated !== next.authenticated ||
+      prev.username !== next.username ||
+      prev.memberStatus !== next.memberStatus ||
+      prev.roles.join(',') !== next.roles.join(',');
+    this.me.set(next);
+    if (allowNotify && changed) {
+      this.sessionVersion.update((v) => v + 1);
+    }
   }
 }

@@ -37,7 +37,7 @@ athar:
       source-id: src_all
   ai:
     enabled: ${ATHAR_AI_ENABLED:true}   # false = no AI beans; core platform unaffected
-    confidence-threshold: 0.82
+    confidence-threshold: 0.68
     rag:
       bylaws-path: "classpath:ai/bylaws/*.md"
       top-k: 4

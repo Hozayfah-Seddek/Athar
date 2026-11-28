@@ -15,6 +15,10 @@ const MEMBER_LINKS: NavLink[] = [
   { path: '/studio', label: 'بطاقة العضوية' },
 ];
 
+const LOCKED_MEMBER_LINKS: NavLink[] = [
+  { path: '/member', label: 'لوحة العضو', exact: true },
+];
+
 const STAFF_LINKS: NavLink[] = [
   { path: '/admin', label: 'نظرة عامة', exact: true },
   { path: '/admin/applications', label: 'سجل العضويات' },
@@ -138,7 +142,13 @@ export class NavbarComponent {
   );
 
   protected readonly navLinks = computed<NavLink[]>(() =>
-    !this.auth.isLoggedIn() ? [] : this.auth.isStaff() ? STAFF_LINKS : MEMBER_LINKS,
+    !this.auth.isLoggedIn()
+      ? []
+      : this.auth.isStaff()
+        ? STAFF_LINKS
+        : this.auth.hasUnlockedPortal()
+          ? MEMBER_LINKS
+          : LOCKED_MEMBER_LINKS,
   );
 
   protected async onLogout(): Promise<void> {

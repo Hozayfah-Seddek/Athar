@@ -254,6 +254,7 @@ export interface AuthMe {
   authenticated: boolean;
   username: string | null;
   roles: string[];
+  memberStatus?: string | null;
 }
 
 export interface SupportTicket {

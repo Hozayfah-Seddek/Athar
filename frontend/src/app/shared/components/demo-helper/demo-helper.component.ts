@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, HostListener, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
@@ -600,6 +600,13 @@ export class DemoHelperComponent implements OnInit {
     () => SCENARIOS.find((s) => s.id === this.selectedScenarioId()) ?? SCENARIOS[0],
   );
 
+  constructor() {
+    effect(() => {
+      this.auth.me();
+      untracked(() => this.syncPersonaFromAuth());
+    });
+  }
+
   ngOnInit(): void {
     this.syncPersonaFromAuth();
   }
@@ -676,7 +683,7 @@ export class DemoHelperComponent implements OnInit {
   }
 
   private async activatePersona(persona: DemoPersona): Promise<void> {
-    await this.demo.impersonate(persona);
+    const me = await this.demo.impersonate(persona);
     this.selectedPersona.set(persona);
     const url = this.router.url;
     if (persona === 'GUEST') {
@@ -684,6 +691,11 @@ export class DemoHelperComponent implements OnInit {
     } else if (persona === 'STAFF') {
       await this.router.navigateByUrl('/admin');
     } else {
+      const unlocked = me?.memberStatus == null || ['ACTIVE', 'GRACE_PERIOD'].includes(me.memberStatus);
+      if (!unlocked) {
+        await this.router.navigateByUrl('/member');
+        return;
+      }
       const onMemberPage =
         url.startsWith('/member') ||
         url.startsWith('/directory') ||
@@ -762,6 +774,16 @@ export class DemoHelperComponent implements OnInit {
     this.toast.set(null);
     try {
       const res = await this.demo.seed();
+      const me = await this.auth.loadMe();
+      if (
+        me.authenticated &&
+        !me.roles.includes('ROLE_STAFF') &&
+        me.memberStatus != null &&
+        !['ACTIVE', 'GRACE_PERIOD'].includes(me.memberStatus) &&
+        !this.router.url.startsWith('/member')
+      ) {
+        await this.router.navigateByUrl('/member');
+      }
       this.toast.set(`تمت التهيئة (${res.membersCount} حساب)`);
     } catch {
       this.toast.set('تعذرت تهيئة البيانات');

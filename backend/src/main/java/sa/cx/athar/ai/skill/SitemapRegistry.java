@@ -1,5 +1,6 @@
 package sa.cx.athar.ai.skill;
 
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import sa.cx.athar.ai.config.ConditionalOnAiEnabled;
 
@@ -29,6 +30,8 @@ public class SitemapRegistry {
             Map.entry("nav.register", new SitemapEntry("nav.register", "/register", "نموذج الانتساب والتسجيل الجديد", "Registration Wizard", List.of())),
             Map.entry("nav.login", new SitemapEntry("nav.login", "/login", "تسجيل الدخول", "Login", List.of())),
             Map.entry("nav.member", new SitemapEntry("nav.member", "/member", "لوحة تحكم العضو والبطاقة الرقمية", "Member Dashboard", List.of("ROLE_MEMBER", "ROLE_STAFF"))),
+            Map.entry("nav.member_tickets", new SitemapEntry("nav.member_tickets", "/member/tickets", "تذاكر الدعم الخاصة بي", "My Support Tickets", List.of("ROLE_MEMBER"))),
+            Map.entry("nav.checkin", new SitemapEntry("nav.checkin", "/checkin", "تسجيل الحضور للفعاليات", "Event Check-in", List.of("ROLE_MEMBER", "ROLE_STAFF"))),
             Map.entry("nav.directory", new SitemapEntry("nav.directory", "/directory", "دليل الأعضاء والمنشآت", "Members & Organizations Directory", List.of())),
             Map.entry("nav.studio", new SitemapEntry("nav.studio", "/studio", "استوديو بطاقة لينكد إن التفاعلي", "LinkedIn Card Studio", List.of("ROLE_MEMBER", "ROLE_STAFF"))),
             Map.entry("nav.admin", new SitemapEntry("nav.admin", "/admin", "لوحة العمليات والمؤشرات التنفيذية", "Admin KPI Dashboard", List.of("ROLE_STAFF"))),
@@ -46,6 +49,10 @@ public class SitemapRegistry {
     }
 
     public Optional<SitemapEntry> findMatchByQuery(String query) {
+        return findMatchByQuery(query, null);
+    }
+
+    public Optional<SitemapEntry> findMatchByQuery(String query, Authentication auth) {
         if (query == null || query.isBlank()) return Optional.empty();
         String q = query.toLowerCase(Locale.ROOT);
 
@@ -58,6 +65,9 @@ public class SitemapRegistry {
             return Optional.of(directMatch);
         }
 
+        if (q.contains("تسجيل الحضور") || q.contains("كود الحضور") || q.contains("checkin") || q.contains("check-in")) {
+            return Optional.of(entries.get("nav.checkin"));
+        }
         if (q.contains("تسجيل دخول") || q.contains("تسجيل الدخول") || q.contains("دخول") || q.contains("login") || q.contains("signin") || q.contains("sign in")) {
             return Optional.of(entries.get("nav.login"));
         }
@@ -76,7 +86,8 @@ public class SitemapRegistry {
         if (q.contains("مجالات") || q.contains("تصنيفات") || q.contains("domains")) {
             return Optional.of(entries.get("nav.admin_domains"));
         }
-        if (q.contains("بطاقة") || q.contains("بطاقتي") || q.contains("عضوية") || q.contains("عضويتي") || q.contains("حسابي") || q.contains("dashboard") || q.contains("الملف الشخصي")) {
+        if (q.contains("بطاقة") || q.contains("بطاقتي") || q.contains("عضويتي") || q.contains("حسابي")
+                || q.contains("لوحة العضو") || q.contains("dashboard") || q.contains("الملف الشخصي")) {
             return Optional.of(entries.get("nav.member"));
         }
         if (q.contains("لينكد") || q.contains("linkedin") || q.contains("كرت") || q.contains("استوديو") || q.contains("شهادة")) {
@@ -88,8 +99,10 @@ public class SitemapRegistry {
         if (q.contains("حضور") || q.contains("فعاليات") || q.contains("فعالية") || q.contains("activities") || q.contains("event")) {
             return Optional.of(entries.get("nav.admin_activities"));
         }
-        if (q.contains("تذاكر") || q.contains("شكاوى") || q.contains("tickets") || q.contains("دعم")) {
-            return Optional.of(entries.get("nav.admin_tickets"));
+        if (q.contains("تذاكر") || q.contains("تذاكري") || q.contains("تذكرة") || q.contains("شكاوى") || q.contains("tickets") || q.contains("دعم")) {
+            boolean isStaff = auth != null && auth.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_STAFF".equals(a.getAuthority()));
+            return Optional.of(entries.get(isStaff ? "nav.admin_tickets" : "nav.member_tickets"));
         }
         return Optional.empty();
     }

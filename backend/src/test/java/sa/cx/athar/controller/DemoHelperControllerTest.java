@@ -74,9 +74,19 @@ class DemoHelperControllerTest {
                         .session(session)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"persona\":\"PENDING_PAYMENT\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("fahad@athar.cx.sa"))
+                .andExpect(jsonPath("$.memberStatus").value("PENDING_PAYMENT"));
+
+        mvc.perform(post("/api/public/demo/impersonate")
+                        .session(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"persona\":\"ACTIVE_MEMBER\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("member@athar.cx.sa"));
+                .andExpect(jsonPath("$.username").value("member@athar.cx.sa"))
+                .andExpect(jsonPath("$.memberStatus").value("ACTIVE"));
 
         mvc.perform(post("/api/public/demo/checkin-link")
                         .session(session)

@@ -12,13 +12,17 @@ import sa.cx.athar.ai.intent.Intent;
 import sa.cx.athar.ai.tools.MemberVerificationTool;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
+import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.model.SupportTicket.Department;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
+import sa.cx.athar.repository.SupportTicketRepository;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -148,5 +152,33 @@ class MemberVerificationSkillTest {
                 new TestingAuthenticationToken("aff@cxa.sa", null, "ROLE_MEMBER"));
 
         assertThat(response.answer()).contains("الترقية الذاتية إلى سفير").contains("500 ريال سعودي");
+    }
+
+    @Test
+    void execute_shouldReturnMemberTicketsSummary_whenMemberAsksAboutTickets() {
+        MemberRepository members = mock(MemberRepository.class);
+        SupportTicketRepository tickets = mock(SupportTicketRepository.class);
+        MemberVerificationSkill wiredSkill = new MemberVerificationSkill(tool, members, null, null, tickets);
+
+        UUID memberId = UUID.fromString("00000000-0000-0000-0000-000000000042");
+        Member m = new Member();
+        m.setId(memberId);
+        m.setMembershipNumber("ATH-00001053");
+        m.setStatus(Member.Status.ACTIVE);
+
+        SupportTicket openTicket = new SupportTicket();
+        openTicket.setId(UUID.fromString("11111111-1111-1111-1111-111111111111"));
+        openTicket.setStatus(SupportTicket.Status.OPEN);
+        openTicket.setSummaryAr("المالية: تكلفة العضوية");
+
+        when(members.findByEmailIgnoreCase("member@cxa.sa")).thenReturn(Optional.of(m));
+        when(tickets.findByMemberIdOrderByCreatedAtDesc(memberId)).thenReturn(List.of(openTicket));
+
+        ChatResponseDTO response = wiredSkill.execute(
+                new IntentClassificationDTO(Intent.MEMBER_VERIFICATION, Department.MEMBERSHIP, "ما حالة تذاكري؟"),
+                new TestingAuthenticationToken("member@cxa.sa", null, "ROLE_MEMBER"));
+
+        assertThat(response.answer()).contains("1 نشطة").contains("11111111").contains("المالية: تكلفة العضوية");
+        assertThat(response.redirectPath()).isEqualTo("/member/tickets");
     }
 }

@@ -11,6 +11,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import sa.cx.athar.ai.dto.ChatResponseDTO;
 import sa.cx.athar.ai.dto.IntentClassificationDTO;
 import sa.cx.athar.ai.guardrails.HandoffTicketService;
+import sa.cx.athar.ai.guardrails.PrivacyFilter;
 import sa.cx.athar.ai.intent.Intent;
 import sa.cx.athar.ai.intent.IntentClassifier;
 import sa.cx.athar.ai.skill.annotation.RequiresRole;
@@ -267,13 +268,13 @@ class SkillDispatcherTest {
         ChatResponseDTO memberAdminRes = fullDispatcher.dispatch("أين لوحة الإدارة؟", memberAuth);
         assertThat(memberAdminRes.redirectPath()).isNull();
 
-        // Staff user -> authorized for /admin, redirect offered with confirmation prompt
+        // Staff user -> authorized for /admin, redirect offered with confirmation prompt (never raw path in text)
         Authentication staffAuth = new UsernamePasswordAuthenticationToken(
                 "staff@athar.sa", "secret", List.of(new SimpleGrantedAuthority("ROLE_STAFF")));
         ChatResponseDTO staffAdminRes = fullDispatcher.dispatch("أين لوحة الإدارة؟", staffAuth);
         assertThat(staffAdminRes.redirectPath()).isEqualTo("/admin");
         assertThat(staffAdminRes.redirectLabel()).isNotBlank();
-        assertThat(staffAdminRes.answer()).contains("هل ترغب في الانتقال");
+        assertThat(staffAdminRes.answer()).contains("هل ترغب في الانتقال").doesNotContain("/admin");
 
         // Member user -> authorized for /member
         IntentClassificationDTO cardDto = new IntentClassificationDTO(
@@ -281,7 +282,7 @@ class SkillDispatcherTest {
         when(classifier.classify(any())).thenReturn(cardDto);
         ChatResponseDTO memberCardRes = fullDispatcher.dispatch("أين أجد بطاقة العضوية؟", memberAuth);
         assertThat(memberCardRes.redirectPath()).isEqualTo("/member");
-        assertThat(memberCardRes.answer()).contains("هل ترغب في الانتقال");
+        assertThat(memberCardRes.answer()).contains("هل ترغب في الانتقال").doesNotContain("/member");
 
         // Anonymous user -> authorized for public /tiers
         IntentClassificationDTO tiersDto = new IntentClassificationDTO(
@@ -351,5 +352,110 @@ class SkillDispatcherTest {
         ChatResponseDTO allowedEn = fullDispatcher.dispatch("take me to /admin/tickets", staffAuth);
         assertThat(allowedEn.redirectPath()).isEqualTo("/admin/tickets");
         assertThat(allowedEn.autoRedirect()).isTrue();
+    }
+
+    @Test
+    void dispatch_shouldOpenTicketOnSupportTicketIntent_andNotHijackInformationalBylawQuestion() {
+        WorkflowRegistry workflowRegistry = new WorkflowRegistry();
+        SitemapRegistry sitemapRegistry = new SitemapRegistry();
+        SkillDispatcher fullDispatcher = new SkillDispatcher(
+                List.of(new InformationalSkillStub()),
+                classifier,
+                authChecker,
+                handoff,
+                sitemapRegistry,
+                workflowRegistry
+        );
+
+        Authentication memberAuth = new UsernamePasswordAuthenticationToken(
+                "member@athar.sa", "secret", List.of(new SimpleGrantedAuthority("ROLE_MEMBER")));
+        UUID ticketId = UUID.fromString("00000000-0000-0000-0000-000000000099");
+
+        String ticketMsg = "لا، أريد معرفة تكلفة العضوية وهل ستزيد مستقبلاً، لذا أحتاج فتح تذكرة دعم فوراً";
+        IntentClassificationDTO ticketDto = new IntentClassificationDTO(
+                Intent.SUPPORT_TICKET, Department.FINANCE, ticketMsg);
+        when(classifier.classify(ticketMsg)).thenReturn(ticketDto);
+        when(handoff.open(ticketDto, memberAuth, null, null))
+                .thenReturn(new HandoffTicketService.Result(ticketId, false));
+
+        ChatResponseDTO ticketRes = fullDispatcher.dispatch(ticketMsg, memberAuth);
+        assertThat(ticketRes.handoffTicketId()).isEqualTo(ticketId);
+        assertThat(ticketRes.redirectPath()).isEqualTo("/member/tickets?ticket=" + ticketId);
+
+        // Bare ticket ask from signed-in member -> direct new-ticket form link
+        String bareTicketMsg = "أريد فتح تذكرة";
+        when(classifier.classify(bareTicketMsg)).thenReturn(
+                new IntentClassificationDTO(Intent.SUPPORT_TICKET, Department.MEMBERSHIP, bareTicketMsg));
+        ChatResponseDTO bareRes = fullDispatcher.dispatch(bareTicketMsg, memberAuth);
+        assertThat(bareRes.handoffTicketId()).isNull();
+        assertThat(bareRes.redirectPath()).isEqualTo("/member/tickets?new=1");
+
+        // Detailed ticket request containing words like "file" or "form" must NOT be stripped as bare
+        String fileDeletedMsg = "open a ticket: file deleted";
+        IntentClassificationDTO fileDeletedDto = new IntentClassificationDTO(
+                Intent.SUPPORT_TICKET, Department.MEMBERSHIP, fileDeletedMsg);
+        when(classifier.classify(fileDeletedMsg)).thenReturn(fileDeletedDto);
+        when(handoff.open(fileDeletedDto, memberAuth, null, null))
+                .thenReturn(new HandoffTicketService.Result(ticketId, false));
+        ChatResponseDTO fileDeletedRes = fullDispatcher.dispatch(fileDeletedMsg, memberAuth);
+        assertThat(fileDeletedRes.handoffTicketId()).isEqualTo(ticketId);
+        assertThat(fileDeletedRes.redirectPath()).isEqualTo("/member/tickets?ticket=" + ticketId);
+
+        String formBrokenMsg = "open a ticket: form broken";
+        IntentClassificationDTO formBrokenDto = new IntentClassificationDTO(
+                Intent.SUPPORT_TICKET, Department.MEMBERSHIP, formBrokenMsg);
+        when(classifier.classify(formBrokenMsg)).thenReturn(formBrokenDto);
+        when(handoff.open(formBrokenDto, memberAuth, null, null))
+                .thenReturn(new HandoffTicketService.Result(ticketId, false));
+        ChatResponseDTO formBrokenRes = fullDispatcher.dispatch(formBrokenMsg, memberAuth);
+        assertThat(formBrokenRes.handoffTicketId()).isEqualTo(ticketId);
+
+        assertThat(SkillDispatcher.isBareTicketRequest("open a ticket for form broken")).isFalse();
+
+        // Informational bylaw question containing "العضوية" -> NOT hijacked by /member sitemap
+        String bylawMsg = "ما هي شروط العضوية؟";
+        when(classifier.classify(bylawMsg)).thenReturn(
+                new IntentClassificationDTO(Intent.INFORMATIONAL, Department.LEGAL, bylawMsg));
+        ChatResponseDTO bylawRes = fullDispatcher.dispatch(bylawMsg, memberAuth);
+        assertThat(bylawRes.answer()).isEqualTo("Bylaw info");
+        assertThat(bylawRes.redirectPath()).isNull();
+    }
+
+    @Test
+    void dispatch_routesMixedNegatedContactAndAffirmativeTicketIntoTicketFlow() {
+        IntentClassifier realClassifier = new IntentClassifier(new PrivacyFilter());
+        SkillDispatcher realClassifiedDispatcher = new SkillDispatcher(
+                List.of(new InformationalSkillStub()),
+                realClassifier,
+                authChecker,
+                handoff,
+                new SitemapRegistry(),
+                new WorkflowRegistry()
+        );
+        Authentication memberAuth = new UsernamePasswordAuthenticationToken(
+                "member@athar.sa", "secret", List.of(new SimpleGrantedAuthority("ROLE_MEMBER")));
+        UUID ticketIdAr = UUID.fromString("00000000-0000-0000-0000-000000000101");
+        UUID ticketIdEn = UUID.fromString("00000000-0000-0000-0000-000000000102");
+
+        when(handoff.open(argThat(c -> c != null && c.intent() == Intent.SUPPORT_TICKET && c.department() == Department.FINANCE),
+                eq(memberAuth), isNull(), isNull()))
+                .thenReturn(new HandoffTicketService.Result(ticketIdAr, false));
+        when(handoff.open(argThat(c -> c != null && c.intent() == Intent.SUPPORT_TICKET && c.department() == Department.EVENTS),
+                eq(memberAuth), isNull(), isNull()))
+                .thenReturn(new HandoffTicketService.Result(ticketIdEn, false));
+
+        ChatResponseDTO resAr = realClassifiedDispatcher.dispatch(
+                "لا أريد التحدث مع موظف، أريد فتح تذكرة عن الفاتورة", memberAuth);
+        assertThat(resAr.intent()).isEqualTo(Intent.SUPPORT_TICKET.name());
+        assertThat(resAr.department()).isEqualTo(Department.FINANCE.name());
+        assertThat(resAr.handoffTicketId()).isEqualTo(ticketIdAr);
+        assertThat(resAr.redirectPath()).isEqualTo("/member/tickets?ticket=" + ticketIdAr);
+
+        ChatResponseDTO resEn = realClassifiedDispatcher.dispatch(
+                "I don't want to talk to a human, just open a ticket about the workshop", memberAuth);
+        assertThat(resEn.intent()).isEqualTo(Intent.SUPPORT_TICKET.name());
+        assertThat(resEn.department()).isEqualTo(Department.EVENTS.name());
+        assertThat(resEn.handoffTicketId()).isEqualTo(ticketIdEn);
+        assertThat(resEn.redirectPath()).isEqualTo("/member/tickets?ticket=" + ticketIdEn);
     }
 }

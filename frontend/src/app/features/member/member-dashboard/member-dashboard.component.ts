@@ -1,10 +1,11 @@
-import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MemberDashboard, PartnerOffer } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { date, MEMBER_STATUS } from '../../admin/admin-format';
 import { MemberStatus } from '../../admin/admin.models';
 import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
@@ -82,27 +83,27 @@ function resolveImpactLevel(points: number): ImpactLevel {
             <p class="mt-1.5 text-sm text-white/75">بطاقة العضوية، نقاط الأثر، وتجديد الاشتراك السنوي.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              (click)="openHarvestDialog()"
-              class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
-            >
-              حصادك في الجمعية
-            </button>
-            <button
-              type="button"
-              (click)="openCesDialog()"
-              class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
-            >
-              تقييم تجربة الخدمة (CES 1–7)
-            </button>
-            <a
-              routerLink="/directory/me"
-              class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
-            >
-              ملفي في دليل الأعضاء
-            </a>
             @if (canExportCard()) {
+              <button
+                type="button"
+                (click)="openHarvestDialog()"
+                class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
+              >
+                حصادك في الجمعية
+              </button>
+              <button
+                type="button"
+                (click)="openCesDialog()"
+                class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
+              >
+                تقييم تجربة الخدمة (CES 1–7)
+              </button>
+              <a
+                routerLink="/directory/me"
+                class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
+              >
+                ملفي في دليل الأعضاء
+              </a>
               <button
                 type="button"
                 (click)="openCardDialog()"
@@ -148,7 +149,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p class="font-bold">تم قبول طلبك 🎉</p>
-                <p class="mt-1">أكمل السداد إلكترونياً أو قدّم مرجع التحويل البنكي لتفعيل عضويتك وإصدار بطاقتك الرقمية.</p>
+                <p class="mt-1">أكمل السداد إلكترونياً أو قدّم مرجع التحويل البنكي لتفعيل عضويتك وفتح جميع خدمات البوابة (البطاقة الرقمية، الدليل، والتذاكر).</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button
@@ -322,7 +323,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
             <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
               <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span class="font-bold text-slate-900">
-                  مستوى الأثر: المستوى {{ impactLevel().level }} من ٤ — {{ impactLevel().title }}
+                  مستوى الأثر: المستوى {{ impactLevel().level }} من 4 — {{ impactLevel().title }}
                 </span>
                 <span class="text-xs font-semibold text-emerald-800">
                   @if (impactLevel().nextPoints !== null) {
@@ -365,28 +366,32 @@ function resolveImpactLevel(points: number): ImpactLevel {
               }
             </div>
 
-            <div class="mt-6 flex flex-wrap items-center gap-3">
-              @if (canRenew()) {
-                <button
-                  type="button"
-                  (click)="renew()"
-                  [disabled]="renewing()"
-                  class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                >
-                  {{ renewing() ? 'جاري التجديد...' : 'تجديد العضوية لسنة إضافية' }}
-                </button>
-              }
-              <button
-                type="button"
-                (click)="openHarvestDialog()"
-                class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
-              >
-                عرض حصاد العام
-              </button>
-              <a routerLink="/checkin" class="text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline">
-                تسجيل حضور فعالية
-              </a>
-            </div>
+            @if (canRenew() || canExportCard()) {
+              <div class="mt-6 flex flex-wrap items-center gap-3">
+                @if (canRenew()) {
+                  <button
+                    type="button"
+                    (click)="renew()"
+                    [disabled]="renewing()"
+                    class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    {{ renewing() ? 'جاري التجديد...' : 'تجديد العضوية لسنة إضافية' }}
+                  </button>
+                }
+                @if (canExportCard()) {
+                  <button
+                    type="button"
+                    (click)="openHarvestDialog()"
+                    class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
+                  >
+                    عرض حصاد العام
+                  </button>
+                  <a routerLink="/checkin" class="text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline">
+                    تسجيل حضور فعالية
+                  </a>
+                }
+              </div>
+            }
           </article>
 
           <aside class="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
@@ -413,7 +418,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
         </div>
 
         <!-- Partner Offers Section (Q9 & FAQ) -->
-        @if (offers().length > 0) {
+        @if (canExportCard() && offers().length > 0) {
           <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -493,7 +498,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
           <div class="mt-5 rounded-2xl bg-gradient-to-br from-[#012f18] via-[#072226] to-[#0b0e1d] p-5 text-white">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p class="text-xs text-white/75">المستوى {{ impactLevel().level }} من ٤ · {{ impactLevel().title }}</p>
+                <p class="text-xs text-white/75">المستوى {{ impactLevel().level }} من 4 · {{ impactLevel().title }}</p>
                 <p class="mt-1 text-3xl font-extrabold tabular-nums">{{ d.points }} <span class="text-sm font-semibold text-white/80">نقطة أثر</span></p>
               </div>
               <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{{ d.tierNameAr }}</span>
@@ -523,11 +528,11 @@ function resolveImpactLevel(points: number): ImpactLevel {
             </div>
             <div class="rounded-xl bg-slate-50 p-3.5 text-center">
               <dt class="text-xs text-slate-500">تاريخ الانضمام</dt>
-              <dd class="mt-1 text-xs font-bold text-slate-800">{{ joined() }}</dd>
+              <dd class="mt-1 text-sm font-bold text-slate-900 tabular-nums">{{ joined() }}</dd>
             </div>
           </dl>
 
-          <p class="mt-4 text-xs text-slate-500">تنتهي العضوية الحالية في: <strong class="text-slate-700">{{ expiry() }}</strong></p>
+          <p class="mt-4 text-sm text-slate-600">تنتهي العضوية الحالية في: <strong class="font-bold text-slate-900 tabular-nums">{{ expiry() }}</strong></p>
 
           <div class="mt-5 flex flex-wrap justify-end gap-2">
             <button
@@ -673,10 +678,41 @@ function resolveImpactLevel(points: number): ImpactLevel {
 })
 export class MemberDashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly cesDialog = viewChild<ElementRef<HTMLDialogElement>>('cesDialog');
   private readonly cardDialog = viewChild<ElementRef<HTMLDialogElement>>('cardDialog');
   private readonly harvestDialog = viewChild<ElementRef<HTMLDialogElement>>('harvestDialog');
+  private didInitSessionSync = false;
+  private loadSeq = 0;
+
+  constructor() {
+    effect(() => {
+      this.auth.sessionVersion();
+      if (!this.didInitSessionSync) {
+        this.didInitSessionSync = true;
+        return;
+      }
+      untracked(() => {
+        this.notice.set(null);
+        this.showRenewalCes.set(false);
+        this.bankTransferOpen.set(false);
+        this.upgradePanelOpen.set(false);
+        this.cardOpen.set(false);
+        this.bankRef = '';
+        this.bankNote = '';
+        this.upgradeLinkedinUrl = '';
+        this.cesComment = '';
+        this.cesScore.set(7);
+        this.cesError.set(null);
+        this.copiedCode.set(null);
+        if (this.cesDialog()?.nativeElement.open) this.cesDialog()?.nativeElement.close();
+        if (this.cardDialog()?.nativeElement.open) this.cardDialog()?.nativeElement.close();
+        if (this.harvestDialog()?.nativeElement.open) this.harvestDialog()?.nativeElement.close();
+        void this.load();
+      });
+    });
+  }
 
   protected readonly cesScale = [1, 2, 3, 4, 5, 6, 7];
   protected readonly cesMinLabel = CES_MIN_LABEL;
@@ -747,6 +783,7 @@ export class MemberDashboardComponent implements OnInit {
     await this.load();
     const payment = this.route.snapshot.queryParamMap.get('payment')?.toLowerCase();
     if (payment === 'captured' && this.dashboard()?.status === 'ACTIVE') {
+      await this.auth.loadMe();
       this.notice.set({ kind: 'ok', text: 'تم تجديد العضوية بنجاح لسنة إضافية.' });
       this.showRenewalCes.set(true);
     } else if (payment === 'failed') {
@@ -755,18 +792,22 @@ export class MemberDashboardComponent implements OnInit {
   }
 
   protected async load(): Promise<void> {
+    const seq = ++this.loadSeq;
     this.loading.set(true);
     try {
-      this.dashboard.set(await firstValueFrom(this.api.getMemberDashboard()));
+      const dash = await firstValueFrom(this.api.getMemberDashboard());
+      if (seq !== this.loadSeq) return;
+      this.dashboard.set(dash);
       try {
-        this.offers.set(await firstValueFrom(this.api.getPartnerOffers()));
+        const offerList = await firstValueFrom(this.api.getPartnerOffers());
+        if (seq === this.loadSeq) this.offers.set(offerList);
       } catch {
-        this.offers.set([]);
+        if (seq === this.loadSeq) this.offers.set([]);
       }
     } catch {
-      this.dashboard.set(null);
+      if (seq === this.loadSeq) this.dashboard.set(null);
     } finally {
-      this.loading.set(false);
+      if (seq === this.loadSeq) this.loading.set(false);
     }
   }
 
@@ -787,6 +828,7 @@ export class MemberDashboardComponent implements OnInit {
         return;
       }
       this.upgradePanelOpen.set(false);
+      await this.auth.loadMe();
       await this.load();
       this.notice.set({ kind: 'ok', text: 'تمت ترقية عضويتك بنجاح!' });
     } catch (err) {
@@ -811,6 +853,7 @@ export class MemberDashboardComponent implements OnInit {
       this.bankRef = '';
       this.bankNote = '';
       this.bankTransferOpen.set(false);
+      await this.auth.loadMe();
       await this.load();
       this.notice.set({ kind: 'ok', text: 'تم إرسال مرجع التحويل البنكي وسيتم التحقق منه وتفعيل العضوية قريباً.' });
     } catch (err) {
@@ -878,6 +921,7 @@ export class MemberDashboardComponent implements OnInit {
         window.location.assign(res.checkoutUrl);
         return;
       }
+      await this.auth.loadMe();
       await this.load();
       if (joining) {
         // No checkout URL means a zero-fee tier or mock payment; only claim success once the server says ACTIVE.
