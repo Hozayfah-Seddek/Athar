@@ -17,16 +17,18 @@ export function parseBenefits(text: string | null): string[] {
   return merged;
 }
 
-/** Rows of the comparison matrix; each is matched against the tier's own benefit text so staff edits show up here. */
+/** Rows of the aligned feature matrix; each is matched against the tier's own benefit text so staff edits show up here. */
 export const MATRIX_FEATURES: { label: string; pattern: RegExp }[] = [
   { label: 'بطاقة عضوية رقمية', pattern: /بطاقة/ },
-  { label: 'المشاركة في أنشطة الجمعية وفعالياتها', pattern: /أنشطة|فعاليات/ },
-  { label: 'فعاليات حصرية', pattern: /حصري/ },
+  { label: 'المشاركة في أنشطة الجمعية وفعالياتها', pattern: /أنشطة/ },
   { label: 'خصومات وعروض من شركاء الجمعية', pattern: /خصوم|عروض/ },
+  { label: 'فعاليات حصرية', pattern: /حصري/ },
   { label: 'ترحيب في قنوات التواصل الاجتماعي وبوابة الجمعية', pattern: /ترحيب/ },
   { label: 'الإدراج في دليل المنشآت وصفحة تعريفية للجهة', pattern: /دليل المنشآت|تعريفية/ },
   { label: 'درع العضوية', pattern: /درع/ },
-  { label: 'صفحة لمنتجات الجهة وأولوية رعاية الفعاليات', pattern: /منتجات|رعاية/ },
+  { label: 'صفحة مخصصة لمنتجات الجهة', pattern: /منتجات/ },
+  { label: 'أولوية في رعاية الفعاليات', pattern: /رعاية/ },
+  { label: 'شراكة وأولوية استراتيجية في رعاية الفعاليات', pattern: /شراكة|استراتيجية/ },
 ];
 
 /** Particles that open an exclusion clause ("ولا تشمل العضوية خصومات"). */

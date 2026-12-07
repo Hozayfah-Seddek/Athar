@@ -2,7 +2,7 @@ import { Component, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } f
 import { ActivatedRoute, Router } from '@angular/router';
 import { BankTransferPayment } from '../../../core/models/athar.models';
 import { AdminApiService, errorMessage } from '../admin-api.service';
-import { date, MEMBER_STATUS, num, sar } from '../admin-format';
+import { date, dateTime, MEMBER_STATUS, num, sar } from '../admin-format';
 import { ApplicationRow, MemberStatus } from '../admin.models';
 
 type Action = 'approve' | 'reject' | 'suspend' | 'reinstate';
@@ -44,8 +44,8 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
   standalone: true,
   template: `
     <header class="border-b border-[#f0f2f7] pb-5">
-      <p class="text-xs font-bold text-[#323A89]">إدارة الأعضاء والطلبات</p>
-      <h1 class="mt-1 text-2xl font-extrabold text-[#0b0e1d] sm:text-3xl">سجل العضويات والطلبات</h1>
+      <p class="text-xs font-bold text-[#3D3D96]">إدارة الأعضاء والطلبات</p>
+      <h1 class="mt-1 text-2xl font-extrabold text-[#23224E] sm:text-3xl">سجل العضويات والطلبات</h1>
       <p class="mt-1 text-sm text-[#666666]">ابحث بالاسم أو البريد أو رقم العضوية، وأدِر حالات الأعضاء.</p>
     </header>
 
@@ -65,15 +65,15 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
           (input)="onQueryInput($any($event.target).value)"
           class="w-full flex-1 rounded-xl border border-[#dfe3ee] bg-white px-4"
         />
-        <button type="submit" class="rounded-xl bg-[#0b0e1d] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#323A89]">بحث</button>
+        <button type="submit" class="rounded-xl bg-[#23224E] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#3D3D96]">بحث</button>
       </div>
       <fieldset>
         <legend class="text-xs font-bold text-[#666666]">الحالة</legend>
         <div class="mt-2 flex flex-wrap gap-2">
           @for (opt of statusOptions; track opt.value) {
             <label class="cursor-pointer">
-              <input type="radio" name="status" class="peer visually-hidden" [value]="opt.value ?? ''" [checked]="status() === opt.value" (change)="setStatus(opt.value)" />
-              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#0b0e1d] transition hover:border-[#323A89]/40 peer-checked:border-[#0b0e1d] peer-checked:bg-[#0b0e1d] peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-[#2e3bff]">
+              <input type="radio" name="status" class="peer sr-only" [value]="opt.value ?? ''" [checked]="status() === opt.value" (change)="setStatus(opt.value)" />
+              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#23224E] transition hover:border-[#3D3D96]/40 peer-checked:border-[#23224E] peer-checked:bg-[#23224E] peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-[#3D3D96]">
                 {{ opt.label }}
               </span>
             </label>
@@ -83,7 +83,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
     </form>
 
     @if (notice()) {
-      <p role="status" class="mt-4 rounded-xl border border-[#323A89]/20 bg-[#323A89]/8 px-4 py-3 text-sm font-semibold text-[#323A89]">{{ notice() }}</p>
+      <p role="status" class="mt-4 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/8 px-4 py-3 text-sm font-semibold text-[#3D3D96]">{{ notice() }}</p>
     }
     @if (error()) {
       <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{{ error() }}</p>
@@ -114,7 +114,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
           @for (bt of pendingTransfers(); track bt.id) {
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-4 py-3 text-xs">
               <div>
-                <p class="font-bold text-[#0b0e1d]">
+                <p class="font-bold text-[#23224E]">
                   {{ bt.fullNameAr }} · <span class="font-mono" dir="ltr">{{ bt.membershipNumber }}</span> · {{ bt.tierNameAr }}
                 </p>
                 <p class="mt-0.5 text-slate-600">
@@ -130,7 +130,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
                   type="button"
                   (click)="resolveBankTransfer(bt, true)"
                   [disabled]="busy()"
-                  class="rounded-xl bg-[#012f18] px-3 py-1.5 font-bold text-white hover:bg-[#0b0e1d] disabled:opacity-50"
+                  class="rounded-xl bg-[#1E7A4D] px-3 py-1.5 font-bold text-white hover:bg-[#23224E] disabled:opacity-50"
                 >
                   تأكيد وتفعيل
                 </button>
@@ -168,30 +168,31 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
             @for (row of rows(); track row.id) {
               <tr class="transition hover:bg-[#f8f9fa]/80">
                 <td class="px-4 py-3.5">
-                  <p class="font-bold text-[#0b0e1d]">{{ row.fullNameAr }}</p>
+                  <p class="font-bold text-[#23224E]">{{ row.fullNameAr }}</p>
                   <p class="text-xs text-[#666666]" dir="ltr">{{ row.email }}</p>
                 </td>
-                <td class="px-4 py-3.5 font-mono text-xs font-semibold text-[#0b0e1d]" dir="ltr">{{ row.membershipNumber }}</td>
-                <td class="px-4 py-3.5 font-medium text-[#0b0e1d]">{{ row.tierNameAr }}</td>
+                <td class="px-4 py-3.5 font-mono text-xs font-semibold text-[#23224E]" dir="ltr">{{ row.membershipNumber }}</td>
+                <td class="px-4 py-3.5 font-medium text-[#23224E]">{{ row.tierNameAr }}</td>
                 <td class="px-4 py-3.5">
                   <span class="rounded-md px-2.5 py-0.5 text-xs font-bold whitespace-nowrap" [class]="MEMBER_STATUS[row.status].tone">{{ MEMBER_STATUS[row.status].label }}</span>
                 </td>
-                <td class="px-4 py-3.5 font-semibold tabular-nums text-[#323A89]">{{ num(row.points) }}</td>
+                <td class="px-4 py-3.5 font-semibold tabular-nums text-[#3D3D96]">{{ num(row.points) }}</td>
                 <td class="px-4 py-3.5 whitespace-nowrap text-[#666666]">{{ date(row.expiresAt) }}</td>
-                <td class="px-4 py-3.5">
-                  <div class="flex flex-wrap gap-2">
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <div class="flex flex-nowrap items-center gap-2">
                     @if (row.status === 'PENDING_REVIEW') {
-                      <button type="button" (click)="ask(row, 'approve')" class="rounded-xl bg-[#323A89] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#252c6d]">قبول</button>
+                      <button type="button" (click)="openDetails(row)" class="rounded-xl border border-[#e5e7eb] bg-white px-3 py-1.5 text-xs font-bold text-[#23224E] transition hover:bg-[#f4f6fb]">تفاصيل</button>
+                      <button type="button" (click)="ask(row, 'approve')" class="rounded-xl bg-[#3D3D96] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#32327D]">قبول</button>
                       <button type="button" (click)="ask(row, 'reject')" class="rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-50">رفض</button>
                     } @else if (row.status === 'REJECTED') {
                       <span class="text-xs text-[#666666]">—</span>
                     } @else if (row.status === 'SUSPENDED') {
-                      <button type="button" (click)="ask(row, 'reinstate')" class="rounded-xl border border-[#e5e7eb] bg-white px-3 py-1.5 text-xs font-bold text-[#0b0e1d] transition hover:bg-[#f4f6fb]">إعادة التفعيل</button>
+                      <button type="button" (click)="ask(row, 'reinstate')" class="rounded-xl border border-[#e5e7eb] bg-white px-3 py-1.5 text-xs font-bold text-[#23224E] transition hover:bg-[#f4f6fb]">إعادة التفعيل</button>
                     } @else {
                       <button type="button" (click)="ask(row, 'suspend')" class="rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-50">إيقاف</button>
                     }
                     @if (row.tierCode === 'AMBASSADOR' && row.welcomePostStatus === 'SCHEDULED') {
-                      <button type="button" (click)="publishWelcomePost(row)" [disabled]="busy()" class="rounded-xl border border-[#323A89]/30 bg-[#323A89]/8 px-3 py-1.5 text-xs font-bold text-[#323A89] transition hover:bg-[#323A89]/15">نشر الترحيب</button>
+                      <button type="button" (click)="publishWelcomePost(row)" [disabled]="busy()" class="rounded-xl border border-[#3D3D96]/30 bg-[#3D3D96]/8 px-3 py-1.5 text-xs font-bold text-[#3D3D96] transition hover:bg-[#3D3D96]/15">نشر الترحيب</button>
                     }
                   </div>
                 </td>
@@ -209,17 +210,63 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
       <nav aria-label="صفحات السجل" class="flex flex-wrap items-center justify-between gap-3 border-t border-[#e5e7eb] bg-[#f8f9fa]/60 px-4 py-3 text-sm">
         <p class="font-medium text-[#666666]">{{ num(total()) }} عضو · صفحة {{ num(page() + 1) }} من {{ num(Math.max(totalPages(), 1)) }}</p>
         <div class="flex gap-2">
-          <button type="button" (click)="goTo(page() - 1)" [disabled]="page() === 0 || loading()" class="rounded-xl border border-[#e5e7eb] bg-white px-3.5 py-1.5 font-semibold text-[#0b0e1d] transition hover:bg-[#f4f6fb] disabled:opacity-40">السابق</button>
-          <button type="button" (click)="goTo(page() + 1)" [disabled]="page() + 1 >= totalPages() || loading()" class="rounded-xl border border-[#e5e7eb] bg-white px-3.5 py-1.5 font-semibold text-[#0b0e1d] transition hover:bg-[#f4f6fb] disabled:opacity-40">التالي</button>
+          <button type="button" (click)="goTo(page() - 1)" [disabled]="page() === 0 || loading()" class="rounded-xl border border-[#e5e7eb] bg-white px-3.5 py-1.5 font-semibold text-[#23224E] transition hover:bg-[#f4f6fb] disabled:opacity-40">السابق</button>
+          <button type="button" (click)="goTo(page() + 1)" [disabled]="page() + 1 >= totalPages() || loading()" class="rounded-xl border border-[#e5e7eb] bg-white px-3.5 py-1.5 font-semibold text-[#23224E] transition hover:bg-[#f4f6fb] disabled:opacity-40">التالي</button>
         </div>
       </nav>
     </section>
 
+    <dialog #detailsDialog closedby="any" aria-labelledby="app-details-title" (close)="onDetailsClosed()" class="m-auto w-full max-w-lg rounded-2xl border border-[#e5e7eb] p-0 shadow-2xl">
+      @if (inspecting(); as d) {
+        <div class="p-6">
+          <div class="flex items-start justify-between gap-4 border-b border-[#f0f2f7] pb-4">
+            <div>
+              <span class="rounded-md px-2.5 py-0.5 text-xs font-bold" [class]="MEMBER_STATUS[d.status].tone">{{ MEMBER_STATUS[d.status].label }}</span>
+              <h1 id="app-details-title" class="mt-2 text-lg font-extrabold text-[#23224E]">{{ d.fullNameAr }}</h1>
+              <p class="mt-0.5 font-mono text-xs text-[#666666]" dir="ltr">{{ d.membershipNumber }}</p>
+            </div>
+            <button type="button" (click)="detailsDialog.close()" aria-label="إغلاق" class="rounded-xl px-2.5 py-1 text-[#666666] hover:bg-[#f4f6fb]">✕</button>
+          </div>
+          <dl class="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-[#f0f2f7] bg-[#f8f9fa] p-4 text-sm">
+            <div class="col-span-2">
+              <dt class="text-xs text-[#666666]">البريد الإلكتروني</dt>
+              <dd class="mt-0.5 font-mono text-xs font-semibold text-[#23224E]" dir="ltr">{{ d.email }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[#666666]">الفئة المطلوبة</dt>
+              <dd class="mt-0.5 font-bold text-[#23224E]">{{ d.tierNameAr }} <span class="font-mono text-xs font-normal text-[#666666]" dir="ltr">({{ d.tierCode }})</span></dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[#666666]">نوع الحساب</dt>
+              <dd class="mt-0.5 font-semibold text-[#23224E]">{{ d.accountType === 'COMPANY' ? 'جهة أو شركة' : 'فرد / ممارس' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[#666666]">تاريخ التقديم</dt>
+              <dd class="mt-0.5 text-xs font-semibold text-[#23224E]">{{ dateTime(d.createdAt) }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-[#666666]">النقاط</dt>
+              <dd class="mt-0.5 font-semibold tabular-nums text-[#3D3D96]">{{ num(d.points) }}</dd>
+            </div>
+          </dl>
+          <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" (click)="detailsDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#23224E] hover:bg-[#f4f6fb]">إغلاق</button>
+            @if (d.status === 'PENDING_REVIEW') {
+              <div class="flex gap-2">
+                <button type="button" (click)="decideFromDetails(d, 'reject')" class="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-50">رفض</button>
+                <button type="button" (click)="decideFromDetails(d, 'approve')" class="rounded-xl bg-[#3D3D96] px-4 py-2 text-sm font-bold text-white hover:bg-[#32327D]">قبول الطلب</button>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </dialog>
+
     <dialog #confirmDialog closedby="any" aria-labelledby="app-confirm-title" (close)="onDialogClosed()" class="m-auto w-full max-w-md rounded-2xl border border-[#e5e7eb] p-0 shadow-2xl">
       @if (pending(); as p) {
         <div class="p-6">
-          <h1 id="app-confirm-title" class="text-lg font-extrabold text-[#0b0e1d]">{{ copy[p.action].title }}</h1>
-          <p class="mt-2 text-sm text-[#0b0e1d]">
+          <h1 id="app-confirm-title" class="text-lg font-extrabold text-[#23224E]">{{ copy[p.action].title }}</h1>
+          <p class="mt-2 text-sm text-[#23224E]">
             <span class="font-bold">{{ p.row.fullNameAr }}</span>
             <span class="font-mono text-xs text-[#666666]" dir="ltr"> ({{ p.row.membershipNumber }})</span>
           </p>
@@ -228,7 +275,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
             <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{{ dialogError() }}</p>
           }
           <div class="mt-6 flex flex-wrap justify-end gap-2">
-            <button type="button" autofocus (click)="confirmDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#0b0e1d] hover:bg-[#f4f6fb]">إلغاء</button>
+            <button type="button" autofocus (click)="confirmDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#23224E] hover:bg-[#f4f6fb]">إلغاء</button>
             <button type="button" (click)="run()" [disabled]="busy()" class="rounded-xl px-4 py-2 text-sm font-bold text-white disabled:opacity-60" [class]="copy[p.action].tone">
               {{ busy() ? 'جارٍ التنفيذ…' : copy[p.action].confirm }}
             </button>
@@ -243,6 +290,7 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('confirmDialog');
+  private readonly detailsDialog = viewChild.required<ElementRef<HTMLDialogElement>>('detailsDialog');
 
   protected readonly statusOptions: { value: MemberStatus | null; label: string }[] = [
     { value: null, label: 'الكل' },
@@ -270,12 +318,14 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
   protected readonly notice = signal<string | null>(null);
   protected readonly dialogError = signal<string | null>(null);
   protected readonly pending = signal<{ row: ApplicationRow; action: Action } | null>(null);
+  protected readonly inspecting = signal<ApplicationRow | null>(null);
 
   protected readonly copy = ACTION_COPY;
   protected readonly MEMBER_STATUS = MEMBER_STATUS;
   protected readonly Math = Math;
   protected readonly num = num;
   protected readonly date = date;
+  protected readonly dateTime = dateTime;
   protected readonly sar = sar;
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -363,6 +413,20 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
   protected goTo(page: number): void {
     this.page.set(page);
     void this.load();
+  }
+
+  protected openDetails(row: ApplicationRow): void {
+    this.inspecting.set(row);
+    this.detailsDialog().nativeElement.showModal();
+  }
+
+  protected onDetailsClosed(): void {
+    this.inspecting.set(null);
+  }
+
+  protected decideFromDetails(row: ApplicationRow, action: Action): void {
+    this.detailsDialog().nativeElement.close();
+    this.ask(row, action);
   }
 
   protected ask(row: ApplicationRow, action: Action): void {

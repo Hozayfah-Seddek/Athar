@@ -23,7 +23,7 @@ import { ApiService } from '../../core/services/api.service';
           <a
             [routerLink]="auth.isLoggedIn() ? '/directory/me' : '/login'"
             [queryParams]="auth.isLoggedIn() ? null : { returnUrl: '/directory/me' }"
-            class="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-bold text-[#0b0e1d] shadow-sm transition hover:bg-white/90"
+            class="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-bold text-[#23224E] shadow-sm transition hover:bg-white/90"
           >
             تحديث ملفي في الدليل
           </a>
@@ -40,7 +40,7 @@ import { ApiService } from '../../core/services/api.service';
               [attr.aria-selected]="tab() === 'MEMBERS'"
               (click)="tab.set('MEMBERS')"
               class="rounded-lg px-4 py-2 text-sm font-bold transition"
-              [class]="tab() === 'MEMBERS' ? 'bg-[#0b0e1d] text-white' : 'text-[#666666] hover:text-[#0b0e1d]'"
+              [class]="tab() === 'MEMBERS' ? 'bg-[#23224E] text-white' : 'text-[#666666] hover:text-[#23224E]'"
             >
               دليل الأعضاء ({{ entries().length }})
             </button>
@@ -50,7 +50,7 @@ import { ApiService } from '../../core/services/api.service';
               [attr.aria-selected]="tab() === 'ORGS'"
               (click)="tab.set('ORGS')"
               class="rounded-lg px-4 py-2 text-sm font-bold transition"
-              [class]="tab() === 'ORGS' ? 'bg-[#0b0e1d] text-white' : 'text-[#666666] hover:text-[#0b0e1d]'"
+              [class]="tab() === 'ORGS' ? 'bg-[#23224E] text-white' : 'text-[#666666] hover:text-[#23224E]'"
             >
               دليل المنشآت ({{ orgs().length }})
             </button>
@@ -63,7 +63,7 @@ import { ApiService } from '../../core/services/api.service';
               type="button"
               (click)="selectedSpecialty.set(null)"
               class="rounded-full border px-4 py-1.5 text-xs font-semibold transition"
-              [class]="selectedSpecialty() === null ? 'border-[#323A89] bg-[#323A89] text-white' : 'border-[#e5e7eb] bg-white text-[#0b0e1d] hover:border-[#323A89]'"
+              [class]="selectedSpecialty() === null ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#e5e7eb] bg-white text-[#23224E] hover:border-[#3D3D96]'"
             >
               الكل ({{ entries().length }})
             </button>
@@ -72,7 +72,7 @@ import { ApiService } from '../../core/services/api.service';
                 type="button"
                 (click)="selectedSpecialty.set(spec)"
                 class="rounded-full border px-4 py-1.5 text-xs font-semibold transition"
-                [class]="selectedSpecialty() === spec ? 'border-[#323A89] bg-[#323A89] text-white' : 'border-[#e5e7eb] bg-white text-[#0b0e1d] hover:border-[#323A89]'"
+                [class]="selectedSpecialty() === spec ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#e5e7eb] bg-white text-[#23224E] hover:border-[#3D3D96]'"
               >
                 {{ spec }}
               </button>
@@ -105,12 +105,12 @@ import { ApiService } from '../../core/services/api.service';
                   <div>
                     <div class="flex items-start justify-between gap-2">
                       <div>
-                        <h2 class="text-lg font-bold text-[#0b0e1d]">{{ entry.fullNameAr }}</h2>
+                        <h2 class="text-lg font-bold text-[#23224E]">{{ entry.fullNameAr }}</h2>
                         @if (entry.fullNameEn) {
                           <p class="text-xs text-[#666666]" dir="ltr">{{ entry.fullNameEn }}</p>
                         }
                       </div>
-                      <span class="rounded-full bg-[#323A89]/10 px-3 py-1 text-xs font-bold text-[#323A89]">
+                      <span class="rounded-full bg-[#3D3D96]/10 px-3 py-1 text-xs font-bold text-[#3D3D96]">
                         {{ entry.tierNameAr }}
                       </span>
                     </div>
@@ -131,7 +131,7 @@ import { ApiService } from '../../core/services/api.service';
                   </div>
 
                   @if (entry.speakerAvailable) {
-                    <p class="mt-4 border-t border-gray-100 pt-3 text-xs font-semibold text-[#012f18]">
+                    <p class="mt-4 border-t border-gray-100 pt-3 text-xs font-semibold text-[#1E7A4D]">
                       ● متاح كمتحدث في فعاليات الجمعية
                     </p>
                   }
@@ -161,8 +161,8 @@ import { ApiService } from '../../core/services/api.service';
                 <article class="flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
                   <div>
                     <div class="flex items-start justify-between gap-2">
-                      <h2 class="text-lg font-bold text-[#0b0e1d]">{{ org.companyName }}</h2>
-                      <span class="rounded-full bg-[#012f18]/10 px-3 py-1 text-xs font-bold text-[#012f18]">
+                      <h2 class="text-lg font-bold text-[#23224E]">{{ org.companyName }}</h2>
+                      <span class="rounded-full bg-[#1E7A4D]/10 px-3 py-1 text-xs font-bold text-[#1E7A4D]">
                         {{ org.tierNameAr }}
                       </span>
                     </div>
@@ -173,7 +173,7 @@ import { ApiService } from '../../core/services/api.service';
 
                     @if (org.productsSummaryAr) {
                       <div class="mt-4 rounded-xl bg-[#f8f9fa] p-3 text-xs text-[#333333]">
-                        <p class="font-bold text-[#323A89]">منتجات وخدمات الجهة:</p>
+                        <p class="font-bold text-[#3D3D96]">منتجات وخدمات الجهة:</p>
                         <p class="mt-1 leading-relaxed">{{ org.productsSummaryAr }}</p>
                       </div>
                     }
@@ -181,7 +181,7 @@ import { ApiService } from '../../core/services/api.service';
 
                   @if (org.websiteUrl) {
                     <p class="mt-4 border-t border-gray-100 pt-3 text-xs">
-                      <a [href]="org.websiteUrl" target="_blank" rel="noopener" dir="ltr" class="font-semibold text-[#323A89] hover:underline">
+                      <a [href]="org.websiteUrl" target="_blank" rel="noopener" dir="ltr" class="font-semibold text-[#3D3D96] hover:underline">
                         {{ org.websiteUrl }} ↗
                       </a>
                     </p>

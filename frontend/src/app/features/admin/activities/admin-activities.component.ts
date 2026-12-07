@@ -21,11 +21,11 @@ type ScanOutcome =
   template: `
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-[#f0f2f7] pb-5">
       <div>
-        <p class="text-xs font-bold text-[#323A89]">الفعاليات ونقاط الحضور</p>
-        <h1 class="mt-1 text-2xl font-extrabold text-[#0b0e1d] sm:text-3xl">الفعاليات والأعمال التطوعية</h1>
+        <p class="text-xs font-bold text-[#3D3D96]">الفعاليات ونقاط الحضور</p>
+        <h1 class="mt-1 text-2xl font-extrabold text-[#23224E] sm:text-3xl">الفعاليات والأعمال التطوعية</h1>
         <p class="mt-1 text-sm text-[#666666]">أنشئ الأنشطة وسجّل الحضور بمسح بطاقة العضو. تُمنح النقاط مرة واحدة لكل عضو.</p>
       </div>
-      <button type="button" (click)="openForm(null)" class="rounded-xl bg-[#0b0e1d] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#323A89]">+ نشاط جديد</button>
+      <button type="button" (click)="openForm(null)" class="rounded-xl bg-[#23224E] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#3D3D96]">+ نشاط جديد</button>
     </header>
 
     @if (error()) {
@@ -39,26 +39,26 @@ type ScanOutcome =
         <ul class="space-y-3">
           @for (a of activities(); track a.id) {
             <li>
-              <article class="rounded-2xl border bg-white p-4 transition" [class]="selectedId() === a.id ? 'border-[#323A89] ring-2 ring-[#323A89]/15 shadow-sm' : 'border-[#e5e7eb] hover:border-[#323A89]/35'">
+              <article class="rounded-2xl border bg-white p-4" [class]="selectedId() === a.id ? 'border-[#3D3D96] ring-2 ring-[#3D3D96]/15 shadow-sm' : 'border-[#e5e7eb]'">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <span class="rounded-md px-2.5 py-0.5 text-xs font-bold" [class]="ACTIVITY_TYPE[a.type].tone">{{ ACTIVITY_TYPE[a.type].label }}</span>
-                    <h3 class="mt-2 font-extrabold text-[#0b0e1d]">{{ a.titleAr }}</h3>
+                    <h3 class="mt-2 font-extrabold text-[#23224E]">{{ a.titleAr }}</h3>
                     <p class="mt-1 text-xs text-[#666666]">{{ dateTime(a.startsAt) }}</p>
                   </div>
                   <div class="text-end">
-                    <p class="text-lg font-extrabold text-[#323A89] tabular-nums">+{{ num(a.points) }}</p>
+                    <p class="text-lg font-extrabold text-[#3D3D96] tabular-nums">+{{ num(a.points) }}</p>
                     <p class="text-xs text-[#666666]">نقطة</p>
                   </div>
                 </div>
                 <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f2f7] pt-3">
-                  <p class="text-sm text-[#666666]"><span class="font-extrabold tabular-nums text-[#0b0e1d]">{{ num(a.attendeeCount) }}</span> حاضر</p>
+                  <p class="text-sm text-[#666666]"><span class="font-extrabold tabular-nums text-[#23224E]">{{ num(a.attendeeCount) }}</span> حاضر</p>
                   <div class="flex gap-2">
-                    <button type="button" (click)="openForm(a)" class="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#666666] transition hover:bg-[#f4f6fb] hover:text-[#0b0e1d]">تعديل</button>
+                    <button type="button" (click)="openForm(a)" class="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#666666] transition hover:bg-[#f4f6fb] hover:text-[#23224E]">تعديل</button>
                     @if (a.attendeeCount === 0) {
                       <button type="button" (click)="remove(a)" class="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">حذف</button>
                     }
-                    <button type="button" (click)="select(a)" [attr.aria-pressed]="selectedId() === a.id" class="rounded-xl bg-[#0b0e1d] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#323A89]">تسجيل الحضور</button>
+                    <button type="button" (click)="select(a)" [attr.aria-pressed]="selectedId() === a.id" class="rounded-xl bg-[#23224E] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#3D3D96]">تسجيل الحضور</button>
                   </div>
                 </div>
               </article>

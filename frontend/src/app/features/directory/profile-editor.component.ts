@@ -85,7 +85,7 @@ import { AuthService } from '../../core/services/auth.service';
                     (click)="toggleDomain(d.nameAr)"
                     [disabled]="saving()"
                     class="rounded-full border px-3 py-1 text-xs font-semibold transition"
-                    [class]="hasSpecialty(d.nameAr) ? 'border-[#323A89] bg-[#323A89] text-white' : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-[#323A89]'"
+                    [class]="hasSpecialty(d.nameAr) ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-[#3D3D96]'"
                   >
                     {{ hasSpecialty(d.nameAr) ? '✓ ' : '+ ' }}{{ d.nameAr }}
                   </button>

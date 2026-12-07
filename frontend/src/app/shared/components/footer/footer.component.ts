@@ -7,15 +7,15 @@ import { AuthService } from '../../../core/services/auth.service';
   standalone: true,
   imports: [RouterLink],
   template: `
-    <footer class="bg-[#0b0e1d] px-6 pb-8 pt-16 text-white">
+    <footer class="bg-[#23224E] px-6 pb-8 pt-16 text-white">
       <div class="mx-auto grid max-w-[1400px] gap-10 border-b border-white/10 pb-12 sm:grid-cols-2 lg:grid-cols-3">
         <div class="max-w-sm">
           <img
-            src="/cxa/footer-logo.png"
+            src="/brand/cxa-logo-white.svg"
             alt="جمعية تجربة العميل السعودية"
-            class="mb-4 h-12 w-auto object-contain"
+            class="mb-4 h-11 min-w-[120px] w-auto object-contain"
           />
-          <p class="text-sm leading-relaxed text-white/65">
+          <p class="text-sm leading-relaxed text-[#C7C7E4]">
             منصة أثر — البوابة الرقمية للعضويات والفعاليات وبطاقات الهوية المهنية لجمعية تجربة العميل السعودية.
           </p>
         </div>
@@ -36,13 +36,18 @@ import { AuthService } from '../../../core/services/auth.service';
               <li><a routerLink="/admin/activities" class="transition hover:text-white">الفعاليات والحضور</a></li>
               <li><a routerLink="/admin/tickets" class="transition hover:text-white">تذاكر الدعم</a></li>
             </ul>
-          } @else {
+          } @else if (auth.hasUnlockedPortal()) {
             <h3 class="mb-4 text-base font-semibold text-white">بوابة الأعضاء</h3>
             <ul class="space-y-3 text-sm text-white/65">
               <li><a routerLink="/member" class="transition hover:text-white">لوحة العضو</a></li>
               <li><a routerLink="/directory" class="transition hover:text-white">دليل الأعضاء</a></li>
               <li><a routerLink="/studio" class="transition hover:text-white">بطاقة العضوية</a></li>
               <li><a routerLink="/checkin" class="transition hover:text-white">تسجيل حضور الفعاليات</a></li>
+            </ul>
+          } @else {
+            <h3 class="mb-4 text-base font-semibold text-white">حالة العضوية</h3>
+            <ul class="space-y-3 text-sm text-white/65">
+              <li><a routerLink="/member" class="transition hover:text-white">حالة التفعيل</a></li>
             </ul>
           }
         </div>
@@ -64,7 +69,7 @@ import { AuthService } from '../../../core/services/auth.service';
         </div>
       </div>
 
-      <div class="mx-auto mt-6 flex max-w-[1400px] flex-wrap items-center justify-between gap-4 text-xs text-white/50">
+      <div class="mx-auto mt-6 flex max-w-[1400px] flex-wrap items-center justify-between gap-4 text-xs text-[#C7C7E4]/80">
         <p>© جمعية تجربة العميل السعودية (CXA). جميع الحقوق محفوظة.</p>
         <p>منصة أثر — Athar CX Platform</p>
       </div>

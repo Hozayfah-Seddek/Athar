@@ -33,20 +33,20 @@ type State =
       <main dir="rtl" class="w-full max-w-md rounded-3xl border border-[#e5e7eb] bg-white p-8 text-center shadow-lg">
         @switch (state().kind) {
           @case ('loading') {
-            <div class="mx-auto h-16 w-16 animate-spin rounded-full border-4 border-[#323A89]/20 border-t-[#323A89]" aria-hidden="true"></div>
+            <div class="mx-auto h-16 w-16 animate-spin rounded-full border-4 border-[#3D3D96]/20 border-t-[#3D3D96]" aria-hidden="true"></div>
             <p class="mt-4 font-semibold text-slate-700" aria-live="polite">جارٍ تسجيل حضورك…</p>
           }
           @case ('ok') {
             @if (result(); as r) {
-              <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full text-4xl text-white shadow-md" [class]="r.alreadyCheckedIn ? 'bg-amber-500' : 'bg-[#012f18]'" aria-hidden="true">
+              <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full text-4xl text-white shadow-md" [class]="r.alreadyCheckedIn ? 'bg-amber-500' : 'bg-[#1E7A4D]'" aria-hidden="true">
                 {{ r.alreadyCheckedIn ? '!' : '✓' }}
               </div>
-              <h1 class="mt-5 text-2xl font-extrabold text-[#0b0e1d]" aria-live="polite">
+              <h1 class="mt-5 text-2xl font-extrabold text-[#23224E]" aria-live="polite">
                 {{ r.alreadyCheckedIn ? 'حضورك مسجّل مسبقاً' : 'تم تسجيل حضورك بنجاح' }}
               </h1>
               <p class="mt-2 text-sm text-[#666666]">أهلاً {{ r.fullNameAr }} ({{ r.tierNameAr }})</p>
               @if (!r.alreadyCheckedIn) {
-                <p class="mt-5 rounded-2xl border border-[#323A89]/20 bg-[#323A89]/8 p-4 font-bold text-[#323A89]">
+                <p class="mt-5 rounded-2xl border border-[#3D3D96]/20 bg-[#3D3D96]/8 p-4 font-bold text-[#3D3D96]">
                   +{{ r.pointsAwarded }} نقطة أثر · رصيدك الآن {{ r.totalPoints }} نقطة
                 </p>
               } @else {
@@ -62,11 +62,11 @@ type State =
           }
           @case ('error') {
             <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-red-600 text-4xl text-white shadow-md" aria-hidden="true">✕</div>
-            <h1 class="mt-5 text-2xl font-extrabold text-[#0b0e1d]">تعذر تسجيل الحضور</h1>
+            <h1 class="mt-5 text-2xl font-extrabold text-[#23224E]">تعذر تسجيل الحضور</h1>
             <p role="alert" class="mt-2 text-sm leading-relaxed text-[#666666]">{{ errorText() }}</p>
           }
         }
-        <a routerLink="/member" class="mt-8 inline-flex w-full items-center justify-center rounded-xl bg-[#323A89] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#252c6d]">الذهاب إلى لوحة العضو</a>
+        <a routerLink="/member" class="mt-8 inline-flex w-full items-center justify-center rounded-xl bg-[#3D3D96] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#32327D]">الذهاب إلى لوحة العضو</a>
       </main>
     </div>
   `,

@@ -92,6 +92,9 @@ public class PaymentService {
                 entityManager.refresh(existing);
             }
             if (existing.getStatus() == Payment.Status.INITIATED) {
+                if (existing.getPaymentMethod() == Payment.PaymentMethod.BANK_TRANSFER) {
+                    throw new IllegalStateException("Cannot start electronic payment while a bank transfer is pending review");
+                }
                 existing.markFailed("CANCELLED", Instant.now());
             }
         }

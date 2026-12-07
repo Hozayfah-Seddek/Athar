@@ -536,6 +536,16 @@ class PaymentServiceTest {
     }
 
     @Test
+    void startRefusesElectronicCheckout_whenBankTransferIsPendingReview() {
+        Member m = joining();
+        service.submitBankTransfer(m, Payment.Purpose.JOIN, 15000, "SA-TRF-2026-9999", "Rajhi", null);
+        assertThatThrownBy(() -> service.start(m, Payment.Purpose.JOIN))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("bank transfer is pending review");
+        verifyNoInteractions(tap);
+    }
+
+    @Test
     void startMock_neverCallsTap_capturesThroughSameApplyPath_activatesImmediately_noCheckoutUrl() {
         PaymentService mock = serviceWith(true);
         Member m = joining();

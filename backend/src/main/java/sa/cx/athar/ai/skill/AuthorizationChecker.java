@@ -34,7 +34,7 @@ public class AuthorizationChecker {
 
         Class<?> targetClass = AopUtils.getTargetClass(skill);
         RequiresRole classAnnotation = AnnotationUtils.findAnnotation(targetClass, RequiresRole.class);
-        RequiresRole methodAnnotation = findExecuteAnnotation(skill, targetClass);
+        RequiresRole methodAnnotation = findExecuteAnnotation(targetClass);
 
         if (!hasRoleRequirement(classAnnotation) && !hasRoleRequirement(methodAnnotation)) {
             return true;
@@ -88,7 +88,7 @@ public class AuthorizationChecker {
         return matched;
     }
 
-    private static RequiresRole findExecuteAnnotation(Skill skill, Class<?> targetClass) {
+    private static RequiresRole findExecuteAnnotation(Class<?> targetClass) {
         Method method = ReflectionUtils.findMethod(targetClass, "execute", IntentClassificationDTO.class, Authentication.class);
         if (method != null) {
             RequiresRole ann = AnnotationUtils.findAnnotation(method, RequiresRole.class);

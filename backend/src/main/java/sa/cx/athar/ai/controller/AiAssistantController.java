@@ -2,6 +2,8 @@ package sa.cx.athar.ai.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -49,15 +51,31 @@ public class AiAssistantController {
         return dispatcher.dispatch(req.message(), auth, req.requesterName(), req.requesterEmail());
     }
 
+    public record UpdateBylawRequest(@NotBlank @Size(max = 50000) String content) {}
+
     @GetMapping("/admin/bylaws")
     public List<BylawDocumentLoader.BylawSummary> listBylaws() {
         return bylaws.summaries();
     }
 
+    @GetMapping("/admin/bylaws/{file}")
+    public BylawDocumentLoader.BylawContent getBylaw(@PathVariable String file) {
+        return bylaws.getContent(file)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bylaw file not found"));
+    }
+
+    @PutMapping("/admin/bylaws/{file}")
+    public BylawDocumentLoader.BylawUpdateResult updateBylaw(@PathVariable String file,
+                                                             @Valid @RequestBody UpdateBylawRequest req) {
+        return bylaws.updateContent(file, req.content())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bylaw file not found"));
+    }
+
+    public record ReindexResult(boolean indexed) {}
+
     @PostMapping("/admin/bylaws/reindex")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public void reindex() {
-        bylaws.reindex();
+    public ReindexResult reindex() {
+        return new ReindexResult(bylaws.reindexNow());
     }
 
     private String extractClientIp(HttpServletRequest request) {

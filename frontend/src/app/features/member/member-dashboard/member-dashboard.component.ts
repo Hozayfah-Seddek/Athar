@@ -74,6 +74,153 @@ function resolveImpactLevel(points: number): ImpactLevel {
   standalone: true,
   imports: [FormsModule, RouterLink, LinkedinCardStudioComponent, CesPulseComponent],
   template: `
+    @if (dashboard()?.status === 'PENDING_REVIEW') {
+      <section class="flex min-h-[calc(100dvh-var(--cxa-nav-h))] items-center justify-center bg-[#f8f9fa] px-4 py-16">
+        <div class="w-full max-w-lg rounded-3xl border border-[#e5e7eb] bg-white p-8 text-center shadow-sm sm:p-10">
+          <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#3D3D96]/10 text-[#3D3D96]" aria-hidden="true">
+            <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+          </div>
+          <span class="mt-5 inline-flex rounded-full bg-indigo-50 px-3.5 py-1 text-xs font-bold text-[#3D3D96]">
+            قيد المراجعة والتفعيل
+          </span>
+          <h1 class="mt-4 text-2xl font-extrabold text-[#23224E] sm:text-3xl">
+            عضويتك بانتظار التفعيل
+          </h1>
+          <p class="mt-3 text-sm leading-relaxed text-[#666666]">
+            يقوم فريق جمعية تجربة العميل السعودية حالياً بمراجعة طلبك، وسيتم تحديد النتيجة وإشعارك في أقرب وقت ممكن.
+          </p>
+
+          @if (dashboard(); as d) {
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa] px-4 py-3 text-xs text-[#414651]">
+              <span class="font-bold text-[#23224E]">{{ d.fullNameAr }}</span>
+              <span class="text-slate-300" aria-hidden="true">•</span>
+              <span>فئة {{ d.tierNameAr }}</span>
+            </div>
+          }
+
+          <div class="mt-7 border-t border-[#e5e7eb] pt-6 text-sm text-[#666666]">
+            <p class="font-semibold text-[#23224E]">هل لديك استفسار؟</p>
+            <p class="mt-1">
+              تواصل معنا عبر البريد الإلكتروني:
+              <a href="mailto:pr@cxa.sa" dir="ltr" class="font-bold text-[#3D3D96] underline-offset-4 hover:underline">
+                pr&#64;cxa.sa
+              </a>
+            </p>
+          </div>
+        </div>
+      </section>
+    } @else if (dashboard()?.status === 'PENDING_PAYMENT') {
+      <section class="flex min-h-[calc(100dvh-var(--cxa-nav-h))] items-center justify-center bg-[#f8f9fa] px-4 py-16">
+        @if (dashboard(); as d) {
+          <div class="w-full max-w-xl rounded-3xl border border-[#e5e7eb] bg-white p-8 text-center shadow-sm sm:p-10">
+            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-amber-700" aria-hidden="true">
+              <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </div>
+            <span class="mt-5 inline-flex rounded-full bg-amber-50 px-3.5 py-1 text-xs font-bold text-amber-800">
+              بانتظار السداد والتفعيل
+            </span>
+            <h1 class="mt-4 text-2xl font-extrabold text-[#23224E] sm:text-3xl">
+              عضويتك بانتظار التفعيل
+            </h1>
+            <p class="mt-3 text-sm leading-relaxed text-[#666666]">
+              تم قبول طلبك — أكمل السداد إلكترونياً أو قدّم مرجع التحويل البنكي لتفعيل عضويتك وفتح بوابة الأعضاء.
+            </p>
+
+            <div class="mt-5 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa] px-4 py-3 text-xs text-[#414651]">
+              <span class="font-bold text-[#23224E]">{{ d.fullNameAr }}</span>
+              <span class="text-slate-300" aria-hidden="true">•</span>
+              <span>فئة {{ d.tierNameAr }}</span>
+            </div>
+
+            @if (notice(); as n) {
+              <div
+                [attr.role]="n.kind === 'error' ? 'alert' : 'status'"
+                class="mt-4 rounded-xl p-3 text-start text-sm font-medium ring-1"
+                [class]="n.kind === 'error' ? 'bg-red-50 text-red-800 ring-red-200' : 'bg-emerald-50 text-emerald-900 ring-emerald-200'"
+              >
+                {{ n.text }}
+              </div>
+            }
+
+            @if (d.pendingBankTransferRef) {
+              <p class="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950 ring-1 ring-amber-200">
+                تم تسجيل مرجع التحويل البنكي (<span class="font-mono" dir="ltr">{{ d.pendingBankTransferRef }}</span>) ويقوم فريق الجمعية بمراجعته لتحديد النتيجة في أقرب وقت ممكن.
+              </p>
+            }
+
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                (click)="renew()"
+                [disabled]="renewing() || !!d.pendingBankTransferRef"
+                class="rounded-xl bg-[#1E7A4D] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#23224E] disabled:opacity-50"
+              >
+                {{ renewing() ? 'جاري التحويل للسداد...' : 'إتمام السداد الإلكتروني' }}
+              </button>
+              <button
+                type="button"
+                (click)="bankTransferOpen.set(!bankTransferOpen())"
+                class="rounded-xl border border-[#e5e7eb] bg-white px-5 py-3 text-sm font-bold text-[#23224E] transition hover:bg-[#f8f9fa]"
+              >
+                تحويل بنكي
+              </button>
+            </div>
+
+            @if (bankTransferOpen()) {
+              <form (submit)="submitBankTransfer($event)" class="mt-5 grid gap-3 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa] p-4 text-start">
+                <div>
+                  <label for="bank-ref" class="block text-xs font-bold text-slate-800">رقم مرجع التحويل البنكي</label>
+                  <input
+                    id="bank-ref"
+                    name="bankTransferReference"
+                    required
+                    maxlength="120"
+                    placeholder="SA-TRF-2026-0001"
+                    dir="ltr"
+                    [(ngModel)]="bankRef"
+                    class="mt-1 w-full rounded-xl border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label for="bank-note" class="block text-xs font-bold text-slate-800">ملاحظة التحويل (اختياري)</label>
+                  <input
+                    id="bank-note"
+                    name="note"
+                    maxlength="500"
+                    placeholder="اسم البنك المحوّل منه"
+                    [(ngModel)]="bankNote"
+                    class="mt-1 w-full rounded-xl border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  [disabled]="bankSubmitting()"
+                  class="w-full rounded-xl bg-[#23224E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#3D3D96] disabled:opacity-50"
+                >
+                  {{ bankSubmitting() ? 'جارٍ الإرسال…' : 'إرسال مرجع التحويل' }}
+                </button>
+              </form>
+            }
+
+            <div class="mt-7 border-t border-[#e5e7eb] pt-6 text-sm text-[#666666]">
+              <p class="font-semibold text-[#23224E]">هل لديك استفسار؟</p>
+              <p class="mt-1">
+                تواصل معنا عبر البريد الإلكتروني:
+                <a href="mailto:pr@cxa.sa" dir="ltr" class="font-bold text-[#3D3D96] underline-offset-4 hover:underline">
+                  pr&#64;cxa.sa
+                </a>
+              </p>
+            </div>
+          </div>
+        }
+      </section>
+    } @else {
     <div class="cxa-page-shell">
       <div class="cxa-page-hero">
         <div class="mx-auto flex max-w-5xl flex-wrap items-end justify-between gap-4 sm:px-2">
@@ -107,7 +254,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
               <button
                 type="button"
                 (click)="openCardDialog()"
-                class="rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#0b0e1d] shadow-sm transition hover:bg-white/90"
+                class="rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#23224E] shadow-sm transition hover:bg-white/90"
               >
                 بطاقة لينكدإن
               </button>
@@ -155,7 +302,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                 <button
                   type="button"
                   (click)="renew()"
-                  [disabled]="renewing()"
+                  [disabled]="renewing() || !!d.pendingBankTransferRef"
                   class="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
                   {{ renewing() ? 'جاري التحويل للسداد...' : 'إتمام السداد الإلكتروني' }}
@@ -204,7 +351,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                   <button
                     type="submit"
                     [disabled]="bankSubmitting()"
-                    class="w-full rounded-xl bg-[#0b0e1d] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#323A89] disabled:opacity-50"
+                    class="w-full rounded-xl bg-[#23224E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#3D3D96] disabled:opacity-50"
                   >
                     {{ bankSubmitting() ? 'جارٍ الإرسال…' : 'إرسال مرجع التحويل' }}
                   </button>
@@ -223,9 +370,9 @@ function resolveImpactLevel(points: number): ImpactLevel {
         }
 
         @if (d.tierCode === 'AMBASSADOR' && d.welcomePostStatus && d.welcomePostStatus !== 'NOT_APPLICABLE') {
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#323A89]/20 bg-[#323A89]/5 px-4 py-3 text-sm">
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 px-4 py-3 text-sm">
             <div>
-              <span class="font-bold text-[#323A89]">حالة ترحيب السفير عبر منصات الجمعية:</span>
+              <span class="font-bold text-[#3D3D96]">حالة ترحيب السفير عبر منصات الجمعية:</span>
               @if (d.welcomePostStatus === 'PUBLISHED') {
                 <span class="ms-2 font-semibold text-emerald-800">تم نشر الترحيب على قنوات التواصل والبريد ✓</span>
               } @else {
@@ -239,20 +386,20 @@ function resolveImpactLevel(points: number): ImpactLevel {
 
         @if (d.status === 'ACTIVE' && d.upgradeOptions && d.upgradeOptions.length > 0) {
           @for (opt of d.upgradeOptions; track opt.tierCode) {
-            <div class="mt-4 rounded-xl border border-[#2e3bff]/30 bg-gradient-to-l from-[#2e3bff]/10 to-[#012f18]/5 p-4 text-sm">
+            <div class="mt-4 rounded-xl border border-[#3D3D96]/30 bg-gradient-to-l from-[#3D3D96]/10 to-[#1E7A4D]/5 p-4 text-sm">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p class="font-extrabold text-[#0b0e1d]">
+                  <p class="font-extrabold text-[#23224E]">
                     ترقية ذاتية متاحة: انتقل إلى عضوية {{ opt.tierNameAr }}
                   </p>
                   <p class="mt-0.5 text-xs text-slate-600">
-                    سدد فرق الرسوم فقط (<strong class="text-[#323A89]">{{ opt.differenceHalalas / 100 }} ريال سعودي</strong>) للوصول للفعاليات الحصرية والترحيب الرسمي.
+                    سدد فرق الرسوم فقط (<strong class="text-[#3D3D96]">{{ opt.differenceHalalas / 100 }} ريال سعودي</strong>) للوصول للفعاليات الحصرية والترحيب الرسمي.
                   </p>
                 </div>
                 <button
                   type="button"
                   (click)="upgradePanelOpen.set(!upgradePanelOpen())"
-                  class="rounded-xl bg-[#2e3bff] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#252c6d]"
+                  class="rounded-xl bg-[#3D3D96] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#32327D]"
                 >
                   {{ upgradePanelOpen() ? 'إخفاء' : 'ترقية العضوية الآن' }}
                 </button>
@@ -277,7 +424,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                   <button
                     type="submit"
                     [disabled]="upgrading()"
-                    class="rounded-xl bg-[#012f18] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0b0e1d] disabled:opacity-50"
+                    class="rounded-xl bg-[#1E7A4D] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#23224E] disabled:opacity-50"
                   >
                     {{ upgrading() ? 'جارٍ الترقية…' : 'سداد الفرق (' + (opt.differenceHalalas / 100) + ' ر.س) والترقية' }}
                   </button>
@@ -342,7 +489,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                 class="mt-2.5 h-2.5 overflow-hidden rounded-full bg-slate-200"
               >
                 <div
-                  class="h-full rounded-full bg-gradient-to-l from-[#2e3bff] to-[#012f18] transition-all"
+                  class="h-full rounded-full bg-gradient-to-l from-[#3D3D96] to-[#1E7A4D] transition-all"
                   [style.width.%]="impactLevel().progressPercent"
                 ></div>
               </div>
@@ -425,7 +572,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                 <h2 class="text-lg font-extrabold text-slate-900">عروض وخصومات الشركاء</h2>
                 <p class="text-xs text-slate-500">مزايا حصرية لأعضاء الجمعية من شركاء تجربة العميل.</p>
               </div>
-              <span class="rounded-full bg-[#323A89]/10 px-3 py-1 text-xs font-bold text-[#323A89]">
+              <span class="rounded-full bg-[#3D3D96]/10 px-3 py-1 text-xs font-bold text-[#3D3D96]">
                 {{ offers().length }} عروض نشطة
               </span>
             </div>
@@ -433,7 +580,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
               @for (offer of offers(); track offer.id) {
                 <article class="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                   <div>
-                    <p class="text-xs font-bold text-[#323A89]">{{ offer.partnerNameAr }}</p>
+                    <p class="text-xs font-bold text-[#3D3D96]">{{ offer.partnerNameAr }}</p>
                     <h3 class="mt-1 text-sm font-extrabold text-slate-900">{{ offer.titleAr }}</h3>
                     @if (offer.descriptionAr) {
                       <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ offer.descriptionAr }}</p>
@@ -441,13 +588,13 @@ function resolveImpactLevel(points: number): ImpactLevel {
                   </div>
                   @if (offer.discountCode) {
                     <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
-                      <code class="rounded bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#012f18] ring-1 ring-slate-200" dir="ltr">
+                      <code class="rounded bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1E7A4D] ring-1 ring-slate-200" dir="ltr">
                         {{ offer.discountCode }}
                       </code>
                       <button
                         type="button"
                         (click)="copyOfferCode(offer.discountCode)"
-                        class="text-xs font-bold text-[#323A89] hover:underline"
+                        class="text-xs font-bold text-[#3D3D96] hover:underline"
                       >
                         {{ copiedCode() === offer.discountCode ? 'تم النسخ ✓' : 'نسخ الكود' }}
                       </button>
@@ -481,7 +628,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
       >
         <div class="flex items-start justify-between gap-4">
           <div>
-            <p class="text-xs font-bold text-[#323A89]">ملخص أثر عضويتك</p>
+            <p class="text-xs font-bold text-[#3D3D96]">ملخص أثر عضويتك</p>
             <h2 id="harvest-dialog-title" class="mt-1 text-xl font-extrabold text-slate-900">حصادك في الجمعية</h2>
           </div>
           <button
@@ -495,7 +642,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
         </div>
 
         @if (dashboard(); as d) {
-          <div class="mt-5 rounded-2xl bg-gradient-to-br from-[#012f18] via-[#072226] to-[#0b0e1d] p-5 text-white">
+          <div class="mt-5 rounded-2xl bg-gradient-to-br from-[#23224E] via-[#282863] to-[#3D3D96] p-5 text-white">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p class="text-xs text-white/75">المستوى {{ impactLevel().level }} من 4 · {{ impactLevel().title }}</p>
@@ -524,7 +671,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
             </div>
             <div class="rounded-xl bg-slate-50 p-3.5 text-center">
               <dt class="text-xs text-slate-500">تقييمات السهولة</dt>
-              <dd class="mt-1 text-2xl font-extrabold text-[#323A89] tabular-nums">{{ d.cesResponses ?? 0 }}</dd>
+              <dd class="mt-1 text-2xl font-extrabold text-[#3D3D96] tabular-nums">{{ d.cesResponses ?? 0 }}</dd>
             </div>
             <div class="rounded-xl bg-slate-50 p-3.5 text-center">
               <dt class="text-xs text-slate-500">تاريخ الانضمام</dt>
@@ -674,6 +821,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
       </dialog>
       </section>
     </div>
+    }
   `,
 })
 export class MemberDashboardComponent implements OnInit {
@@ -779,7 +927,11 @@ export class MemberDashboardComponent implements OnInit {
     }
   });
 
-  async ngOnInit(): Promise<void> {
+  ngOnInit(): void {
+    void this.init();
+  }
+
+  private async init(): Promise<void> {
     await this.load();
     const payment = this.route.snapshot.queryParamMap.get('payment')?.toLowerCase();
     if (payment === 'captured' && this.dashboard()?.status === 'ACTIVE') {
@@ -844,18 +996,21 @@ export class MemberDashboardComponent implements OnInit {
     this.bankSubmitting.set(true);
     this.notice.set(null);
     try {
-      await firstValueFrom(
+      const submittedRef = this.bankRef.trim();
+      const created = await firstValueFrom(
         this.api.submitBankTransfer({
-          bankTransferReference: this.bankRef.trim(),
+          bankTransferReference: submittedRef,
           note: this.bankNote.trim() || undefined,
         }),
       );
+      const pendingRef = created?.bankTransferReference || submittedRef;
+      this.dashboard.update((d) => (d ? { ...d, pendingBankTransferRef: pendingRef } : d));
       this.bankRef = '';
       this.bankNote = '';
       this.bankTransferOpen.set(false);
-      await this.auth.loadMe();
-      await this.load();
       this.notice.set({ kind: 'ok', text: 'تم إرسال مرجع التحويل البنكي وسيتم التحقق منه وتفعيل العضوية قريباً.' });
+      await this.auth.loadMe().catch(() => undefined);
+      await this.load();
     } catch (err) {
       this.notice.set({ kind: 'error', text: this.errorText(err, 'تعذر إرسال مرجع التحويل البنكي.') });
     } finally {

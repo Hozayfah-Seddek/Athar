@@ -30,7 +30,7 @@ const NAME_AR_WRAP_MIN_SIZE = 20;
 const NAME_AR_TOO_LONG_ERROR =
   'الاسم بالعربية أطول من المساحة المتاحة في البطاقة؛ يرجى اختصاره قبل التصدير.';
 
-type CardTier = 'AFFILIATE' | 'AMBASSADOR' | 'STARTUP_ORG' | 'GOLD_ORG' | 'DIAMOND_ORG' | 'SUPPORTER';
+type CardTier = 'AFFILIATE' | 'PRACTITIONER' | 'AMBASSADOR' | 'STARTUP_ORG' | 'GOLD_ORG' | 'DIAMOND_ORG' | 'SUPPORTER';
 
 interface RenderedCard {
   key: string;
@@ -82,10 +82,11 @@ const SLOT = {
 
 const THEMES: Record<CardTier, { welcomeAr: string; ringStroke: string }> = {
   AFFILIATE: { welcomeAr: 'عضوية المنتسب', ringStroke: '#4b5563' },
+  PRACTITIONER: { welcomeAr: 'عضوية الممارس', ringStroke: '#1E7A4D' },
   AMBASSADOR: { welcomeAr: 'عضوية السفير', ringStroke: '#5250a3' },
   STARTUP_ORG: { welcomeAr: 'عضوية المنشآت الناشئة', ringStroke: '#047857' },
   GOLD_ORG: { welcomeAr: 'عضوية المنشآت الذهبية', ringStroke: '#b45309' },
-  DIAMOND_ORG: { welcomeAr: 'عضوية المنشآت الماسية', ringStroke: '#2e3bff' },
+  DIAMOND_ORG: { welcomeAr: 'عضوية المنشآت الماسية', ringStroke: '#3D3D96' },
   SUPPORTER: { welcomeAr: 'عضوية الداعم', ringStroke: '#5250a3' },
 };
 
@@ -206,7 +207,7 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
             class="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-5"
           >
             <fieldset class="space-y-4">
-              <legend class="text-sm font-bold text-[#0b0e1d]">بيانات بطاقة الترحيب</legend>
+              <legend class="text-sm font-bold text-[#23224E]">بيانات بطاقة الترحيب</legend>
 
               <!-- 1. Honorific Title Selector ("الاستاذ /", "الدكتور /", etc.) -->
               <div>
@@ -255,7 +256,7 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
                 <span class="block text-sm font-semibold text-slate-800">الصورة الشخصية</span>
                 <label
                   for="card-photo"
-                  class="mt-1.5 flex items-center justify-between gap-3 rounded-xl border border-dashed border-[#323A89]/40 bg-[#f8f9fa] px-4 py-3 text-sm transition hover:border-[#2e3bff] hover:bg-[#323A89]/5 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#2e3bff]"
+                  class="mt-1.5 flex items-center justify-between gap-3 rounded-xl border border-dashed border-[#3D3D96]/40 bg-[#f8f9fa] px-4 py-3 text-sm transition hover:border-[#3D3D96] hover:bg-[#3D3D96]/5 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#3D3D96]"
                 >
                   <div class="flex min-w-0 items-center gap-3">
                     @if (photoDataUrl()) {
@@ -266,7 +267,7 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
                       />
                     } @else {
                       <span
-                        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#323A89]/10 text-[#323A89]"
+                        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#3D3D96]/10 text-[#3D3D96]"
                         aria-hidden="true"
                       >
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -277,13 +278,13 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
                       </span>
                     }
                     <div class="min-w-0">
-                      <p class="truncate font-semibold text-[#0b0e1d]">
+                      <p class="truncate font-semibold text-[#23224E]">
                         {{ photoFileName() ?? 'اختر صورة شخصية (PNG أو JPG)' }}
                       </p>
                       <p class="text-xs text-slate-500">تُقصّ تلقائياً داخل الإطار الدائري الرسمي</p>
                     </div>
                   </div>
-                  <span class="shrink-0 rounded-lg bg-[#323A89] px-3 py-1.5 text-xs font-bold text-white">
+                  <span class="shrink-0 rounded-lg bg-[#3D3D96] px-3 py-1.5 text-xs font-bold text-white">
                     {{ photoDataUrl() ? 'تغيير' : 'رفع صورة' }}
                   </span>
                   <input
@@ -332,8 +333,8 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
               {{ status() ?? '' }}
             </p>
             @if (mobileSaveUrl(); as previewUrl) {
-              <div class="rounded-xl border border-[#323A89]/25 bg-[#f8f9fa] p-3 text-center text-xs text-slate-700">
-                <p class="font-bold text-[#323A89]">حفظ سريع على الجوال: اضغط مطولاً على الصورة لحفظها في ألبوم الصور</p>
+              <div class="rounded-xl border border-[#3D3D96]/25 bg-[#f8f9fa] p-3 text-center text-xs text-slate-700">
+                <p class="font-bold text-[#3D3D96]">حفظ سريع على الجوال: اضغط مطولاً على الصورة لحفظها في ألبوم الصور</p>
                 <img [src]="previewUrl" alt="نسخة قابلة للحفظ من بطاقة العضوية" class="mx-auto mt-2 max-h-44 rounded-lg border border-slate-200" />
               </div>
             }

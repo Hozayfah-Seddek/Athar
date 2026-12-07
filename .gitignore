@@ -18,6 +18,8 @@ Thumbs.db
 *.plan.md
 
 # Secrets & K8s sensitive manifests
+flyway.conf
+backend/flyway.conf
 *secret*.yaml
 *secret*.yml
 !*.example

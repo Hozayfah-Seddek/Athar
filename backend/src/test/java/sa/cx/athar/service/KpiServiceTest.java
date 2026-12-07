@@ -12,8 +12,13 @@ import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,9 +29,15 @@ import static org.mockito.Mockito.when;
 
 class KpiServiceTest {
 
+    private static final EnumSet<SupportTicket.Status> UNRESOLVED_STATUSES = EnumSet.of(
+            SupportTicket.Status.OPEN,
+            SupportTicket.Status.IN_PROGRESS,
+            SupportTicket.Status.WAITING_FOR_MEMBER);
+
     private MemberRepository members;
     private CESEvaluationRepository ces;
     private SupportTicketRepository tickets;
+    private AtomicReference<Instant> now;
     private KpiService service;
 
     @BeforeEach
@@ -34,14 +45,20 @@ class KpiServiceTest {
         members = mock(MemberRepository.class);
         ces = mock(CESEvaluationRepository.class);
         tickets = mock(SupportTicketRepository.class);
-                service = new KpiService(members, ces, tickets,
-                mock(ActivityRepository.class), mock(ActivityAttendanceRepository.class));
+        now = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
+        Clock clock = new Clock() {
+            @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(java.time.ZoneId zone) { return this; }
+            @Override public Instant instant() { return now.get(); }
+        };
+        service = new KpiService(members, ces, tickets,
+                mock(ActivityRepository.class), mock(ActivityAttendanceRepository.class), clock);
 
         when(members.countByStatus(Member.Status.PENDING_PAYMENT)).thenReturn(0L);
         when(members.countByStatus(Member.Status.EXPIRED)).thenReturn(0L);
         when(ces.averageScoreSince(any())).thenReturn(6.5);
         when(ces.countByCreatedAtAfter(any())).thenReturn(2L);
-        when(tickets.countByStatus(SupportTicket.Status.OPEN)).thenReturn(1L);
+        when(tickets.countByStatusIn(UNRESOLVED_STATUSES)).thenReturn(1L);
     }
 
     @Test
@@ -94,5 +111,21 @@ class KpiServiceTest {
         assertThat(snapshot.expiringSoonMembers()).isEqualTo(3L);
         assertThat(snapshot.zeroPointsActiveMembers()).isEqualTo(4L);
         assertThat(snapshot.cesByTouchpoint()).containsExactlyElementsOf(touchpoints);
+        assertThat(snapshot.openTickets()).isEqualTo(1L);
+        verify(tickets).countByStatusIn(UNRESOLVED_STATUSES);
+    }
+
+    @Test
+    void current_recomputesSnapshotAfterTtlExpires() {
+        when(members.countByStatus(Member.Status.ACTIVE)).thenReturn(10L, 15L);
+
+        KpiSnapshotDTO first = service.current();
+        assertThat(first.activeMembers()).isEqualTo(10L);
+
+        now.set(now.get().plusSeconds(61));
+        KpiSnapshotDTO refreshed = service.current();
+        assertThat(refreshed.activeMembers()).isEqualTo(15L);
+        assertThat(refreshed).isNotSameAs(first);
+        verify(members, times(2)).countByStatus(Member.Status.ACTIVE);
     }
 }

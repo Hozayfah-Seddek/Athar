@@ -1,6 +1,6 @@
-# Local dev: throwaway Postgres started by scripts/run-local.sh
+# Local dev: defaults to local Postgres on 5432 (scripts/run-local.sh overrides PGPORT=5433)
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:${PGPORT:5433}/athar
+    url: jdbc:postgresql://localhost:${PGPORT:5432}/athar
     username: ${PGUSER:athar}
     password: ${PGPASSWORD:athar}

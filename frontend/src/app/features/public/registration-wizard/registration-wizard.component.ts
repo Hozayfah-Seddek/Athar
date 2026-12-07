@@ -33,6 +33,19 @@ const DEFAULT_TIERS: Tier[] = [
     audience: 'INDIVIDUAL',
   },
   {
+    id: '00000000-0000-0000-0000-000000000007',
+    code: 'PRACTITIONER',
+    nameAr: 'ممارس',
+    nameEn: 'Practitioner',
+    annualFeeHalalas: 50000,
+    durationMonths: 12,
+    benefitsAr:
+      'الحصول على بطاقة عضوية الممارس، المشاركة في أنشطة الجمعية وفعالياتها الحصرية، خصومات وعروض للأعضاء من شركاء الجمعية',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+    audience: 'INDIVIDUAL',
+  },
+  {
     id: '00000000-0000-0000-0000-000000000002',
     code: 'AMBASSADOR',
     nameAr: 'سفير',
@@ -861,8 +874,8 @@ export function isValidSaudiNationalId(raw: string): boolean {
 
           <!-- Ambassador required LinkedIn & photo fields (Q6) -->
           @if (selectedTier() === 'AMBASSADOR') {
-            <fieldset class="space-y-4 rounded-xl border border-[#323A89]/25 bg-[#323A89]/5 p-4">
-              <legend class="px-1 text-sm font-bold text-[#323A89]">متطلبات عضوية السفير (ترحيب القنوات)</legend>
+            <fieldset class="space-y-4 rounded-xl border border-[#3D3D96]/25 bg-[#3D3D96]/5 p-4">
+              <legend class="px-1 text-sm font-bold text-[#3D3D96]">متطلبات عضوية السفير (ترحيب القنوات)</legend>
               <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label for="reg-linkedin-url" class="block text-sm font-semibold text-slate-800">
@@ -890,7 +903,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
                     type="file"
                     accept="image/*"
                     (change)="onPhotoSelected($event)"
-                    class="mt-1 block w-full text-xs text-slate-700 file:me-3 file:rounded-lg file:border-0 file:bg-[#323A89] file:px-3 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#252c6d]"
+                    class="mt-1 block w-full text-xs text-slate-700 file:me-3 file:rounded-lg file:border-0 file:bg-[#3D3D96] file:px-3 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#32327D]"
                   />
                   @if (photoSelectionPending()) {
                     <p class="mt-1 text-xs font-medium text-slate-600">جارٍ قراءة الصورة…</p>

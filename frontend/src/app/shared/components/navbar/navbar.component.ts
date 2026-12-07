@@ -1,5 +1,7 @@
-import { Component, computed, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 
 interface NavLink {
@@ -15,32 +17,27 @@ const MEMBER_LINKS: NavLink[] = [
   { path: '/studio', label: 'بطاقة العضوية' },
 ];
 
-const LOCKED_MEMBER_LINKS: NavLink[] = [
-  { path: '/member', label: 'لوحة العضو', exact: true },
-];
-
-const STAFF_LINKS: NavLink[] = [
-  { path: '/admin', label: 'نظرة عامة', exact: true },
-  { path: '/admin/applications', label: 'سجل العضويات' },
-  { path: '/admin/tiers', label: 'فئات العضوية' },
-  { path: '/admin/activities', label: 'الفعاليات والحضور' },
-  { path: '/admin/tickets', label: 'تذاكر الدعم' },
-  { path: '/admin/bylaws', label: 'فهرس اللوائح' },
-];
+const LOCKED_MEMBER_LINKS: NavLink[] = [];
 
 @Component({
   selector: 'athar-navbar',
   standalone: true,
   imports: [RouterLink, RouterLinkActive],
+  host: {
+    '(window:scroll)': 'onScroll()',
+  },
   template: `
-    <header class="sticky top-0 z-50 h-[76px] bg-[#012f18] text-white shadow-sm backdrop-blur-xl">
+    <header
+      class="top-0 z-50 h-[76px] text-white backdrop-blur-xl transition-colors duration-300"
+      [class]="headerClass()"
+    >
       <div class="mx-auto flex h-full max-w-[1400px] items-center justify-between gap-6 px-4 sm:px-8">
         <!-- Right (RTL start): Official CXA White Logo -->
         <a [routerLink]="homeRoute()" class="flex shrink-0 items-center gap-3">
           <img
-            src="/cxa/logo-En.png"
+            src="/brand/cxa-logo-white.svg"
             alt="جمعية تجربة العميل السعودية — Saudi CX Association"
-            class="h-11 w-auto object-contain"
+            class="h-10 min-w-[120px] w-auto object-contain"
           />
         </a>
 
@@ -79,7 +76,7 @@ const STAFF_LINKS: NavLink[] = [
           } @else {
             <a
               routerLink="/login"
-              class="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-[#414651] shadow-sm transition hover:bg-white/95"
+              class="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-[#23224E] shadow-sm transition hover:bg-[#FAF8F5]"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke-linecap="round" stroke-linejoin="round" />
@@ -111,7 +108,7 @@ const STAFF_LINKS: NavLink[] = [
           id="athar-mobile-nav"
           popover="auto"
           aria-label="تنقل الجوال"
-          class="m-0 ms-auto mt-[4.5rem] w-[min(82dvw,20rem)] rounded-2xl border border-white/15 bg-[#012f18] p-3 text-sm font-medium text-white shadow-2xl md:hidden"
+          class="m-0 ms-auto mt-[4.5rem] w-[min(82dvw,20rem)] rounded-2xl border border-white/15 bg-[#23224E] p-3 text-sm font-medium text-white shadow-2xl md:hidden"
         >
           <ul class="flex flex-col gap-1">
             @for (item of navLinks(); track item.path) {
@@ -137,18 +134,44 @@ export class NavbarComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  private readonly scrolled = signal(false);
+
+  protected readonly isLanding = computed(() => {
+    const path = this.currentUrl().split(/[?#]/)[0];
+    return path === '/' || path === '/tiers' || path === '';
+  });
+
+  protected readonly headerClass = computed(() => {
+    if (!this.isLanding()) {
+      return 'sticky bg-[#23224E] shadow-sm';
+    }
+    return this.scrolled()
+      ? 'fixed inset-x-0 bg-[#012f18]/95 shadow-md'
+      : 'fixed inset-x-0 bg-[#01200d]/35 border-b border-white/10';
+  });
+
+  protected onScroll(): void {
+    this.scrolled.set(window.scrollY > 24);
+  }
+
   protected readonly homeRoute = computed(() =>
     !this.auth.isLoggedIn() ? '/tiers' : this.auth.isStaff() ? '/admin' : '/member',
   );
 
   protected readonly navLinks = computed<NavLink[]>(() =>
-    !this.auth.isLoggedIn()
+    !this.auth.isLoggedIn() || this.auth.isStaff()
       ? []
-      : this.auth.isStaff()
-        ? STAFF_LINKS
-        : this.auth.hasUnlockedPortal()
-          ? MEMBER_LINKS
-          : LOCKED_MEMBER_LINKS,
+      : this.auth.hasUnlockedPortal()
+        ? MEMBER_LINKS
+        : LOCKED_MEMBER_LINKS,
   );
 
   protected async onLogout(): Promise<void> {

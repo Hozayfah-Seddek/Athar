@@ -6,6 +6,7 @@ import { Department, StaffMember, TicketMessage, TicketPriority, TicketRow, Tick
 
 const PRIORITY_ORDER: Record<string, number> = { HIGH: 0, NORMAL: 1, LOW: 2 };
 const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
+const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
 
 /** /admin/tickets — triage queue and two-way conversation workspace for support tickets. */
 @Component({
@@ -13,8 +14,8 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
   standalone: true,
   template: `
     <header class="border-b border-[#f0f2f7] pb-5">
-      <p class="text-xs font-bold text-[#323A89]">صندوق الدعم والمتابعة</p>
-      <h1 class="mt-1 text-2xl font-extrabold text-[#0b0e1d] sm:text-3xl">تذاكر الدعم والمحادثات</h1>
+      <p class="text-xs font-bold text-[#3D3D96]">صندوق الدعم والمتابعة</p>
+      <h1 class="mt-1 text-2xl font-extrabold text-[#23224E] sm:text-3xl">تذاكر الدعم والمحادثات</h1>
       <p class="mt-1 text-sm text-[#666666]">
         تواصل مع صاحب التذكرة مباشرة، وعند إرسال ردك تنتقل التذكرة تلقائياً إلى «بانتظار رد العضو». النصوص منقّحة تلقائياً من البيانات الشخصية.
       </p>
@@ -26,8 +27,8 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
         <div class="mt-2 flex flex-wrap gap-2">
           @for (opt of statusOptions; track opt.label) {
             <label class="cursor-pointer">
-              <input type="radio" name="t-status" class="peer visually-hidden" [checked]="status() === opt.value" (change)="setStatus(opt.value)" />
-              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#0b0e1d] transition hover:border-[#323A89]/40 peer-checked:border-[#0b0e1d] peer-checked:bg-[#0b0e1d] peer-checked:text-white">{{ opt.label }}</span>
+              <input type="radio" name="t-status" class="peer sr-only" [checked]="status() === opt.value" (change)="setStatus(opt.value)" />
+              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#23224E] transition hover:border-[#3D3D96]/40 peer-checked:border-[#23224E] peer-checked:bg-[#23224E] peer-checked:text-white">{{ opt.label }}</span>
             </label>
           }
         </div>
@@ -37,8 +38,8 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
         <div class="mt-2 flex flex-wrap gap-2">
           @for (opt of departmentOptions; track opt.label) {
             <label class="cursor-pointer">
-              <input type="radio" name="t-dept" class="peer visually-hidden" [checked]="department() === opt.value" (change)="setDepartment(opt.value)" />
-              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#0b0e1d] transition hover:border-[#323A89]/40 peer-checked:border-[#323A89] peer-checked:bg-[#323A89] peer-checked:text-white">{{ opt.label }}</span>
+              <input type="radio" name="t-dept" class="peer sr-only" [checked]="department() === opt.value" (change)="setDepartment(opt.value)" />
+              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#23224E] transition hover:border-[#3D3D96]/40 peer-checked:border-[#3D3D96] peer-checked:bg-[#3D3D96] peer-checked:text-white">{{ opt.label }}</span>
             </label>
           }
         </div>
@@ -48,8 +49,8 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
         <div class="mt-2 flex flex-wrap gap-2">
           @for (opt of priorityOptions; track opt.label) {
             <label class="cursor-pointer">
-              <input type="radio" name="t-priority" class="peer visually-hidden" [checked]="priority() === opt.value" (change)="setPriority(opt.value)" />
-              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#0b0e1d] transition hover:border-[#323A89]/40 peer-checked:border-[#012f18] peer-checked:bg-[#012f18] peer-checked:text-white">{{ opt.label }}</span>
+              <input type="radio" name="t-priority" class="peer sr-only" [checked]="priority() === opt.value" (change)="setPriority(opt.value)" />
+              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#23224E] transition hover:border-[#3D3D96]/40 peer-checked:border-[#1E7A4D] peer-checked:bg-[#1E7A4D] peer-checked:text-white">{{ opt.label }}</span>
             </label>
           }
         </div>
@@ -57,7 +58,7 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
     </div>
 
     @if (notice()) {
-      <p role="status" class="mt-4 rounded-xl border border-[#323A89]/20 bg-[#323A89]/8 px-4 py-3 text-sm font-semibold text-[#323A89]">{{ notice() }}</p>
+      <p role="status" class="mt-4 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/8 px-4 py-3 text-sm font-semibold text-[#3D3D96]">{{ notice() }}</p>
     }
     @if (error()) {
       <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{{ error() }}</p>
@@ -68,39 +69,39 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
       @for (t of sorted(); track t.id) {
         <li>
           <article
-            class="rounded-2xl border bg-white p-5 transition hover:border-[#323A89]/40 hover:shadow-sm"
+            class="rounded-2xl border bg-white p-5"
             [class]="t.priority === 'HIGH' && t.status !== 'CLOSED' ? 'border-red-200 border-s-4 border-s-red-500' : 'border-[#e5e7eb]'"
           >
             <div class="flex flex-wrap items-center gap-2 text-xs">
               <span class="rounded-md px-2.5 py-0.5 font-bold" [class]="priorityBadge(t.priority).tone">أولوية {{ priorityBadge(t.priority).label }}</span>
-              <span class="rounded-md bg-[#f4f6fb] px-2.5 py-0.5 font-semibold text-[#0b0e1d]">{{ departmentLabel(t.department) }}</span>
+              <span class="rounded-md bg-[#f4f6fb] px-2.5 py-0.5 font-semibold text-[#23224E]">{{ departmentLabel(t.department) }}</span>
               <span class="rounded-md px-2.5 py-0.5 font-semibold" [class]="TICKET_STATUS[t.status].tone">{{ TICKET_STATUS[t.status].label }}</span>
               @if (t.memberId) {
-                <span class="rounded-md bg-[#012f18]/8 px-2 py-0.5 font-semibold text-[#012f18]">عضو مسجّل</span>
+                <span class="rounded-md bg-[#1E7A4D]/8 px-2 py-0.5 font-semibold text-[#1E7A4D]">عضو مسجّل</span>
               } @else {
                 <span class="rounded-md bg-[#f4f6fb] px-2 py-0.5 font-semibold text-[#666666]">زائر</span>
               }
               <span class="ms-auto font-mono text-[#666666]" dir="ltr">#{{ t.id }}</span>
             </div>
-            <h2 class="mt-3 text-base font-extrabold text-[#0b0e1d]">{{ t.summaryAr ?? t.questionRedacted }}</h2>
+            <h2 class="mt-3 text-base font-extrabold text-[#23224E]">{{ t.summaryAr ?? t.questionRedacted }}</h2>
             <p class="mt-1 line-clamp-2 text-sm text-[#666666]">{{ t.questionRedacted }}</p>
             <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#f0f2f7] pt-3.5">
               <p class="text-xs text-[#666666]">
                 {{ dateTime(t.createdAt) }} · {{ intentLabel(t.intent) }}
-                @if (t.membershipNumber) { · عضوية <span class="font-mono font-semibold text-[#0b0e1d]" dir="ltr">{{ t.membershipNumber }}</span> }
-                @if (t.requesterName) { · مقدم الطلب: <span class="font-semibold text-[#0b0e1d]">{{ t.requesterName }}</span> }
+                @if (t.membershipNumber) { · عضوية <span class="font-mono font-semibold text-[#23224E]" dir="ltr">{{ t.membershipNumber }}</span> }
+                @if (t.requesterName) { · مقدم الطلب: <span class="font-semibold text-[#23224E]">{{ t.requesterName }}</span> }
                 @if (t.requesterEmail) { · <span dir="ltr">{{ t.requesterEmail }}</span> }
-                @if (assigneeName(t.assignedTo); as owner) { · المسؤول: <span class="font-semibold text-[#0b0e1d]">{{ owner }}</span> }
-                @if (t.staffNote) { · <span class="font-semibold text-[#323A89]">ملاحظة داخلية</span> }
+                @if (assigneeName(t.assignedTo); as owner) { · المسؤول: <span class="font-semibold text-[#23224E]">{{ owner }}</span> }
+                @if (t.staffNote) { · <span class="font-semibold text-[#3D3D96]">ملاحظة داخلية</span> }
               </p>
               <div class="flex flex-wrap gap-2">
                 @if (t.status === 'OPEN') {
                   <button type="button" (click)="quick(t, 'IN_PROGRESS')" [disabled]="isBusy(t.id)" class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50">بدء المعالجة</button>
                 }
                 @if (t.status !== 'CLOSED' && !t.memberId) {
-                  <button type="button" (click)="quick(t, 'CLOSED')" [disabled]="isBusy(t.id)" class="rounded-xl border border-[#012f18]/20 bg-[#012f18]/5 px-3 py-1.5 text-xs font-bold text-[#012f18] transition hover:bg-[#012f18] hover:text-white disabled:opacity-50">إغلاق</button>
+                  <button type="button" (click)="quick(t, 'CLOSED')" [disabled]="isBusy(t.id)" class="rounded-xl border border-[#1E7A4D]/20 bg-[#1E7A4D]/5 px-3 py-1.5 text-xs font-bold text-[#1E7A4D] transition hover:bg-[#1E7A4D] hover:text-white disabled:opacity-50">إغلاق</button>
                 }
-                <button type="button" (click)="open(t)" [disabled]="isBusy(t.id)" class="rounded-xl bg-[#0b0e1d] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#323A89] disabled:opacity-50">التفاصيل والمحادثة</button>
+                <button type="button" (click)="open(t)" [disabled]="isBusy(t.id)" class="rounded-xl bg-[#23224E] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#3D3D96] disabled:opacity-50">التفاصيل والمحادثة</button>
               </div>
             </div>
           </article>
@@ -120,46 +121,43 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2 text-xs">
                 <span class="rounded-md px-2 py-0.5 font-bold" [class]="TICKET_STATUS[t.status].tone">{{ TICKET_STATUS[t.status].label }}</span>
-                <span class="rounded-md bg-white px-2 py-0.5 font-semibold text-[#0b0e1d] ring-1 ring-[#e5e7eb]">{{ departmentLabel(t.department) }}</span>
+                <span class="rounded-md bg-white px-2 py-0.5 font-semibold text-[#23224E] ring-1 ring-[#e5e7eb]">{{ departmentLabel(t.department) }}</span>
                 <span class="font-mono text-[#666666]" dir="ltr">#{{ t.id }}</span>
               </div>
-              <h1 id="ticket-detail-title" class="mt-2 text-lg font-extrabold text-[#0b0e1d]">{{ t.summaryAr ?? 'تذكرة دعم' }}</h1>
+              <h1 id="ticket-detail-title" class="mt-2 text-lg font-extrabold text-[#23224E]">{{ t.summaryAr ?? 'تذكرة دعم' }}</h1>
             </div>
-            <button type="button" (click)="detailDialog.close()" class="rounded-xl px-2.5 py-1.5 text-[#666666] transition hover:bg-white hover:text-[#0b0e1d]" aria-label="إغلاق">✕</button>
+            <button type="button" (click)="detailDialog.close()" class="rounded-xl px-2.5 py-1.5 text-[#666666] transition hover:bg-white hover:text-[#23224E]" aria-label="إغلاق">✕</button>
           </div>
 
           <div class="flex-1 space-y-5 overflow-y-auto p-6">
             <!-- Metadata -->
             <dl class="grid grid-cols-2 gap-3 rounded-xl border border-[#e5e7eb] bg-[#f8f9fa]/60 p-4 text-sm sm:grid-cols-4">
-              <div><dt class="text-xs text-[#666666]">الأولوية</dt><dd class="mt-0.5 font-bold text-[#0b0e1d]">{{ priorityBadge(t.priority).label }}</dd></div>
-              <div><dt class="text-xs text-[#666666]">النوع</dt><dd class="mt-0.5 font-bold text-[#0b0e1d]">{{ intentLabel(t.intent) }}</dd></div>
-              <div><dt class="text-xs text-[#666666]">رقم العضوية</dt><dd class="mt-0.5 font-mono font-bold text-[#0b0e1d]" dir="ltr">{{ t.membershipNumber ?? '—' }}</dd></div>
-              <div><dt class="text-xs text-[#666666]">أُنشئت</dt><dd class="mt-0.5 text-xs font-semibold text-[#0b0e1d]">{{ dateTime(t.createdAt) }}</dd></div>
+              <div><dt class="text-xs text-[#666666]">الأولوية</dt><dd class="mt-0.5 font-bold text-[#23224E]">{{ priorityBadge(t.priority).label }}</dd></div>
+              <div><dt class="text-xs text-[#666666]">النوع</dt><dd class="mt-0.5 font-bold text-[#23224E]">{{ intentLabel(t.intent) }}</dd></div>
+              <div><dt class="text-xs text-[#666666]">رقم العضوية</dt><dd class="mt-0.5 font-mono font-bold text-[#23224E]" dir="ltr">{{ t.membershipNumber ?? '—' }}</dd></div>
+              <div><dt class="text-xs text-[#666666]">أُنشئت</dt><dd class="mt-0.5 text-xs font-semibold text-[#23224E]">{{ dateTime(t.createdAt) }}</dd></div>
               @if (t.requesterName) {
-                <div class="col-span-2"><dt class="text-xs text-[#666666]">الاسم المدخل للدعم</dt><dd class="mt-0.5 font-bold text-[#0b0e1d]">{{ t.requesterName }}</dd></div>
+                <div class="col-span-2"><dt class="text-xs text-[#666666]">الاسم المدخل للدعم</dt><dd class="mt-0.5 font-bold text-[#23224E]">{{ t.requesterName }}</dd></div>
               }
               @if (t.requesterEmail) {
-                <div class="col-span-2"><dt class="text-xs text-[#666666]">البريد الإلكتروني للتواصل</dt><dd class="mt-0.5 font-mono text-xs font-semibold text-[#0b0e1d]" dir="ltr">{{ t.requesterEmail }}</dd></div>
+                <div class="col-span-2"><dt class="text-xs text-[#666666]">البريد الإلكتروني للتواصل</dt><dd class="mt-0.5 font-mono text-xs font-semibold text-[#23224E]" dir="ltr">{{ t.requesterEmail }}</dd></div>
               }
             </dl>
 
             <!-- Conversation thread -->
             <section aria-label="محادثة التذكرة" class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70">
               <div class="flex items-center justify-between border-b border-[#e5e7eb] px-4 py-3">
-                <h2 class="text-sm font-extrabold text-[#0b0e1d]">المحادثة مع صاحب الطلب</h2>
+                <h2 class="text-sm font-extrabold text-[#23224E]">المحادثة مع صاحب الطلب</h2>
                 <span class="text-xs text-[#666666]">{{ num(messages().length) }} رد</span>
               </div>
 
               <div class="max-h-64 space-y-3 overflow-y-auto p-4" [attr.aria-busy]="loadingMessages()">
                 <article class="rounded-xl border border-[#e5e7eb] bg-white p-3.5">
                   <div class="flex items-center justify-between gap-2 text-xs text-[#666666]">
-                    <span class="font-bold text-[#0b0e1d]">سؤال صاحب الطلب (منقّح)</span>
+                    <span class="font-bold text-[#23224E]">سؤال صاحب الطلب</span>
                     <span>{{ dateTime(t.createdAt) }}</span>
                   </div>
-                  <p class="mt-1.5 whitespace-pre-line text-sm text-[#0b0e1d]">{{ t.questionRedacted }}</p>
-                  <p class="mt-2 text-[11px] text-[#666666]">
-                    الرموز مثل [PHONE] و[EMAIL] و[NATIONAL_ID] و[IBAN] تعني حجب بيانات شخصية تلقائياً قبل الحفظ.
-                  </p>
+                  <p class="mt-1.5 whitespace-pre-line text-sm text-[#23224E]">{{ t.questionRedacted }}</p>
                 </article>
 
                 @if (messagesError()) {
@@ -175,12 +173,12 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
                   <article
                     class="max-w-[90%] rounded-xl p-3.5 text-sm"
                     [class]="m.senderType === 'STAFF'
-                      ? 'me-auto border border-[#323A89]/20 bg-[#323A89] text-white'
-                      : 'ms-auto border border-[#e5e7eb] bg-white text-[#0b0e1d]'"
+                      ? 'me-auto border border-[#3D3D96]/20 bg-[#3D3D96] text-white'
+                      : 'ms-auto border border-[#e5e7eb] bg-white text-[#23224E]'"
                   >
                     <div class="flex items-center justify-between gap-3 text-xs"
                          [class]="m.senderType === 'STAFF' ? 'text-white/75' : 'text-[#666666]'">
-                      <span class="font-bold" [class]="m.senderType === 'STAFF' ? 'text-white' : 'text-[#012f18]'">
+                      <span class="font-bold" [class]="m.senderType === 'STAFF' ? 'text-white' : 'text-[#1E7A4D]'">
                         {{ m.senderType === 'STAFF' ? m.senderNameAr + ' (الدعم)' : m.senderNameAr + ' (العضو)' }}
                       </span>
                       <span>{{ dateTime(m.createdAt) }}</span>
@@ -192,7 +190,7 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
 
               @if (t.status !== 'CLOSED') {
                 <div class="border-t border-[#e5e7eb] bg-white p-4 rounded-b-2xl">
-                  <label for="staff-reply" class="block text-xs font-bold text-[#0b0e1d]">إرسال رد لصاحب التذكرة</label>
+                  <label for="staff-reply" class="block text-xs font-bold text-[#23224E]">إرسال رد لصاحب التذكرة</label>
                   <textarea
                     id="staff-reply"
                     rows="2"
@@ -213,7 +211,7 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
                       type="button"
                       (click)="sendReply(t)"
                       [disabled]="sendingReply() || isBusy(t.id) || !replyDraft().trim()"
-                      class="rounded-xl bg-[#323A89] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#252c6d] disabled:opacity-50"
+                      class="rounded-xl bg-[#3D3D96] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#32327D] disabled:opacity-50"
                     >
                       {{ sendingReply() ? 'جارٍ الإرسال…' : t.memberId ? 'إرسال الرد وانتظار العضو' : 'إرسال الرد' }}
                     </button>
@@ -226,14 +224,14 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
 
             <!-- Triage form (status, assignee, internal note) -->
             <form (submit)="save($event, t)" class="space-y-4 rounded-2xl border border-[#e5e7eb] bg-white p-4">
-              <h2 class="text-sm font-extrabold text-[#0b0e1d]">إدارة التذكرة والملاحظات الداخلية</h2>
+              <h2 class="text-sm font-extrabold text-[#23224E]">إدارة التذكرة والملاحظات الداخلية</h2>
 
               <fieldset>
                 <legend class="text-xs font-bold text-[#666666]">حالة التذكرة</legend>
                 <div class="mt-2 flex flex-wrap gap-4">
                   @for (s of statuses; track s) {
-                    <label class="flex items-center gap-2 text-sm font-medium text-[#0b0e1d]">
-                      <input type="radio" name="status" [value]="s" [checked]="t.status === s" class="h-4 w-4 accent-[#323A89]" />
+                    <label class="flex items-center gap-2 text-sm font-medium text-[#23224E]">
+                      <input type="radio" name="status" [value]="s" [checked]="t.status === s" class="h-4 w-4 accent-[#3D3D96]" />
                       {{ TICKET_STATUS[s].label }}
                     </label>
                   }
@@ -247,8 +245,8 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
                 <legend class="text-xs font-bold text-[#666666]">أولوية التذكرة</legend>
                 <div class="mt-2 flex flex-wrap gap-4">
                   @for (p of priorities; track p) {
-                    <label class="flex items-center gap-2 text-sm font-medium text-[#0b0e1d]">
-                      <input type="radio" name="priority" [value]="p" [checked]="(t.priority ?? 'NORMAL') === p" class="h-4 w-4 accent-[#323A89]" />
+                    <label class="flex items-center gap-2 text-sm font-medium text-[#23224E]">
+                      <input type="radio" name="priority" [value]="p" [checked]="(t.priority ?? 'NORMAL') === p" class="h-4 w-4 accent-[#3D3D96]" />
                       {{ TICKET_PRIORITY[p].label }}
                     </label>
                   }
@@ -283,8 +281,8 @@ const rank = (t: TicketRow) => PRIORITY_ORDER[t.priority ?? 'NORMAL'] ?? 1;
                 <p role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{{ dialogError() }}</p>
               }
               <div class="flex justify-end gap-2 pt-2">
-                <button type="button" (click)="detailDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#0b0e1d] hover:bg-[#f4f6fb]">إلغاء</button>
-                <button type="submit" [disabled]="saving() || isBusy(t.id)" class="rounded-xl bg-[#0b0e1d] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#323A89] disabled:opacity-60">{{ saving() ? 'جارٍ الحفظ…' : 'حفظ التغييرات' }}</button>
+                <button type="button" (click)="detailDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#23224E] hover:bg-[#f4f6fb]">إلغاء</button>
+                <button type="submit" [disabled]="saving() || isBusy(t.id)" class="rounded-xl bg-[#23224E] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#3D3D96] disabled:opacity-60">{{ saving() ? 'جارٍ الحفظ…' : 'حفظ التغييرات' }}</button>
               </div>
             </form>
           </div>
@@ -299,11 +297,11 @@ export class AdminTicketsComponent implements OnInit {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('detailDialog');
 
   protected readonly statusOptions: { value: TicketStatus | null; label: string }[] = [
+    { value: null, label: 'الكل' },
     { value: 'OPEN', label: 'مفتوحة' },
     { value: 'IN_PROGRESS', label: 'قيد المعالجة' },
     { value: 'WAITING_FOR_MEMBER', label: 'بانتظار رد العضو' },
     { value: 'CLOSED', label: 'مغلقة' },
-    { value: null, label: 'الكل' },
   ];
   protected readonly departmentOptions: { value: Department | null; label: string }[] = [
     { value: null, label: 'كل الأقسام' },
@@ -320,7 +318,7 @@ export class AdminTicketsComponent implements OnInit {
 
   protected readonly tickets = signal<TicketRow[]>([]);
   protected readonly staff = signal<StaffMember[]>([]);
-  protected readonly status = signal<TicketStatus | null>('OPEN');
+  protected readonly status = signal<TicketStatus | null>(null);
   protected readonly department = signal<Department | null>(null);
   protected readonly priority = signal<TicketPriority | null>(null);
   protected readonly active = signal<TicketRow | null>(null);
@@ -347,7 +345,10 @@ export class AdminTicketsComponent implements OnInit {
 
   protected readonly sorted = computed(() =>
     [...this.tickets()].sort(
-      (a, b) => rank(a) - rank(b) || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      (a, b) =>
+        closedRank(a) - closedRank(b) ||
+        rank(a) - rank(b) ||
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
     ),
   );
 
@@ -365,8 +366,13 @@ export class AdminTicketsComponent implements OnInit {
   private assigneeDirty = false;
 
   ngOnInit(): void {
-    const dept = this.route.snapshot.queryParamMap.get('department') as Department | null;
+    const params = this.route.snapshot.queryParamMap;
+    const dept = params.get('department') as Department | null;
     if (dept && dept in DEPARTMENT) this.department.set(dept);
+    const priority = params.get('priority') as TicketPriority | null;
+    if (priority && priority in TICKET_PRIORITY) this.priority.set(priority);
+    const status = params.get('status') as TicketStatus | null;
+    if (status && this.statuses.includes(status)) this.status.set(status);
     void this.loadStaff();
     void this.load();
   }

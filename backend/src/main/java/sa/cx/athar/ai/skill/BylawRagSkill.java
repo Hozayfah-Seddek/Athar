@@ -10,9 +10,7 @@ import sa.cx.athar.ai.config.ModelClientProperties;
 import sa.cx.athar.ai.dto.ChatResponseDTO;
 import sa.cx.athar.ai.dto.IntentClassificationDTO;
 import sa.cx.athar.ai.guardrails.ConfidenceEvaluator;
-import sa.cx.athar.ai.guardrails.HandoffTicketService;
 import sa.cx.athar.ai.rag.SemanticSearchService;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -44,7 +42,6 @@ public class BylawRagSkill implements Skill {
 
     private final SemanticSearchService search;
     private final ConfidenceEvaluator confidence;
-    private final HandoffTicketService handoff;
     private final ModelClientProperties props;
 
     @Override

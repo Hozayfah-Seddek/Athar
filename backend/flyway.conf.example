@@ -1,0 +1,6 @@
+# Copy to backend/flyway.conf (gitignored) for standalone `mvn flyway:migrate` / `mvn flyway:repair`.
+# Replace flyway.url, flyway.user, and flyway.password with your local PostgreSQL credentials.
+flyway.url=jdbc:postgresql://localhost:5432/athar
+flyway.user=athar
+flyway.password=athar
+flyway.locations=filesystem:src/main/resources/db/migration

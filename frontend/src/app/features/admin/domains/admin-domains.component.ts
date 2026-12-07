@@ -8,13 +8,13 @@ import { AdminApiService, errorMessage } from '../admin-api.service';
   standalone: true,
   template: `
     <header class="border-b border-[#f0f2f7] pb-5">
-      <p class="text-xs font-bold text-[#323A89]">المحتوى والتصنيفات (Q8)</p>
-      <h1 class="mt-1 text-2xl font-extrabold text-[#0b0e1d] sm:text-3xl">المجالات والتصنيفات</h1>
-      <p class="mt-1 text-sm text-[#666666]">إدارة مجالات تجربة العميل المعتمدة التي تظهر في دليل الأعضاء وملف العضو دون برمجة.</p>
+      <p class="text-xs font-bold text-[#3D3D96]">دليل الأعضاء</p>
+      <h1 class="mt-1 text-2xl font-extrabold text-[#23224E] sm:text-3xl">تخصصات الأعضاء</h1>
+      <p class="mt-1 text-sm text-[#666666]">إدارة تخصصات تجربة العميل المعتمدة التي يختارها الأعضاء في ملفاتهم وتُستخدم للتصفية في دليل الأعضاء.</p>
     </header>
 
     @if (notice()) {
-      <p role="status" class="mt-4 rounded-xl border border-[#323A89]/20 bg-[#323A89]/8 px-4 py-3 text-sm font-semibold text-[#323A89]">{{ notice() }}</p>
+      <p role="status" class="mt-4 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/8 px-4 py-3 text-sm font-semibold text-[#3D3D96]">{{ notice() }}</p>
     }
     @if (error()) {
       <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{{ error() }}</p>
@@ -22,19 +22,19 @@ import { AdminApiService, errorMessage } from '../admin-api.service';
 
     <form (submit)="create($event)" class="mt-5 grid gap-3 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/80 p-4 sm:grid-cols-4">
       <div>
-        <label for="dom-name-ar" class="block text-xs font-bold text-[#0b0e1d]">المجال بالعربية *</label>
+        <label for="dom-name-ar" class="block text-xs font-bold text-[#23224E]">المجال بالعربية *</label>
         <input id="dom-name-ar" name="nameAr" required maxlength="120" placeholder="مثال: تصميم الخدمات" class="mt-1 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm" />
       </div>
       <div>
-        <label for="dom-name-en" class="block text-xs font-bold text-[#0b0e1d]">المجال بالإنجليزية</label>
+        <label for="dom-name-en" class="block text-xs font-bold text-[#23224E]">المجال بالإنجليزية</label>
         <input id="dom-name-en" name="nameEn" maxlength="120" dir="ltr" placeholder="Service Design" class="mt-1 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm" />
       </div>
       <div>
-        <label for="dom-cat" class="block text-xs font-bold text-[#0b0e1d]">التصنيف</label>
+        <label for="dom-cat" class="block text-xs font-bold text-[#23224E]">التصنيف</label>
         <input id="dom-cat" name="category" maxlength="80" value="تجربة العميل" class="mt-1 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm" />
       </div>
       <div class="flex items-end">
-        <button type="submit" [disabled]="saving() || loading()" class="w-full rounded-xl bg-[#0b0e1d] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#323A89] disabled:opacity-50">
+        <button type="submit" [disabled]="saving() || loading()" class="w-full rounded-xl bg-[#23224E] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#3D3D96] disabled:opacity-50">
           + إضافة مجال
         </button>
       </div>
@@ -44,7 +44,7 @@ import { AdminApiService, errorMessage } from '../admin-api.service';
       @for (d of domains(); track d.id) {
         <li class="flex items-center justify-between gap-3 rounded-2xl border border-[#e5e7eb] bg-white p-4">
           <div>
-            <p class="font-bold text-[#0b0e1d]">{{ d.nameAr }}</p>
+            <p class="font-bold text-[#23224E]">{{ d.nameAr }}</p>
             <p class="mt-0.5 text-xs text-[#666666]">
               {{ d.category }}
               @if (d.nameEn) {

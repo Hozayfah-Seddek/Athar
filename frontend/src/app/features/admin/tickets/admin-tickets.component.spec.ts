@@ -68,7 +68,7 @@ describe('AdminTicketsComponent', () => {
     }
 
     httpMock
-      .expectOne('/api/admin/tickets?status=OPEN')
+      .expectOne('/api/admin/tickets')
       .flush(opts.tickets ?? [ASSIGNED_TICKET]);
     await fixture.whenStable();
     fixture.detectChanges();

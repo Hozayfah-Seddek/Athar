@@ -18,6 +18,8 @@ public interface SupportTicketRepository extends JpaRepository<SupportTicket, UU
 
     long countByStatus(SupportTicket.Status status);
 
+    long countByStatusIn(Collection<SupportTicket.Status> statuses);
+
     long countByStatusInAndPriority(Collection<SupportTicket.Status> statuses, SupportTicket.Priority priority);
 
     List<SupportTicket> findByStatusOrderByCreatedAtDesc(SupportTicket.Status status);

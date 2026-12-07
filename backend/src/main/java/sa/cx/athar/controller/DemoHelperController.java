@@ -265,8 +265,8 @@ public class DemoHelperController {
             SupportTicket t1 = new SupportTicket();
             t1.setDepartment(SupportTicket.Department.FINANCE);
             t1.setIntent("INFORMATIONAL");
-            t1.setSummaryAr("آلية استرداد فرق الرسوم عند الترقية");
-            t1.setQuestionRedacted("استفسار عن آلية استرداد الرسوم عند الترقية من منتسب إلى سفير [PHONE]");
+            t1.setSummaryAr("احتساب فرق الرسوم عند الترقية لعضوية السفير");
+            t1.setQuestionRedacted("السلام عليكم، أنا حالياً مشترك في عضوية المنتسب وأرغب بالترقية إلى عضوية السفير. هل أدفع الفرق فقط أم الرسوم كاملة، وهل يمكن استرداد المتبقي من اشتراكي الحالي؟");
             t1.setStatus(SupportTicket.Status.OPEN);
             t1.setPriority(SupportTicket.Priority.HIGH);
             supportTickets.save(t1);
@@ -274,11 +274,24 @@ public class DemoHelperController {
             SupportTicket t2 = new SupportTicket();
             t2.setDepartment(SupportTicket.Department.MEMBERSHIP);
             t2.setIntent("INFORMATIONAL");
-            t2.setSummaryAr("متطلبات عضوية الشركات في فئة الداعم");
-            t2.setQuestionRedacted("ما هي متطلبات تسجيل شركة في فئة الداعم؟");
+            t2.setSummaryAr("متطلبات تسجيل المنشآت في الفئة الذهبية");
+            t2.setQuestionRedacted("مساء الخير، نود تسجيل شركتنا في فئة المنشآت الذهبية. ما هي المستندات المطلوبة، وكم تستغرق مراجعة الطلب بعد السداد؟");
             t2.setStatus(SupportTicket.Status.IN_PROGRESS);
             t2.setAssignedTo(staff.getId());
             supportTickets.save(t2);
+
+            SupportTicket t3 = new SupportTicket();
+            t3.setDepartment(SupportTicket.Department.EVENTS);
+            t3.setIntent("INFORMATIONAL");
+            t3.setSummaryAr("تحديث شهادة حضور ملتقى تجربة العميل");
+            t3.setQuestionRedacted("السلام عليكم، حضرت ملتقى تجربة العميل السنوي بالرياض وسجّلت الحضور عبر رمز QR، متى تصدر شهادة الحضور وتُضاف نقاط الفعالية إلى لوحة العضو؟");
+            t3.setStatus(SupportTicket.Status.OPEN);
+            t3.setPriority(SupportTicket.Priority.NORMAL);
+            t3.setMemberId(sara.getId());
+            t3.setMembershipNumber(sara.getMembershipNumber());
+            t3.setRequesterName(sara.getFullNameAr());
+            t3.setRequesterEmail(sara.getEmail());
+            supportTickets.save(t3);
         }
     }
 

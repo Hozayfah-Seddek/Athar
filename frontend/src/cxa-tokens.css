@@ -1,0 +1,88 @@
+:root{
+  /* ── Color ── palette derived from the logo indigo; amber family is the one deliberate non-logo accent ── */
+  --cxa-indigo:#3D3D96;      /* primary, logo-derived */
+  --cxa-ink:#23224E;         /* dark support / authority */
+  --cxa-mist:#EDEDF7;        /* light support surface */
+  --cxa-paper:#FAF8F5;       /* primary background */
+  --cxa-cloud:#F1EFEA;       /* secondary surface */
+  --cxa-surface:#F3F1EC;     /* section surface */
+  --cxa-canvas:#EDEBE6;      /* page canvas */
+  --cxa-line:#E4E1DB;        /* hairline borders */
+  --cxa-ink-text:#1B1A20;    /* body text        16.3:1 on paper */
+  --cxa-slate:#63616E;       /* secondary text    5.7:1 on paper */
+  --cxa-lavender:#C7C7E4;    /* secondary on dark 9.0:1 on ink */
+  --cxa-amber:#9A6A1E;       /* CTA FILLS only — use with --cxa-white text (4.71:1) */
+  --cxa-amber-text:#7A5214;  /* small amber TEXT on light 6.5:1 */
+  --cxa-gold:#E7D9BE;        /* warm accent/text on dark 10.7:1 on ink */
+  --cxa-white:#FFFFFF;       /* required text on amber fills */
+  --cxa-alert:#B23B3B;       /* semantic error/misuse 5.5:1 on paper */
+
+  /* ── Interaction states (derived from the primary) ── */
+  --cxa-indigo-hover:#32327D;   /* -8% lightness  */
+  --cxa-indigo-press:#282863;   /* -15% lightness */
+  --cxa-indigo-soft:#DEDEF2;    /* selected / active background */
+  --cxa-amber-hover:#815717;
+  --cxa-disabled-surface:#EDEBE6;
+  --cxa-disabled-text:#8E8C97;  /* WCAG-exempt (disabled) — never for enabled text */
+
+  /* ── Surface hierarchy (far → near) ── */
+  --cxa-surface-canvas:#EDEBE6;
+  --cxa-surface-base:#FAF8F5;
+  --cxa-surface-raised:#F3F1EC;
+  --cxa-surface-overlay:#FFFFFF;
+  --cxa-scrim:rgba(35,34,78,.64);
+
+  /* ── Borders ── */
+  --cxa-line-strong:#CFCBC3;
+  --cxa-line-focus:#3D3D96;
+  --cxa-focus-ring:0 0 0 3px rgba(61,61,150,.15);
+
+  /* ── Semantic / feedback ── */
+  --cxa-success:#1E7A4D;      --cxa-success-soft:#E4F0E9;   --cxa-success-text:#155E3B;
+  --cxa-warning:#9A6A1E;      --cxa-warning-soft:#F6EEDE;   --cxa-warning-text:#7A5214;
+  --cxa-error:#B23B3B;        --cxa-error-soft:#F7E8E8;     --cxa-error-text:#8F2E2E;
+  --cxa-info:#3D3D96;         --cxa-info-soft:#EDEDF7;      --cxa-info-text:#282863;
+
+  /* ── Dark mode (ready, not yet shipped) ── */
+  --cxa-dark-canvas:#14142B; --cxa-dark-surface:#1C1B3C; --cxa-dark-elevated:#23224E;
+  --cxa-dark-line:#2E2D5C; --cxa-dark-text:#F1F0F7; --cxa-dark-primary:#9A9AD6;
+
+  /* ── Elevation ── */
+  --cxa-e1:0 1px 2px rgba(35,34,78,.06);
+  --cxa-e2:0 4px 12px rgba(35,34,78,.08);
+  --cxa-e3:0 12px 32px rgba(35,34,78,.12);
+  --cxa-e4:0 24px 64px rgba(35,34,78,.18);
+
+  /* ── Opacity ── */
+  --cxa-op-4:.04; --cxa-op-8:.08; --cxa-op-16:.16; --cxa-op-40:.4; --cxa-op-64:.64;
+
+  /* ── Motion ── */
+  --cxa-dur-instant:100ms; --cxa-dur-fast:160ms; --cxa-dur-base:220ms;
+  --cxa-dur-slow:320ms; --cxa-dur-page:400ms;
+  --cxa-ease:cubic-bezier(.2,.8,.2,1);
+  --cxa-ease-enter:cubic-bezier(0,0,.2,1);
+  --cxa-ease-exit:cubic-bezier(.4,0,1,1);
+
+  /* ── Control sizing ── */
+  --cxa-control-sm:40px; --cxa-control-md:48px; --cxa-control-lg:56px; --cxa-touch-min:44px;
+
+  /* ── Type ── */
+  --cxa-font-ar:'Azer','IBM Plex Sans',sans-serif;
+  --cxa-font-latin:'IBM Plex Sans',sans-serif;
+  --cxa-font-mono:'IBM Plex Mono',monospace;
+  --cxa-fs-display:68px; --cxa-fs-h1:44px; --cxa-fs-h2:32px; --cxa-fs-h3:24px;
+  --cxa-fs-h4:20px; --cxa-fs-h5:18px; --cxa-fs-h6:16px;
+  --cxa-fs-lead:20px; --cxa-fs-body:17px; --cxa-fs-caption:14px; --cxa-fs-overline:13px;
+  --cxa-lh-tight:1.15; --cxa-lh-snug:1.4; --cxa-lh-body:1.85;
+
+  /* ── Spacing (8px base) ── */
+  --cxa-space-1:8px; --cxa-space-2:16px; --cxa-space-3:24px; --cxa-space-4:32px;
+  --cxa-space-6:48px; --cxa-space-8:64px; --cxa-space-12:96px;
+
+  /* ── Radius ── */
+  --cxa-radius-xs:4px; --cxa-radius-sm:8px; --cxa-radius-md:14px; --cxa-radius-lg:20px; --cxa-radius-pill:100px;
+
+  /* ── Grid ── */
+  --cxa-max-width:1200px; --cxa-max-width-wide:1440px; --cxa-grid-cols:12; --cxa-grid-gutter:24px;
+  --cxa-bp-sm:640px; --cxa-bp-md:1024px; --cxa-bp-lg:1200px; --cxa-bp-xl:1440px;
+}

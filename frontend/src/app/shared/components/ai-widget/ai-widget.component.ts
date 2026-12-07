@@ -146,7 +146,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
           type="button"
           aria-label="إغلاق نافذة المساعد"
           (click)="close()"
-          class="ai-backdrop fixed inset-0 z-40 bg-[#0b0e1d]/55 backdrop-blur-xs"
+          class="ai-backdrop fixed inset-0 z-40 bg-[#23224E]/55 backdrop-blur-xs"
           [class.ai-closing]="closing()"
         ></button>
       }
@@ -166,7 +166,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
           <header class="flex items-center justify-between gap-3 border-b border-white/10 bg-[#161e30] px-4 py-3.5">
             <div class="flex items-center gap-3">
               <span
-                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#2e3bff] text-white shadow-md"
+                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#3D3D96] text-white shadow-md"
                 aria-hidden="true"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -222,7 +222,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
               >
                 <span
                   class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-xs font-bold shadow"
-                  [class]="msg.sender === 'assistant' ? 'bg-[#2e3bff] text-white' : 'bg-white/15 text-white'"
+                  [class]="msg.sender === 'assistant' ? 'bg-[#3D3D96] text-white' : 'bg-white/15 text-white'"
                   aria-hidden="true"
                 >
                   @if (msg.sender === 'assistant') {
@@ -240,7 +240,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
                   class="max-w-[85%] px-4 py-3 text-[13.5px] leading-relaxed shadow-sm"
                   [class]="
                     msg.sender === 'user'
-                      ? 'rounded-2xl rounded-ee-xs border border-[#2e3bff]/50 bg-[#2e3bff]/30 text-white'
+                      ? 'rounded-2xl rounded-ee-xs border border-[#3D3D96]/50 bg-[#3D3D96]/30 text-white'
                       : 'rounded-2xl rounded-es-xs border border-white/10 bg-white/[0.08] text-slate-100'
                   "
                 >
@@ -319,7 +319,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
                       <button
                         type="button"
                         (click)="confirmRedirect(msg)"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-[#2e3bff] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-[#3D3D96] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110"
                       >
                         <span>نعم، انتقل الآن</span>
                         <span aria-hidden="true">←</span>
@@ -342,7 +342,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
                           type="button"
                           (click)="confirmEscalation(msg)"
                           [disabled]="loading()"
-                          class="inline-flex items-center gap-1.5 rounded-lg bg-[#2e3bff] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50"
+                          class="inline-flex items-center gap-1.5 rounded-lg bg-[#3D3D96] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50"
                         >
                           نعم، افتح تذكرة دعم
                         </button>
@@ -416,7 +416,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
                       <button
                         type="submit"
                         [disabled]="loading()"
-                        class="rounded-lg bg-[#2e3bff] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                        class="rounded-lg bg-[#3D3D96] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
                       >
                         إرسال للدعم
                       </button>
@@ -428,7 +428,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
 
             @if (loading()) {
               <div class="flex items-end gap-2.5">
-                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#2e3bff] text-white" aria-hidden="true">
+                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#3D3D96] text-white" aria-hidden="true">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="3" y="11" width="18" height="10" rx="2" />
                     <circle cx="12" cy="5" r="2" />
@@ -449,7 +449,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
                   <button
                     type="button"
                     (click)="useChip(chip.prompt)"
-                    class="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[#2e3bff] hover:bg-[#2e3bff]/25 hover:text-white"
+                    class="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[#3D3D96] hover:bg-[#3D3D96]/25 hover:text-white"
                   >
                     {{ chip.label }}
                   </button>
@@ -477,7 +477,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
                 type="submit"
                 [disabled]="loading() || !draft.trim()"
                 aria-label="إرسال الرسالة"
-                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2e3bff] text-white shadow-md transition hover:scale-105 hover:brightness-110 disabled:scale-95 disabled:opacity-40"
+                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#3D3D96] text-white shadow-md transition hover:scale-105 hover:brightness-110 disabled:scale-95 disabled:opacity-40"
               >
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
@@ -504,7 +504,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
               <circle cx="12" cy="5" r="2" />
               <path d="M12 7v4M8 16h.01M16 16h.01" />
             </svg>
-            <span class="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border border-[#2e3bff] bg-emerald-400"></span>
+            <span class="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border border-[#3D3D96] bg-emerald-400"></span>
           </span>
           <span>مساعد أثر الذكي</span>
         </button>

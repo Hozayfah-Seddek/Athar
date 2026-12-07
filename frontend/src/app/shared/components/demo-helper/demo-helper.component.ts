@@ -268,15 +268,15 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
           </button>
         } @else {
           <div
-            class="flex max-h-[calc(100dvh-7.5rem)] w-[23.5rem] max-w-full flex-col overflow-hidden rounded-2xl border border-[#0b0e1d]/15 bg-white text-[#0b0e1d] shadow-2xl"
+            class="flex max-h-[calc(100dvh-7.5rem)] w-[23.5rem] max-w-full flex-col overflow-hidden rounded-2xl border border-[#23224E]/15 bg-white text-[#23224E] shadow-2xl"
           >
             <!-- Draggable Top Bar (Qistas Boarding Helper style, non-blocking) -->
             <div
               (mousedown)="onDragStart($event)"
-              class="flex cursor-move items-center justify-between gap-2 bg-[#0b0e1d] px-4 py-3 text-white select-none"
+              class="flex cursor-move items-center justify-between gap-2 bg-[#23224E] px-4 py-3 text-white select-none"
             >
               <div class="flex items-center gap-2">
-                <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#2e3bff] text-xs font-extrabold">
+                <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#3D3D96] text-xs font-extrabold">
                   ⚡
                 </span>
                 <div>
@@ -298,7 +298,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
             <div class="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 text-xs">
               <!-- 1. Instant Persona Switcher (No login screen needed) -->
               <div>
-                <label for="demo-persona-select" class="mb-1 block font-bold text-[#0b0e1d]">
+                <label for="demo-persona-select" class="mb-1 block font-bold text-[#23224E]">
                   الحساب النشط (تبديل فوري بدون تسجيل دخول)
                 </label>
                 <div class="select-wrapper">
@@ -307,7 +307,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                   [ngModel]="selectedPersona()"
                   (ngModelChange)="onPersonaChange($event)"
                   [disabled]="demo.busy()"
-                  class="min-h-10 w-full rounded-xl border border-gray-300 bg-[#f8f9fa] px-3 py-2 text-xs font-semibold text-[#0b0e1d]"
+                  class="min-h-10 w-full rounded-xl border border-gray-300 bg-[#f8f9fa] px-3 py-2 text-xs font-semibold text-[#23224E]"
                 >
                   <option value="GUEST">زائر عام (بدون تسجيل دخول)</option>
                   <option value="ACTIVE_MEMBER">سارة العتيبي — عضو سفير نشط (ACTIVE)</option>
@@ -322,7 +322,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
 
               <!-- 2. Guided Scenario Picker -->
               <div>
-                <label for="demo-scenario-select" class="mb-1 block font-bold text-[#0b0e1d]">
+                <label for="demo-scenario-select" class="mb-1 block font-bold text-[#23224E]">
                   اختر سيناريو الاختبار (ينقلك تلقائياً للصفحة)
                 </label>
                 <div class="select-wrapper">
@@ -331,7 +331,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                   [ngModel]="selectedScenarioId()"
                   (ngModelChange)="onScenarioChange($event)"
                   [disabled]="demo.busy()"
-                  class="min-h-10 w-full rounded-xl border border-[#323A89]/30 bg-white px-3 py-2 text-xs font-semibold text-[#0b0e1d]"
+                  class="min-h-10 w-full rounded-xl border border-[#3D3D96]/30 bg-white px-3 py-2 text-xs font-semibold text-[#23224E]"
                 >
                   @for (s of scenarios; track s.id) {
                     <option [value]="s.id">{{ s.label }}</option>
@@ -350,7 +350,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                   (click)="openQuestionTests()"
                   [attr.aria-expanded]="questionTestsOpen()"
                   aria-controls="ai-question-tests"
-                  class="flex w-full items-center justify-between rounded-xl border border-[#323A89]/20 bg-[#323A89]/5 px-3 py-2.5 text-start font-bold text-[#323A89] hover:bg-[#323A89]/10"
+                  class="flex w-full items-center justify-between rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 px-3 py-2.5 text-start font-bold text-[#3D3D96] hover:bg-[#3D3D96]/10"
                 >
                   <span>اختبار الأسئلة</span>
                   <span aria-hidden="true">↗</span>
@@ -360,8 +360,8 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
               <!-- 3. Contextual Scenario Quick-Tools -->
               @switch (selectedScenarioId()) {
                 @case ('REGISTER') {
-                  <div class="space-y-2 rounded-xl border border-[#323A89]/20 bg-[#323A89]/5 p-3">
-                    <label for="demo-reg-preset" class="block font-bold text-[#323A89]">
+                  <div class="space-y-2 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 p-3">
+                    <label for="demo-reg-preset" class="block font-bold text-[#3D3D96]">
                       نوع نموذج التسجيل التجريبي
                     </label>
                     <div class="select-wrapper">
@@ -380,27 +380,27 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                     <button
                       type="button"
                       (click)="fillRegistration()"
-                      class="w-full rounded-lg bg-[#323A89] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#252c6d]"
+                      class="w-full rounded-lg bg-[#3D3D96] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#32327D]"
                     >
                       تعبئة النموذج تلقائياً ببيانات صالحة
                     </button>
                   </div>
                 }
                 @case ('CHECKIN') {
-                  <div class="rounded-xl border border-[#012f18]/20 bg-[#012f18]/5 p-3">
+                  <div class="rounded-xl border border-[#1E7A4D]/20 bg-[#1E7A4D]/5 p-3">
                     <button
                       type="button"
                       [disabled]="demo.busy()"
                       (click)="triggerLiveCheckIn()"
-                      class="w-full rounded-lg bg-[#012f18] px-3 py-2.5 text-xs font-bold text-white transition hover:opacity-95 disabled:opacity-50"
+                      class="w-full rounded-lg bg-[#1E7A4D] px-3 py-2.5 text-xs font-bold text-white transition hover:opacity-95 disabled:opacity-50"
                     >
                       محاكاة مسح QR الفعالية وتسجيل +50 نقطة
                     </button>
                   </div>
                 }
                 @case ('AI_ASSISTANT') {
-                  <div class="space-y-2 rounded-xl border border-[#323A89]/20 bg-[#323A89]/5 p-3">
-                    <label for="demo-ai-prompt" class="block font-bold text-[#323A89]">
+                  <div class="space-y-2 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 p-3">
+                    <label for="demo-ai-prompt" class="block font-bold text-[#3D3D96]">
                       رسالة اختبار جاهزة للمساعد الذكي
                     </label>
                     <div class="select-wrapper">
@@ -419,7 +419,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                     <button
                       type="button"
                       (click)="sendAiTestPrompt()"
-                      class="w-full rounded-lg bg-[#323A89] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#252c6d]"
+                      class="w-full rounded-lg bg-[#3D3D96] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#32327D]"
                     >
                       فتح المساعد وإرسال السؤال
                     </button>
@@ -437,7 +437,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                     <button
                       type="button"
                       (click)="go('/directory/me')"
-                      class="flex-1 rounded-lg bg-[#323A89] px-2.5 py-2 text-xs font-bold text-white hover:bg-[#252c6d]"
+                      class="flex-1 rounded-lg bg-[#3D3D96] px-2.5 py-2 text-xs font-bold text-white hover:bg-[#32327D]"
                     >
                       إعدادات خصوصية ملفي
                     </button>
@@ -455,7 +455,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                     <button
                       type="button"
                       (click)="go('/admin/tickets')"
-                      class="flex-1 rounded-lg bg-[#323A89] px-2.5 py-2 text-xs font-bold text-white hover:bg-[#252c6d]"
+                      class="flex-1 rounded-lg bg-[#3D3D96] px-2.5 py-2 text-xs font-bold text-white hover:bg-[#32327D]"
                     >
                       تذاكر الدعم المقنّعة
                     </button>
@@ -469,12 +469,12 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                   type="button"
                   [disabled]="demo.busy()"
                   (click)="resetSeedData()"
-                  class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#0b0e1d] transition hover:bg-gray-50 disabled:opacity-50"
+                  class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#23224E] transition hover:bg-gray-50 disabled:opacity-50"
                 >
                   {{ demo.busy() ? 'جارٍ التنفيذ…' : 'تهيئة / إعادة ضبط البيانات' }}
                 </button>
                 @if (toast()) {
-                  <span role="status" class="truncate text-[11px] font-semibold text-[#012f18]">
+                  <span role="status" class="truncate text-[11px] font-semibold text-[#1E7A4D]">
                     {{ toast() }}
                   </span>
                 }
@@ -499,7 +499,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
             aria-modal="true"
             aria-labelledby="ai-question-tests-title"
             tabindex="-1"
-            class="relative z-[1] flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-[#0b0e1d] shadow-2xl"
+            class="relative z-[1] flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-[#23224E] shadow-2xl"
           >
             <header class="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 p-4">
               <div>
@@ -550,7 +550,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                             (click)="copyAiQuestion(test)"
                             [attr.aria-label]="'نسخ السؤال: ' + test.label"
                             title="نسخ السؤال"
-                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#323A89]"
+                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#3D3D96]"
                           >
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                               <rect x="8" y="8" width="13" height="13" rx="2" />

@@ -1,6 +1,8 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { AfterViewInit, Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { parseBenefits } from '../../public/tier-comparison/tier-benefits';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { sar, TIER_AUDIENCE, TIER_STATUS, TIER_VISIBILITY } from '../admin-format';
 import { AccountType, AdminTier, TierStatus, TierVisibility } from '../admin.models';
@@ -15,13 +17,17 @@ interface CreateTierPrefill {
   fromAi: boolean;
 }
 
+function formText(value: FormDataEntryValue | null, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
 /** SAR typed by staff -> integer halalas sent to the API (never float money on the wire). */
 function toHalalas(value: FormDataEntryValue | null): number {
-  return Math.round(Number(String(value ?? '0').replace(',', '.')) * 100);
+  return Math.round(Number(formText(value, '0').replace(',', '.')) * 100);
 }
 
 function toMonths(value: FormDataEntryValue | null): number {
-  const n = Math.round(Number(String(value ?? '12')));
+  const n = Math.round(Number(formText(value, '12')));
   return Number.isFinite(n) && n >= 1 ? Math.min(120, n) : 12;
 }
 
@@ -29,63 +35,169 @@ function toMonths(value: FormDataEntryValue | null): number {
 @Component({
   selector: 'athar-admin-tiers',
   standalone: true,
+  imports: [NgTemplateOutlet],
   template: `
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-[#f0f2f7] pb-5">
       <div>
-        <p class="text-xs font-bold text-[#323A89]">باقات ورسوم العضوية</p>
-        <h1 class="mt-1 text-2xl font-extrabold text-[#0b0e1d] sm:text-3xl">فئات العضوية</h1>
+        <p class="text-xs font-bold text-[#3D3D96]">باقات ورسوم العضوية</p>
+        <h1 class="mt-1 text-2xl font-extrabold text-[#23224E] sm:text-3xl">فئات العضوية</h1>
         <p class="mt-1 text-sm text-[#666666]">تظهر الفئة في صفحة الأسعار العامة فقط إذا كانت «منشورة» و«عامة».</p>
       </div>
-      <button type="button" (click)="openCreate()" class="rounded-xl bg-[#0b0e1d] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#323A89]">+ فئة جديدة</button>
+      <button type="button" (click)="openCreate()" class="rounded-xl bg-[#23224E] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#3D3D96]">+ فئة جديدة</button>
     </header>
 
     @if (notice()) {
-      <p role="status" class="mt-4 rounded-xl border border-[#323A89]/20 bg-[#323A89]/8 px-4 py-3 text-sm font-semibold text-[#323A89]">{{ notice() }}</p>
+      <p role="status" class="mt-4 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/8 px-4 py-3 text-sm font-semibold text-[#3D3D96]">{{ notice() }}</p>
     }
     @if (error()) {
       <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{{ error() }}</p>
     }
 
-    <ul class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      @for (t of tiers(); track t.id) {
-        <li>
-          <article class="flex h-full flex-col rounded-2xl border bg-white p-5 transition hover:shadow-sm" [class]="isLive(t) ? 'border-[#323A89]/35 ring-1 ring-[#323A89]/10' : 'border-[#e5e7eb]'">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <h2 class="text-lg font-extrabold text-[#0b0e1d]">{{ t.nameAr }}</h2>
-                <p class="mt-0.5 text-xs text-[#666666]"><span dir="ltr">{{ t.nameEn }}</span> · <span class="font-mono" dir="ltr">{{ t.code }}</span> · {{ TIER_AUDIENCE[t.audience] }}</p>
-              </div>
-              <span class="rounded-md px-2.5 py-0.5 text-xs font-bold" [class]="TIER_STATUS[t.status].tone">{{ TIER_STATUS[t.status].label }}</span>
-            </div>
-            <p class="mt-4 flex items-center gap-1.5 text-2xl font-extrabold text-[#0b0e1d] tabular-nums">
-              @if (t.annualFeeHalalas === 0) {
-                <span>مجانية</span>
-              } @else {
-                <span dir="ltr">{{ sar(t.annualFeeHalalas) }}</span>
-                <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="h-5 w-auto" />
-                <span class="text-sm font-medium text-[#666666]">لكل {{ t.durationMonths ?? 12 }} شهراً</span>
-              }
-            </p>
-            <p class="mt-3 flex-1 text-sm leading-relaxed text-[#666666]">{{ t.benefitsAr || 'لم تُضف مزايا بعد.' }}</p>
-            <div class="mt-4 flex items-center justify-between gap-3 border-t border-[#f0f2f7] pt-4">
-              <span class="text-xs font-bold" [class]="isLive(t) ? 'text-[#012f18]' : 'text-[#666666]'">
-                {{ isLive(t) ? '● ظاهرة للعموم' : '○ ' + TIER_VISIBILITY[t.visibility] + ' — غير ظاهرة' }}
-              </span>
-              <button type="button" (click)="openEdit(t)" [disabled]="saving()" class="rounded-xl border border-[#e5e7eb] px-3.5 py-1.5 text-xs font-bold text-[#0b0e1d] transition hover:border-[#323A89]/40 hover:bg-[#f4f6fb] disabled:opacity-50">تحرير</button>
-            </div>
-          </article>
-        </li>
-      } @empty {
-        <li class="text-sm text-[#666666]">{{ loading() ? 'جارٍ التحميل…' : 'لا توجد فئات.' }}</li>
+    @if (tiers().length === 0) {
+      <p class="mt-6 text-sm text-[#666666]">{{ loading() ? 'جارٍ التحميل…' : 'لا توجد فئات.' }}</p>
+    } @else {
+      @if (individualTiers().length > 0) {
+        <section class="mt-6" aria-label="عضويات الأفراد">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-[#23224E]">عضويات الأفراد</h2>
+            <span class="rounded-full bg-[#f4f6fb] px-2.5 py-0.5 text-xs font-bold text-[#666666]">{{ individualTiers().length }} فئات</span>
+          </div>
+          <ul class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            @for (item of individualTiers(); track item.tier.id) {
+              <li>
+                <ng-container *ngTemplateOutlet="tierCard; context: { $implicit: item }" />
+              </li>
+            }
+          </ul>
+        </section>
       }
-    </ul>
+
+      @if (companyTiers().length > 0) {
+        <section class="mt-8" aria-label="عضويات الجهات والشركات">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-[#23224E]">عضويات الجهات والشركات</h2>
+            <span class="rounded-full bg-[#f4f6fb] px-2.5 py-0.5 text-xs font-bold text-[#666666]">{{ companyTiers().length }} فئات</span>
+          </div>
+          <ul class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            @for (item of companyTiers(); track item.tier.id) {
+              <li>
+                <ng-container *ngTemplateOutlet="tierCard; context: { $implicit: item }" />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <ng-template #tierCard let-item>
+        <button
+          type="button"
+          (click)="openEdit(item.tier)"
+          [disabled]="saving()"
+          class="group flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-white text-start transition hover:border-[#3D3D96]/50 hover:shadow-md disabled:opacity-50"
+          [class]="isLive(item.tier) ? 'border-[#3D3D96]/25' : 'border-[#e5e7eb]'"
+        >
+          <div class="h-1.5 w-full" [style.background]="tierAccent(item.tier.code)" aria-hidden="true"></div>
+          <div class="flex flex-1 flex-col p-5">
+            <div class="flex w-full items-start justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-lg font-extrabold text-[#23224E]">{{ item.tier.nameAr }}</h3>
+                  <span class="rounded-md bg-[#f4f6fb] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#666666]" dir="ltr">{{ item.tier.code }}</span>
+                </div>
+                <p class="mt-0.5 text-xs text-[#666666]" dir="ltr">{{ item.tier.nameEn }}</p>
+              </div>
+              <span class="shrink-0 rounded-md px-2.5 py-0.5 text-xs font-bold" [class]="tierStatus(item.tier).tone">{{ tierStatus(item.tier).label }}</span>
+            </div>
+
+            <div class="mt-4 flex items-baseline gap-1.5 border-b border-[#f0f2f7] pb-4 tabular-nums">
+              @if (item.tier.annualFeeHalalas === 0) {
+                <span class="text-2xl font-extrabold text-[#23224E]">مجانية</span>
+              } @else {
+                <span class="text-2xl font-extrabold text-[#23224E]" dir="ltr">{{ sar(item.tier.annualFeeHalalas) }}</span>
+                <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="h-4 w-auto self-center" />
+                <span class="text-xs font-medium text-[#666666]">/ {{ item.tier.durationMonths ?? 12 }} شهراً</span>
+              }
+            </div>
+
+            @if (item.benefits.length > 0) {
+              <ul class="mt-4 flex-1 space-y-2 text-xs leading-relaxed text-[#414651]">
+                @for (b of item.benefits.slice(0, 4); track $index) {
+                  <li class="flex items-start gap-2">
+                    <span class="mt-0.5 font-bold text-[#1E7A4D]" aria-hidden="true">✓</span>
+                    <span>{{ b }}</span>
+                  </li>
+                }
+                @if (item.benefits.length > 4) {
+                  <li class="text-[11px] font-semibold text-[#3D3D96]">+ {{ item.benefits.length - 4 }} مزايا أخرى</li>
+                }
+              </ul>
+            } @else {
+              <p class="mt-4 flex-1 text-xs text-[#666666]">لم تُضف مزايا بعد.</p>
+            }
+
+            <div class="mt-5 flex w-full items-center justify-between gap-3 border-t border-[#f0f2f7] pt-3.5">
+              <span class="text-xs font-bold" [class]="isLive(item.tier) ? 'text-[#1E7A4D]' : 'text-[#666666]'">
+                {{ isLive(item.tier) ? '● ظاهرة للعموم' : '○ ' + tierVisibility(item.tier) + ' — غير ظاهرة' }}
+              </span>
+              <span class="rounded-xl border border-[#e5e7eb] px-3.5 py-1.5 text-xs font-bold text-[#23224E] transition group-hover:border-[#3D3D96]/40 group-hover:bg-[#f4f6fb]">تحرير</span>
+            </div>
+          </div>
+        </button>
+      </ng-template>
+
+      @if (archivedTiers().length > 0) {
+        <details class="group mt-8 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-4">
+          <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-bold text-[#666666] select-none [&::-webkit-details-marker]:hidden">
+            <span>الفئات المؤرشفة ({{ archivedTiers().length }})</span>
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="text-[#666666] transition-transform duration-300 group-open:rotate-180"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <ul class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            @for (t of archivedTiers(); track t.id) {
+              <li>
+                <button
+                  type="button"
+                  (click)="openEdit(t)"
+                  [disabled]="saving()"
+                  class="group flex h-full w-full flex-col rounded-2xl border border-[#e5e7eb] bg-white/80 p-4 text-start opacity-85 transition hover:border-[#3D3D96]/40 hover:opacity-100 disabled:opacity-50"
+                >
+                  <div class="flex w-full items-start justify-between gap-3">
+                    <div>
+                      <h3 class="text-base font-extrabold text-[#23224E]">{{ t.nameAr }}</h3>
+                      <p class="mt-0.5 font-mono text-[11px] text-[#666666]" dir="ltr">{{ t.code }}</p>
+                    </div>
+                    <span class="rounded-md px-2 py-0.5 text-xs font-bold" [class]="TIER_STATUS[t.status].tone">{{ TIER_STATUS[t.status].label }}</span>
+                  </div>
+                  <div class="mt-3 flex w-full items-center justify-between border-t border-[#f0f2f7] pt-3 text-xs">
+                    <span class="font-bold tabular-nums text-[#23224E]" dir="ltr">{{ sar(t.annualFeeHalalas) }} ر.س</span>
+                    <span class="font-bold text-[#3D3D96] group-hover:underline">تحرير ←</span>
+                  </div>
+                </button>
+              </li>
+            }
+          </ul>
+        </details>
+      }
+    }
 
     <!-- Edit dialog -->
     <dialog #editDialog closedby="any" aria-labelledby="tier-edit-title" (close)="onEditClosed()" class="m-auto w-full max-w-2xl rounded-2xl border border-[#e5e7eb] p-0 shadow-2xl">
       @if (editing(); as t) {
         <form (submit)="save($event, t)" class="p-6">
           <div class="flex items-start justify-between gap-4">
-            <h1 id="tier-edit-title" class="text-xl font-extrabold text-[#0b0e1d]">تحرير الفئة <span class="font-mono text-base text-[#666666]" dir="ltr">{{ t.code }}</span></h1>
+            <h1 id="tier-edit-title" class="text-xl font-extrabold text-[#23224E]">تحرير الفئة <span class="font-mono text-base text-[#666666]" dir="ltr">{{ t.code }}</span></h1>
             <button type="button" (click)="editDialog.close()" class="rounded-xl px-2.5 py-1 text-[#666666] hover:bg-[#f4f6fb]" aria-label="إغلاق">✕</button>
           </div>
           <div class="mt-5 grid gap-4 sm:grid-cols-2">
@@ -165,7 +277,7 @@ function toMonths(value: FormDataEntryValue | null): number {
           </div>
           <p class="mt-1 text-sm text-slate-600">تُنشأ كمسودة خاصة، ثم تنشرها من «تحرير» بعد المراجعة.</p>
           @if (prefill.fromAi) {
-            <p class="mt-3 rounded-xl border border-[#323A89]/20 bg-[#323A89]/8 px-3.5 py-2 text-xs font-semibold text-[#323A89]">
+            <p class="mt-3 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/8 px-3.5 py-2 text-xs font-semibold text-[#3D3D96]">
               تم تعبئة الحقول من مساعد أثر — راجعها وأكمل أي حقول ناقصة ثم اضغط «إنشاء المسودة».
             </p>
           }
@@ -231,6 +343,19 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
   private readonly createDialog = viewChild.required<ElementRef<HTMLDialogElement>>('createDialog');
 
   protected readonly tiers = signal<AdminTier[]>([]);
+  protected readonly individualTiers = computed(() =>
+    this.tiers()
+      .filter((t) => t.status !== 'ARCHIVED' && t.audience !== 'COMPANY')
+      .map((tier) => ({ tier, benefits: parseBenefits(tier.benefitsAr) })),
+  );
+  protected readonly companyTiers = computed(() =>
+    this.tiers()
+      .filter((t) => t.status !== 'ARCHIVED' && t.audience === 'COMPANY')
+      .map((tier) => ({ tier, benefits: parseBenefits(tier.benefitsAr) })),
+  );
+  protected readonly archivedTiers = computed(() =>
+    this.tiers().filter((t) => t.status === 'ARCHIVED'),
+  );
   protected readonly editing = signal<AdminTier | null>(null);
   protected readonly createPrefill = signal<CreateTierPrefill | null>(null);
   protected readonly loading = signal(false);
@@ -257,7 +382,11 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
   private viewReady = false;
   private pendingEditId: string | null = null;
 
-  async ngOnInit(): Promise<void> {
+  ngOnInit(): void {
+    void this.init();
+  }
+
+  private async init(): Promise<void> {
     await this.load();
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
@@ -305,6 +434,32 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
 
   protected isLive(t: AdminTier): boolean {
     return t.status === 'PUBLISHED' && t.visibility === 'PUBLIC';
+  }
+
+  protected tierStatus(t: AdminTier): { label: string; tone: string } {
+    return TIER_STATUS[t.status];
+  }
+
+  protected tierVisibility(t: AdminTier): string {
+    return TIER_VISIBILITY[t.visibility];
+  }
+
+  protected tierAccent(code: string): string {
+    switch (code) {
+      case 'AFFILIATE':
+        return 'linear-gradient(90deg, #1f2430, #4b5563)';
+      case 'PRACTITIONER':
+      case 'STARTUP_ORG':
+        return 'linear-gradient(90deg, #1E7A4D, #10b981)';
+      case 'AMBASSADOR':
+        return 'linear-gradient(90deg, #122391, #3D3D96)';
+      case 'GOLD_ORG':
+        return 'linear-gradient(90deg, #785510, #d4af37)';
+      case 'DIAMOND_ORG':
+        return 'linear-gradient(90deg, #040d33, #3D3D96)';
+      default:
+        return 'linear-gradient(90deg, #3D3D96, #6366f1)';
+    }
   }
 
   protected openEdit(t: AdminTier): void {
@@ -357,11 +512,11 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
     this.error.set(null); // a retry replaces any error left by an earlier, closed editor
     try {
       const updated = await this.api.updateTier(t.id, {
-        nameAr: String(data.get('nameAr') ?? '').trim(),
-        nameEn: String(data.get('nameEn') ?? '').trim(),
+        nameAr: formText(data.get('nameAr')).trim(),
+        nameEn: formText(data.get('nameEn')).trim(),
         annualFeeHalalas: toHalalas(data.get('feeSar')),
         durationMonths: toMonths(data.get('durationMonths')),
-        benefitsAr: String(data.get('benefitsAr') ?? '').trim() || null,
+        benefitsAr: formText(data.get('benefitsAr')).trim() || null,
         status: data.get('status') as TierStatus,
         visibility: data.get('visibility') as TierVisibility,
         audience: data.get('audience') as AccountType,
@@ -389,9 +544,9 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
     this.error.set(null);
     try {
       const created = await this.api.createTier({
-        code: String(data.get('code') ?? '').trim().toUpperCase(),
-        nameAr: String(data.get('nameAr') ?? '').trim(),
-        nameEn: String(data.get('nameEn') ?? '').trim(),
+        code: formText(data.get('code')).trim().toUpperCase(),
+        nameAr: formText(data.get('nameAr')).trim(),
+        nameEn: formText(data.get('nameEn')).trim(),
         annualFeeHalalas: toHalalas(data.get('feeSar')),
         durationMonths: toMonths(data.get('durationMonths')),
         audience: (data.get('audience') as AccountType) || 'INDIVIDUAL',

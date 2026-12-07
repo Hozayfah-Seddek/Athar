@@ -53,7 +53,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
 
       <div class="mx-auto max-w-6xl px-4 pt-6 sm:px-6 lg:pt-8">
         @if (notice()) {
-          <p role="status" class="mb-4 rounded-xl border border-[#323A89]/20 bg-[#323A89]/8 px-4 py-3 text-sm font-semibold text-[#323A89]">
+          <p role="status" class="mb-4 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/8 px-4 py-3 text-sm font-semibold text-[#3D3D96]">
             {{ notice() }}
           </p>
         }
@@ -72,7 +72,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                 [attr.aria-selected]="filter() === tab.value"
                 (click)="setFilter(tab.value)"
                 class="rounded-lg px-4 py-2 text-sm font-bold transition"
-                [class]="filter() === tab.value ? 'bg-[#0b0e1d] text-white shadow-xs' : 'text-[#666666] hover:text-[#0b0e1d]'"
+                [class]="filter() === tab.value ? 'bg-[#23224E] text-white shadow-xs' : 'text-[#666666] hover:text-[#23224E]'"
               >
                 {{ tab.label }}
               </button>
@@ -82,7 +82,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
             <button
               type="button"
               (click)="openCreate()"
-              class="inline-flex items-center gap-1.5 rounded-xl bg-[#323A89] px-4 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-[#252c6d]"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-[#3D3D96] px-4 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-[#32327D]"
             >
               + فتح تذكرة جديدة
             </button>
@@ -90,7 +90,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
               type="button"
               (click)="loadTickets()"
               [disabled]="loading()"
-              class="inline-flex items-center gap-2 rounded-xl border border-[#e5e7eb] bg-white px-4 py-2 text-sm font-semibold text-[#0b0e1d] transition hover:bg-[#f4f6fb] disabled:opacity-50"
+              class="inline-flex items-center gap-2 rounded-xl border border-[#e5e7eb] bg-white px-4 py-2 text-sm font-semibold text-[#23224E] transition hover:bg-[#f4f6fb] disabled:opacity-50"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" [class.animate-spin]="loading()" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />
@@ -111,19 +111,19 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                     (click)="selectTicket(t)"
                     class="w-full rounded-2xl border bg-white p-4 text-start transition"
                     [class]="selectedId() === t.id
-                      ? 'border-[#323A89] ring-2 ring-[#323A89]/15 shadow-sm'
-                      : 'border-[#e5e7eb] hover:border-[#323A89]/40 shadow-xs'"
+                      ? 'border-[#3D3D96] ring-2 ring-[#3D3D96]/15 shadow-sm'
+                      : 'border-[#e5e7eb] hover:border-[#3D3D96]/40 shadow-xs'"
                   >
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                       <span class="rounded-md px-2.5 py-0.5 font-bold" [class]="TICKET_STATUS[t.status].tone">
                         {{ TICKET_STATUS[t.status].label }}
                       </span>
-                      <span class="rounded-md bg-[#f4f6fb] px-2 py-0.5 font-semibold text-[#0b0e1d]">
+                      <span class="rounded-md bg-[#f4f6fb] px-2 py-0.5 font-semibold text-[#23224E]">
                         {{ departmentLabel(t.department) }}
                       </span>
                       <span class="ms-auto font-mono text-[11px] text-[#666666]" dir="ltr">#{{ t.id.slice(0, 8) }}</span>
                     </div>
-                    <h2 class="mt-2.5 text-sm font-bold text-[#0b0e1d]">{{ t.summaryAr ?? t.questionRedacted }}</h2>
+                    <h2 class="mt-2.5 text-sm font-bold text-[#23224E]">{{ t.summaryAr ?? t.questionRedacted }}</h2>
                     <p class="mt-1 line-clamp-2 text-xs text-[#666666]">{{ t.questionRedacted }}</p>
                     <p class="mt-3 border-t border-[#f0f2f7] pt-2.5 text-[11px] text-[#666666]">
                       أُنشئت {{ dateTime(t.createdAt) }}
@@ -158,12 +158,12 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                         <span class="rounded-md px-2.5 py-0.5 font-bold" [class]="TICKET_STATUS[t.status].tone">
                           {{ TICKET_STATUS[t.status].label }}
                         </span>
-                        <span class="rounded-md bg-[#f4f6fb] px-2.5 py-0.5 font-semibold text-[#0b0e1d]">
+                        <span class="rounded-md bg-[#f4f6fb] px-2.5 py-0.5 font-semibold text-[#23224E]">
                           {{ departmentLabel(t.department) }}
                         </span>
                         <span class="text-[#666666]">{{ intentLabel(t.intent) }}</span>
                       </div>
-                      <h2 class="mt-2.5 text-lg font-extrabold text-[#0b0e1d]">{{ t.summaryAr ?? 'تذكرة دعم' }}</h2>
+                      <h2 class="mt-2.5 text-lg font-extrabold text-[#23224E]">{{ t.summaryAr ?? 'تذكرة دعم' }}</h2>
                       <p class="mt-1 font-mono text-xs text-[#666666]" dir="ltr">#{{ t.id }}</p>
                     </div>
                     @if (t.status !== 'CLOSED') {
@@ -171,7 +171,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                         type="button"
                         (click)="askClose()"
                         [disabled]="closing() || sending()"
-                        class="rounded-xl border border-[#012f18]/20 bg-[#012f18]/5 px-4 py-2 text-xs font-bold text-[#012f18] transition hover:bg-[#012f18] hover:text-white disabled:opacity-50"
+                        class="rounded-xl border border-[#1E7A4D]/20 bg-[#1E7A4D]/5 px-4 py-2 text-xs font-bold text-[#1E7A4D] transition hover:bg-[#1E7A4D] hover:text-white disabled:opacity-50"
                       >
                         إغلاق التذكرة
                       </button>
@@ -179,7 +179,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                   </div>
 
                   @if (t.status === 'WAITING_FOR_MEMBER') {
-                    <p class="mt-4 rounded-xl border border-[#2e3bff]/25 bg-[#2e3bff]/8 px-3.5 py-2.5 text-xs font-semibold text-[#252c6d]">
+                    <p class="mt-4 rounded-xl border border-[#3D3D96]/25 bg-[#3D3D96]/8 px-3.5 py-2.5 text-xs font-semibold text-[#32327D]">
                       ردّ فريق الدعم بانتظارك — يمكنك إرسال ردك بالأسفل أو إغلاق التذكرة إذا اكتمل الحل.
                     </p>
                   } @else if (t.status === 'CLOSED') {
@@ -192,12 +192,12 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                 <!-- Thread body -->
                 <div class="max-h-[460px] space-y-3 overflow-y-auto bg-[#f8f9fa]/70 p-5" [attr.aria-busy]="loadingMessages()">
                   <!-- Initial question -->
-                  <article class="rounded-2xl border border-[#323A89]/20 bg-white p-4 shadow-2xs">
+                  <article class="rounded-2xl border border-[#3D3D96]/20 bg-white p-4 shadow-2xs">
                     <div class="flex items-center justify-between gap-2 text-xs">
-                      <span class="font-bold text-[#323A89]">طلبك الأساسي</span>
+                      <span class="font-bold text-[#3D3D96]">طلبك الأساسي</span>
                       <span class="text-[#666666]">{{ dateTime(t.createdAt) }}</span>
                     </div>
-                    <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#0b0e1d]">{{ t.questionRedacted }}</p>
+                    <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#23224E]">{{ t.questionRedacted }}</p>
                   </article>
 
                   @if (messagesError()) {
@@ -213,12 +213,12 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                     <article
                       class="max-w-[90%] rounded-2xl p-4 text-sm shadow-2xs"
                       [class]="m.senderType === 'MEMBER'
-                        ? 'me-auto border border-[#323A89]/20 bg-[#323A89] text-white'
-                        : 'ms-auto border border-[#e5e7eb] bg-white text-[#0b0e1d]'"
+                        ? 'me-auto border border-[#3D3D96]/20 bg-[#3D3D96] text-white'
+                        : 'ms-auto border border-[#e5e7eb] bg-white text-[#23224E]'"
                     >
                       <div class="flex items-center justify-between gap-3 text-xs"
                            [class]="m.senderType === 'MEMBER' ? 'text-white/75' : 'text-[#666666]'">
-                        <span class="font-bold" [class]="m.senderType === 'MEMBER' ? 'text-white' : 'text-[#012f18]'">
+                        <span class="font-bold" [class]="m.senderType === 'MEMBER' ? 'text-white' : 'text-[#1E7A4D]'">
                           {{ m.senderType === 'STAFF' ? 'فريق الجمعية · ' + m.senderNameAr : 'أنت' }}
                         </span>
                         <span>{{ dateTime(m.createdAt) }}</span>
@@ -237,7 +237,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                 <!-- Reply composer -->
                 @if (t.status !== 'CLOSED') {
                   <form (submit)="sendReply($event, t)" class="border-t border-[#e5e7eb] p-4">
-                    <label for="member-reply" class="block text-xs font-bold text-[#0b0e1d]">إضافة رد</label>
+                    <label for="member-reply" class="block text-xs font-bold text-[#23224E]">إضافة رد</label>
                     <textarea
                       id="member-reply"
                       name="body"
@@ -257,7 +257,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                       <button
                         type="submit"
                         [disabled]="sending() || closing() || !replyDraft().trim()"
-                        class="rounded-xl bg-[#323A89] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#252c6d] disabled:opacity-50"
+                        class="rounded-xl bg-[#3D3D96] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#32327D] disabled:opacity-50"
                       >
                         {{ sending() ? 'جارٍ الإرسال…' : 'إرسال الرد' }}
                       </button>
@@ -267,7 +267,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
               </div>
             } @else {
               <div class="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-dashed border-[#d1d5db] bg-white p-10 text-center">
-                <p class="text-base font-bold text-[#0b0e1d]">اختر تذكرة لعرض المحادثة</p>
+                <p class="text-base font-bold text-[#23224E]">اختر تذكرة لعرض المحادثة</p>
                 <p class="mt-1 max-w-sm text-sm text-[#666666]">
                   اضغط على أي تذكرة من القائمة لمتابعة ردود فريق الجمعية أو مراجعة سجل التذاكر المغلقة.
                 </p>
@@ -281,16 +281,16 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
     <dialog #closeDialog closedby="any" aria-labelledby="close-ticket-title" class="m-auto w-full max-w-md rounded-2xl border border-[#e5e7eb] p-0 shadow-2xl">
       @if (selected(); as t) {
         <div class="p-6">
-          <h1 id="close-ticket-title" class="text-lg font-extrabold text-[#0b0e1d]">تأكيد إغلاق التذكرة</h1>
+          <h1 id="close-ticket-title" class="text-lg font-extrabold text-[#23224E]">تأكيد إغلاق التذكرة</h1>
           <p class="mt-2 text-sm text-[#666666]">
-            هل اكتمل حل طلبك «<span class="font-semibold text-[#0b0e1d]">{{ t.summaryAr ?? 'تذكرة دعم' }}</span>»؟
+            هل اكتمل حل طلبك «<span class="font-semibold text-[#23224E]">{{ t.summaryAr ?? 'تذكرة دعم' }}</span>»؟
             بعد الإغلاق لن يمكنك إرسال ردود جديدة، وستبقى المحادثة محفوظة في سجل المراجعة.
           </p>
           <div class="mt-6 flex justify-end gap-2">
-            <button type="button" autofocus (click)="closeDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#0b0e1d] hover:bg-[#f4f6fb]">
+            <button type="button" autofocus (click)="closeDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#23224E] hover:bg-[#f4f6fb]">
               إلغاء
             </button>
-            <button type="button" (click)="confirmClose(t)" [disabled]="closing()" class="rounded-xl bg-[#012f18] px-5 py-2 text-sm font-bold text-white hover:bg-[#01200d] disabled:opacity-50">
+            <button type="button" (click)="confirmClose(t)" [disabled]="closing()" class="rounded-xl bg-[#1E7A4D] px-5 py-2 text-sm font-bold text-white hover:bg-[#155E3B] disabled:opacity-50">
               {{ closing() ? 'جارٍ الإغلاق…' : 'نعم، أغلق التذكرة' }}
             </button>
           </div>
@@ -303,14 +303,14 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
         <form (submit)="createTicket($event)" class="p-6">
           <div class="flex items-start justify-between gap-4">
             <div>
-              <h1 id="new-ticket-title" class="text-lg font-extrabold text-[#0b0e1d]">فتح تذكرة دعم جديدة</h1>
+              <h1 id="new-ticket-title" class="text-lg font-extrabold text-[#23224E]">فتح تذكرة دعم جديدة</h1>
               <p class="mt-1 text-xs text-[#666666]">أرسل استفسارك أو طلبك مباشرة إلى الفريق المختص.</p>
             </div>
             <button type="button" (click)="createDialog.close()" class="rounded-xl px-2.5 py-1 text-[#666666] hover:bg-[#f4f6fb]" aria-label="إغلاق">✕</button>
           </div>
           <div class="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
-              <label for="nt-dept" class="block text-xs font-bold text-[#0b0e1d]">القسم المختص</label>
+              <label for="nt-dept" class="block text-xs font-bold text-[#23224E]">القسم المختص</label>
               <select id="nt-dept" name="department" class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 py-2 text-sm">
                 @for (d of departments; track d.value) {
                   <option [value]="d.value" [selected]="d.value === 'MEMBERSHIP'">{{ d.label }}</option>
@@ -318,7 +318,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
               </select>
             </div>
             <div>
-              <label for="nt-cat" class="block text-xs font-bold text-[#0b0e1d]">نوع الطلب</label>
+              <label for="nt-cat" class="block text-xs font-bold text-[#23224E]">نوع الطلب</label>
               <select id="nt-cat" name="category" class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 py-2 text-sm">
                 @for (c of categories; track c.value) {
                   <option [value]="c.value" [selected]="c.value === 'INQUIRY'">{{ c.label }}</option>
@@ -326,7 +326,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
               </select>
             </div>
             <div class="sm:col-span-2">
-              <label for="nt-subject" class="block text-xs font-bold text-[#0b0e1d]">عنوان مختصر (اختياري)</label>
+              <label for="nt-subject" class="block text-xs font-bold text-[#23224E]">عنوان مختصر (اختياري)</label>
               <input
                 id="nt-subject"
                 name="subject"
@@ -337,7 +337,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
               />
             </div>
             <div class="sm:col-span-2">
-              <label for="nt-message" class="block text-xs font-bold text-[#0b0e1d]">تفاصيل الطلب</label>
+              <label for="nt-message" class="block text-xs font-bold text-[#23224E]">تفاصيل الطلب</label>
               <textarea
                 id="nt-message"
                 name="message"
@@ -354,8 +354,8 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
             <p role="alert" class="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{{ createError() }}</p>
           }
           <div class="mt-6 flex justify-end gap-2">
-            <button type="button" (click)="createDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#0b0e1d] hover:bg-[#f4f6fb]">إلغاء</button>
-            <button type="submit" [disabled]="creating()" class="rounded-xl bg-[#323A89] px-5 py-2 text-sm font-bold text-white hover:bg-[#252c6d] disabled:opacity-50">
+            <button type="button" (click)="createDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#23224E] hover:bg-[#f4f6fb]">إلغاء</button>
+            <button type="submit" [disabled]="creating()" class="rounded-xl bg-[#3D3D96] px-5 py-2 text-sm font-bold text-white hover:bg-[#32327D] disabled:opacity-50">
               {{ creating() ? 'جارٍ الفتح…' : 'فتح التذكرة' }}
             </button>
           </div>

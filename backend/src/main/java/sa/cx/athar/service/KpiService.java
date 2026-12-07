@@ -1,6 +1,6 @@
 package sa.cx.athar.service;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -18,6 +18,7 @@ import sa.cx.athar.repository.CESEvaluationRepository;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
@@ -29,8 +30,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * started before an eviction from storing a snapshot that is already out of date.
  */
 @Service
-@RequiredArgsConstructor
 public class KpiService {
+
+    private static final Duration CACHE_TTL = Duration.ofSeconds(60);
 
     private record CachedSnapshot(long generation, KpiSnapshotDTO dto) {}
 
@@ -39,11 +41,33 @@ public class KpiService {
     private final SupportTicketRepository tickets;
     private final ActivityRepository activities;
     private final ActivityAttendanceRepository attendance;
+    private final Clock clock;
     private final AtomicReference<CachedSnapshot> cache = new AtomicReference<>(new CachedSnapshot(0, null));
+
+    @Autowired
+    public KpiService(MemberRepository members, CESEvaluationRepository ces,
+                      SupportTicketRepository tickets, ActivityRepository activities,
+                      ActivityAttendanceRepository attendance) {
+        this(members, ces, tickets, activities, attendance, Clock.systemUTC());
+    }
+
+    KpiService(MemberRepository members, CESEvaluationRepository ces,
+               SupportTicketRepository tickets, ActivityRepository activities,
+               ActivityAttendanceRepository attendance, Clock clock) {
+        this.members = members;
+        this.ces = ces;
+        this.tickets = tickets;
+        this.activities = activities;
+        this.attendance = attendance;
+        this.clock = clock;
+    }
 
     public KpiSnapshotDTO current() {
         CachedSnapshot c = cache.get();
-        return c.dto() != null ? c.dto() : refresh();
+        if (c.dto() != null && c.dto().computedAt().plus(CACHE_TTL).isAfter(clock.instant())) {
+            return c.dto();
+        }
+        return refresh();
     }
 
     public void evict() {
@@ -59,7 +83,7 @@ public class KpiService {
     @Transactional(readOnly = true)
     public KpiSnapshotDTO refresh() {
         long gen = cache.get().generation();
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         Instant since = now.minus(Duration.ofDays(30));
         var unresolved = EnumSet.of(
                 SupportTicket.Status.OPEN,
@@ -72,7 +96,7 @@ public class KpiService {
                 members.countByStatus(Member.Status.EXPIRED),
                 ces.averageScoreSince(since),
                 ces.countByCreatedAtAfter(since),
-                tickets.countByStatus(SupportTicket.Status.OPEN),
+                tickets.countByStatusIn(unresolved),
                 now,
                 members.countByStatus(Member.Status.SUSPENDED),
                 members.sumAnnualFeeHalalasByStatus(Member.Status.ACTIVE),

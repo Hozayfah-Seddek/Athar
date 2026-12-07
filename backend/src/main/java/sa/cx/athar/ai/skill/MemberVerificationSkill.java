@@ -9,14 +9,12 @@ import sa.cx.athar.ai.dto.IntentClassificationDTO;
 import sa.cx.athar.ai.intent.IntentClassifier;
 import sa.cx.athar.ai.tools.MemberVerificationTool;
 import sa.cx.athar.model.Member;
-import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.Payment;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.PaymentRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -35,6 +33,7 @@ import java.util.regex.Matcher;
 public class MemberVerificationSkill implements Skill {
 
     public static final String AGENT_ROLE = "MEMBERSHIP_AGENT";
+    private static final String MEMBER_TICKETS_PATH = "/member/tickets";
 
     private final MemberVerificationTool verification;
     private final MemberRepository members;
@@ -81,30 +80,42 @@ public class MemberVerificationSkill implements Skill {
         boolean isArabic = SkillDispatcher.isArabicText(c.redactedText());
         Matcher m = IntentClassifier.MEMBERSHIP_NUMBER.matcher(c.redactedText());
         if (m.find()) {
-            MemberVerificationTool.Verification v = verification.verifyMembership(m.group());
-            String text = v.found()
-                    ? "العضوية %s: الفئة %s، الحالة %s، سارية حتى %s.".formatted(
-                            v.membershipNumber(),
-                            v.tierNameAr(),
-                            v.status(),
-                            v.validUntil() == null ? "—" : v.validUntil())
-                    : "لا توجد عضوية بالرقم %s.".formatted(v.membershipNumber());
-            return new ChatResponseDTO(text, List.of(), c.intent().name(), c.department().name(),
-                    null, false, null, null, false, false, AGENT_ROLE);
+            return buildVerificationResponse(verification.verifyMembership(m.group()), c);
         }
 
-        if (auth != null && auth.isAuthenticated() && members != null) {
-            Optional<Member> found = members.findByEmailIgnoreCase(auth.getName());
-            if (found.isPresent()) {
-                return buildMemberInsight(found.get(), c, isArabic);
-            }
+        Optional<Member> member = resolveAuthenticatedMember(auth);
+        if (member.isPresent()) {
+            return buildMemberInsight(member.get(), c, isArabic);
         }
 
+        return buildUnauthenticatedFallback(c, auth, isArabic);
+    }
+
+    private ChatResponseDTO buildVerificationResponse(MemberVerificationTool.Verification v, IntentClassificationDTO c) {
+        String validUntil = v.validUntil() == null ? "—" : v.validUntil().toString();
+        String text = v.found()
+                ? "العضوية %s: الفئة %s، الحالة %s، سارية حتى %s.".formatted(
+                        v.membershipNumber(), v.tierNameAr(), v.status(), validUntil)
+                : "لا توجد عضوية بالرقم %s.".formatted(v.membershipNumber());
+        return new ChatResponseDTO(text, List.of(), c.intent().name(), c.department().name(),
+                null, false, null, null, false, false, AGENT_ROLE);
+    }
+
+    private Optional<Member> resolveAuthenticatedMember(Authentication auth) {
+        if (auth == null || !auth.isAuthenticated() || members == null) {
+            return Optional.empty();
+        }
+        return members.findByEmailIgnoreCase(auth.getName());
+    }
+
+    private ChatResponseDTO buildUnauthenticatedFallback(IntentClassificationDTO c, Authentication auth, boolean isArabic) {
         String msg = isArabic
                 ? "يرجى إرسال رقم العضوية بالصيغة ATH-######## للتحقق من الشهادة، أو تسجيل الدخول للاستعلام عن حالة عضويتك أو الترقية أو موعد الترحيب."
                 : "Please provide a membership number (ATH-########) to verify a certificate, or sign in to view your membership status, upgrade options, or welcome post schedule.";
-        String redirectPath = (auth == null || !auth.isAuthenticated()) ? "/login" : null;
-        String redirectLabel = redirectPath != null ? (isArabic ? "تسجيل الدخول" : "Login") : null;
+        boolean needsLogin = auth == null || !auth.isAuthenticated();
+        String redirectPath = needsLogin ? "/login" : null;
+        String loginLabel = isArabic ? "تسجيل الدخول" : "Login";
+        String redirectLabel = needsLogin ? loginLabel : null;
         return new ChatResponseDTO(msg, List.of(), c.intent().name(), c.department().name(),
                 null, false, redirectPath, redirectLabel, false, false, AGENT_ROLE);
     }
@@ -119,52 +130,10 @@ public class MemberVerificationSkill implements Skill {
                 ? "حالة عضويتك (%s — فئة %s): %s.".formatted(m.getMembershipNumber(), m.getTier().getNameAr(), statusAr(m.getStatus()))
                 : "Your membership (%s — %s): %s.".formatted(m.getMembershipNumber(), m.getTier().getNameEn(), m.getStatus().name()));
 
-        if (m.getExpiresAt() != null) {
-            Instant now = Instant.now();
-            if (m.getExpiresAt().isBefore(now)) {
-                long daysExpired = ChronoUnit.DAYS.between(m.getExpiresAt(), now);
-                sb.append(isArabic ? " انتهت الصلاحية منذ %d يوماً — يمكنك التجديد فوراً من لوحة العضو.".formatted(daysExpired)
-                        : " Expired %d days ago — renew in Member Dashboard.".formatted(daysExpired));
-            } else {
-                long daysLeft = ChronoUnit.DAYS.between(now, m.getExpiresAt());
-                if (daysLeft <= 30) {
-                    sb.append(isArabic ? " تذكير بالتجديد: متبقي %d يوماً على انتهاء العضوية.".formatted(daysLeft)
-                            : " Renewal reminder: %d days remaining.".formatted(daysLeft));
-                }
-            }
-        }
-
-        if (m.getWelcomePostStatus() == Member.WelcomePostStatus.SCHEDULED) {
-            String sched = m.getWelcomePostScheduledFor() != null
-                    ? m.getWelcomePostScheduledFor().toString()
-                    : (isArabic ? "الجدول الأسبوعي القادم" : "the upcoming weekly schedule");
-            sb.append(isArabic
-                    ? "\n• ترحيب السفير: مجدول للنشر بتاريخ %s على قنوات الجمعية.".formatted(sched)
-                    : "\n• Ambassador welcome post: scheduled for %s.".formatted(sched));
-        } else if (m.getWelcomePostStatus() == Member.WelcomePostStatus.PUBLISHED) {
-            sb.append(isArabic ? "\n• ترحيب السفير: تم النشر عبر منصات الجمعية." : "\n• Ambassador welcome post: published.");
-        }
-
-        if (payments != null) {
-            payments.findFirstByMemberIdAndPaymentMethodAndStatusOrderByCreatedAtDesc(
-                    m.getId(), Payment.PaymentMethod.BANK_TRANSFER, Payment.Status.INITIATED)
-                    .ifPresent(p -> sb.append(isArabic
-                            ? "\n• التحويل البنكي المرجعي (%s) قيد المراجعة والتحقق من الفريق المالي.".formatted(p.getBankTransferReference())
-                            : "\n• Bank transfer (%s) is pending financial verification.".formatted(p.getBankTransferReference())));
-        }
-
-        if ((lower.contains("ترق") || lower.contains("أرقي") || lower.contains("ارقي") || lower.contains("سفير")
-                || lower.contains("upgrade") || lower.contains("فرق"))
-                && "AFFILIATE".equalsIgnoreCase(m.getTier().getCode())
-                && m.getStatus() == Member.Status.ACTIVE
-                && tiers != null) {
-            tiers.findByCode("AMBASSADOR").ifPresent(amb -> {
-                int diffSar = Math.max(0, (amb.getAnnualFeeHalalas() - m.getTier().getAnnualFeeHalalas()) / 100);
-                sb.append(isArabic
-                        ? "\n• الترقية الذاتية إلى سفير: فرق الرسوم %d ريال سعودي (يتطلب رابط LinkedIn) ويمكنك تنفيذها مباشرة من لوحة العضو.".formatted(diffSar)
-                        : "\n• Self-service upgrade to Ambassador: %d SAR difference (LinkedIn URL required) in Member Dashboard.".formatted(diffSar));
-            });
-        }
+        appendExpiryNotice(sb, m, isArabic);
+        appendWelcomePostNotice(sb, m, isArabic);
+        appendPendingBankTransfer(sb, m, isArabic);
+        appendUpgradeQuote(sb, m, lower, isArabic);
 
         return new ChatResponseDTO(
                 sb.toString(),
@@ -181,14 +150,81 @@ public class MemberVerificationSkill implements Skill {
         );
     }
 
+    private void appendExpiryNotice(StringBuilder sb, Member m, boolean isArabic) {
+        if (m.getExpiresAt() == null) {
+            return;
+        }
+        Instant now = Instant.now();
+        if (m.getExpiresAt().isBefore(now)) {
+            long daysExpired = ChronoUnit.DAYS.between(m.getExpiresAt(), now);
+            sb.append(isArabic
+                    ? " انتهت الصلاحية منذ %d يوماً — يمكنك التجديد فوراً من لوحة العضو.".formatted(daysExpired)
+                    : " Expired %d days ago — renew in Member Dashboard.".formatted(daysExpired));
+            return;
+        }
+        long daysLeft = ChronoUnit.DAYS.between(now, m.getExpiresAt());
+        if (daysLeft <= 30) {
+            sb.append(isArabic
+                    ? " تذكير بالتجديد: متبقي %d يوماً على انتهاء العضوية.".formatted(daysLeft)
+                    : " Renewal reminder: %d days remaining.".formatted(daysLeft));
+        }
+    }
+
+    private void appendWelcomePostNotice(StringBuilder sb, Member m, boolean isArabic) {
+        if (m.getWelcomePostStatus() == Member.WelcomePostStatus.SCHEDULED) {
+            String defaultSchedule = isArabic ? "الجدول الأسبوعي القادم" : "the upcoming weekly schedule";
+            String sched = m.getWelcomePostScheduledFor() != null
+                    ? m.getWelcomePostScheduledFor().toString()
+                    : defaultSchedule;
+            sb.append(isArabic
+                    ? "%n• ترحيب السفير: مجدول للنشر بتاريخ %s على قنوات الجمعية.".formatted(sched)
+                    : "%n• Ambassador welcome post: scheduled for %s.".formatted(sched));
+        } else if (m.getWelcomePostStatus() == Member.WelcomePostStatus.PUBLISHED) {
+            sb.append(isArabic
+                    ? "%n• ترحيب السفير: تم النشر عبر منصات الجمعية.".formatted()
+                    : "%n• Ambassador welcome post: published.".formatted());
+        }
+    }
+
+    private void appendPendingBankTransfer(StringBuilder sb, Member m, boolean isArabic) {
+        if (payments == null) {
+            return;
+        }
+        payments.findFirstByMemberIdAndPaymentMethodAndStatusOrderByCreatedAtDesc(
+                m.getId(), Payment.PaymentMethod.BANK_TRANSFER, Payment.Status.INITIATED)
+                .ifPresent(p -> sb.append(isArabic
+                        ? "%n• التحويل البنكي المرجعي (%s) قيد المراجعة والتحقق من الفريق المالي.".formatted(p.getBankTransferReference())
+                        : "%n• Bank transfer (%s) is pending financial verification.".formatted(p.getBankTransferReference())));
+    }
+
+    private void appendUpgradeQuote(StringBuilder sb, Member m, String lower, boolean isArabic) {
+        if (!isUpgradeQuery(lower)
+                || !"AFFILIATE".equalsIgnoreCase(m.getTier().getCode())
+                || m.getStatus() != Member.Status.ACTIVE
+                || tiers == null) {
+            return;
+        }
+        tiers.findByCode("AMBASSADOR").ifPresent(amb -> {
+            int diffSar = Math.max(0, (amb.getAnnualFeeHalalas() - m.getTier().getAnnualFeeHalalas()) / 100);
+            sb.append(isArabic
+                    ? "%n• الترقية الذاتية إلى سفير: فرق الرسوم %d ريال سعودي (يتطلب رابط LinkedIn) ويمكنك تنفيذها مباشرة من لوحة العضو.".formatted(diffSar)
+                    : "%n• Self-service upgrade to Ambassador: %d SAR difference (LinkedIn URL required) in Member Dashboard.".formatted(diffSar));
+        });
+    }
+
+    private static boolean isUpgradeQuery(String lower) {
+        return lower.contains("ترق") || lower.contains("أرقي") || lower.contains("ارقي")
+                || lower.contains("سفير") || lower.contains("upgrade") || lower.contains("فرق");
+    }
+
     private ChatResponseDTO buildMemberTicketsSummary(Member m, IntentClassificationDTO c, boolean isArabic) {
         List<SupportTicket> list = tickets.findByMemberIdOrderByCreatedAtDesc(m.getId());
         if (list.isEmpty()) {
             String msg = isArabic
                     ? "لا توجد لديك تذاكر دعم حالياً. يمكنك فتح تذكرة جديدة من صفحة التذاكر أو عبر إخباري بالمشكلة."
                     : "You currently have no support tickets. You can open one from your tickets page or tell me your issue.";
-            return new ChatResponseDTO(msg, List.of("/member/tickets"), c.intent().name(), c.department().name(),
-                    null, false, "/member/tickets", isArabic ? "تذاكر الدعم الخاصة بي" : "My Support Tickets",
+            return new ChatResponseDTO(msg, List.of(MEMBER_TICKETS_PATH), c.intent().name(), c.department().name(),
+                    null, false, MEMBER_TICKETS_PATH, isArabic ? "تذاكر الدعم الخاصة بي" : "My Support Tickets",
                     false, false, AGENT_ROLE);
         }
         long openCount = list.stream().filter(t -> t.getStatus() != SupportTicket.Status.CLOSED).count();
@@ -201,16 +237,16 @@ public class MemberVerificationSkill implements Skill {
             String shortId = t.getId() != null ? t.getId().toString().substring(0, 8) : "—";
             String status = isArabic ? ticketStatusAr(t.getStatus()) : t.getStatus().name();
             String title = t.getSummaryAr() != null ? t.getSummaryAr() : t.getQuestionRedacted();
-            sb.append("\n• #").append(shortId).append(" (").append(status).append("): ").append(title);
+            sb.append(System.lineSeparator()).append("• #").append(shortId).append(" (").append(status).append("): ").append(title);
         });
         return new ChatResponseDTO(
                 sb.toString(),
-                List.of("/member/tickets"),
+                List.of(MEMBER_TICKETS_PATH),
                 c.intent().name(),
                 c.department().name(),
                 null,
                 false,
-                "/member/tickets",
+                MEMBER_TICKETS_PATH,
                 isArabic ? "تذاكر الدعم الخاصة بي" : "My Support Tickets",
                 false,
                 false,

@@ -1,4 +1,4 @@
-export type TierCode = 'AFFILIATE' | 'AMBASSADOR' | 'STARTUP_ORG' | 'GOLD_ORG' | 'DIAMOND_ORG' | 'SUPPORTER' | string;
+export type TierCode = 'AFFILIATE' | 'PRACTITIONER' | 'AMBASSADOR' | 'STARTUP_ORG' | 'GOLD_ORG' | 'DIAMOND_ORG' | 'SUPPORTER' | string;
 export type TierStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type TierVisibility = 'PUBLIC' | 'PRIVATE';
 export type AccountType = 'INDIVIDUAL' | 'COMPANY';

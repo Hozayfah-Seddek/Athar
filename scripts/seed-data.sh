@@ -217,22 +217,70 @@ FROM (VALUES
 ) AS v(touchpoint, score, comment)
 WHERE NOT EXISTS (SELECT 1 FROM ces_evaluation c WHERE c.comment = v.comment);
 
--- 8. Support tickets across all four departments (idempotent check by question_redacted)
-INSERT INTO support_ticket (department, intent, question_redacted, status)
-SELECT v.department, 'INFORMATIONAL', v.question_redacted, 'OPEN'
+-- 8. Support tickets across all four departments (rewrite exact legacy seed fixtures, then idempotent insert by summary_ar)
+UPDATE support_ticket
+SET summary_ar = 'احتساب فرق الرسوم عند الترقية لعضوية السفير',
+    question_redacted = 'السلام عليكم، أنا حالياً مشترك في عضوية المنتسب وأرغب بالترقية إلى عضوية السفير. هل أدفع الفرق فقط أم الرسوم كاملة، وهل يمكن استرداد المتبقي من اشتراكي الحالي؟'
+WHERE member_id IS NULL
+  AND membership_number IS NULL
+  AND requester_name IS NULL
+  AND requester_email IS NULL
+  AND assigned_to IS NULL
+  AND intent = 'INFORMATIONAL'
+  AND department = 'FINANCE'
+  AND (
+      (summary_ar IS NULL
+       AND question_redacted = 'استفسار عن آلية استرداد الرسوم عند الترقية من منتسب إلى سفير [PHONE]')
+      OR (summary_ar = 'آلية احتساب فرق الرسوم عند الترقية'
+          AND question_redacted = 'كيف يتم احتساب فرق الرسوم أو استردادها عند الترقية من عضوية المنتسب إلى السفير؟')
+  );
+
+UPDATE support_ticket
+SET summary_ar = 'متطلبات تسجيل المنشآت في الفئة الذهبية',
+    question_redacted = 'مساء الخير، نود تسجيل شركتنا في فئة المنشآت الذهبية. ما هي المستندات المطلوبة، وكم تستغرق مراجعة الطلب بعد السداد؟'
+WHERE member_id IS NULL
+  AND membership_number IS NULL
+  AND requester_name IS NULL
+  AND requester_email IS NULL
+  AND assigned_to = (SELECT id FROM member WHERE email = 'staff@athar.cx.sa')
+  AND intent = 'INFORMATIONAL'
+  AND department = 'MEMBERSHIP'
+  AND (
+      (summary_ar = 'الاستفسار عن شروط عضوية الشركات'
+       AND question_redacted = 'ما هي متطلبات تسجيل شركة في فئة الداعم؟')
+      OR (summary_ar = 'متطلبات تسجيل المنشآت في الفئة الذهبية'
+          AND question_redacted = 'ما هي المستندات والمتطلبات اللازمة لتسجيل شركتنا في فئة المنشآت الذهبية؟')
+  );
+
+INSERT INTO support_ticket (department, intent, summary_ar, question_redacted, status)
+SELECT v.department, 'INFORMATIONAL', v.summary_ar, v.question_redacted, 'OPEN'
 FROM (VALUES
-    ('FINANCE', 'استفسار عن آلية استرداد الرسوم عند الترقية من منتسب إلى سفير [PHONE]'),
-    ('FINANCE', 'طلب تأكيد دفع رسوم عضوية السفير السنوية، ولم يصل إيصال الدفع [PHONE]'),
-    ('FINANCE', 'استفسار عن إمكانية تقسيط رسوم عضوية الداعم')
-) AS v(department, question_redacted)
-WHERE NOT EXISTS (SELECT 1 FROM support_ticket t WHERE t.question_redacted = v.question_redacted);
+    ('FINANCE', 'احتساب فرق الرسوم عند الترقية لعضوية السفير', 'السلام عليكم، أنا حالياً مشترك في عضوية المنتسب وأرغب بالترقية إلى عضوية السفير. هل أدفع الفرق فقط أم الرسوم كاملة، وهل يمكن استرداد المتبقي من اشتراكي الحالي؟'),
+    ('FINANCE', 'تأكيد سداد رسوم عضوية السفير وإيصال الدفع', 'قمت بسداد رسوم عضوية السفير السنوية ولم يصلني إيصال الدفع حتى الآن، كيف أستخرج الإيصال؟'),
+    ('FINANCE', 'خيارات سداد رسوم عضوية المنشآت الذهبية', 'هل تتوفر إمكانية تقسيط الرسوم السنوية لعضوية المنشآت الذهبية أو سدادها عبر تحويل بنكي؟')
+) AS v(department, summary_ar, question_redacted)
+WHERE NOT EXISTS (SELECT 1 FROM support_ticket t WHERE t.summary_ar = v.summary_ar);
+
+-- Open member-owned ticket for Ambassador demo account (member@athar.cx.sa) to test two-way replies
+INSERT INTO support_ticket (department, intent, summary_ar, question_redacted, status, member_id, membership_number, requester_name, requester_email)
+SELECT 'EVENTS', 'INFORMATIONAL', 'تحديث شهادة حضور ملتقى تجربة العميل',
+       'السلام عليكم، حضرت ملتقى تجربة العميل السنوي بالرياض وسجّلت الحضور عبر رمز QR، متى تصدر شهادة الحضور وتُضاف نقاط الفعالية إلى لوحة العضو؟',
+       'OPEN', m.id, m.membership_number,
+       TRIM(COALESCE(m.first_name_ar, '') || ' ' || COALESCE(m.last_name_ar, '')), m.email
+FROM member m
+WHERE m.email = 'member@athar.cx.sa'
+  AND NOT EXISTS (
+      SELECT 1 FROM support_ticket t
+      WHERE t.member_id = m.id
+        AND t.summary_ar = 'تحديث شهادة حضور ملتقى تجربة العميل'
+  );
 
 -- Tickets with a summary and an optional assigned staff member (support_ticket.assigned_to)
 INSERT INTO support_ticket (department, intent, summary_ar, question_redacted, status, assigned_to)
 SELECT v.department, 'INFORMATIONAL', v.summary_ar, v.question_redacted, v.status,
        (SELECT id FROM member WHERE email = v.assignee_email)
 FROM (VALUES
-    ('MEMBERSHIP', 'الاستفسار عن شروط عضوية الشركات', 'ما هي متطلبات تسجيل شركة في فئة الداعم؟', 'IN_PROGRESS', 'staff@athar.cx.sa'),
+    ('MEMBERSHIP', 'متطلبات تسجيل المنشآت في الفئة الذهبية', 'مساء الخير، نود تسجيل شركتنا في فئة المنشآت الذهبية. ما هي المستندات المطلوبة، وكم تستغرق مراجعة الطلب بعد السداد؟', 'IN_PROGRESS', 'staff@athar.cx.sa'),
     ('MEMBERSHIP', 'تجديد العضوية بعد انتهاء فترة السماح', 'انتهت فترة السماح لعضويتي، كيف أجدد العضوية؟', 'OPEN', NULL),
     ('EVENTS', 'التسجيل في الملتقى السنوي', 'كيف أسجل في ملتقى تجربة العميل السنوي، وهل التسجيل مجاني للأعضاء؟', 'OPEN', NULL),
     ('EVENTS', 'شهادة المشاركة في التطوع', 'متى أحصل على شهادة المشاركة بعد إنهاء مبادرة التطوع؟', 'IN_PROGRESS', 'staff@athar.cx.sa'),

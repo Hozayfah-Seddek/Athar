@@ -149,21 +149,52 @@ export class AdminApiService {
     return firstValueFrom(this.http.get<BylawSummary[]>('/api/ai/admin/bylaws'));
   }
 
-  reindexBylaws(): Promise<unknown> {
-    return firstValueFrom(this.http.post('/api/ai/admin/bylaws/reindex', {}));
+  bylawContent(file: string): Promise<{ file: string; title: string; content: string }> {
+    return firstValueFrom(
+      this.http.get<{ file: string; title: string; content: string }>(
+        `/api/ai/admin/bylaws/${encodeURIComponent(file)}`,
+      ),
+    );
+  }
+
+  updateBylaw(file: string, content: string): Promise<BylawSummary & { indexed: boolean; persisted: boolean }> {
+    return firstValueFrom(
+      this.http.put<BylawSummary & { indexed: boolean; persisted: boolean }>(
+        `/api/ai/admin/bylaws/${encodeURIComponent(file)}`,
+        { content },
+      ),
+    );
+  }
+
+  reindexBylaws(): Promise<{ indexed: boolean }> {
+    return firstValueFrom(this.http.post<{ indexed: boolean }>('/api/ai/admin/bylaws/reindex', {}));
   }
 }
 
+const HTTP_STATUS_MESSAGES: Record<number, string> = {
+  0: 'تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مرة أخرى.',
+  401: 'انتهت الجلسة. سجّل الدخول مرة أخرى.',
+  403: 'هذا الإجراء متاح لموظفي الجمعية فقط.',
+  404: 'العنصر غير موجود، ربما حُذف. حدّث الصفحة.',
+};
+
+const DETAIL_STATUS_PREFIX: Record<number, { prefix: string; fallback: string }> = {
+  400: { prefix: 'بيانات غير صالحة: ', fallback: 'تحقق من البيانات المدخلة.' },
+  409: { prefix: 'لا يمكن تنفيذ الإجراء: ', fallback: 'لا يمكن تنفيذ الإجراء في الحالة الحالية.' },
+};
+
 /** Arabic message for a failed staff request (uses the RFC 9457 `detail` when the backend sends one). */
 export function errorMessage(err: unknown): string {
-  if (err instanceof HttpErrorResponse) {
-    if (err.status === 0) return 'تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مرة أخرى.';
-    if (err.status === 401) return 'انتهت الجلسة. سجّل الدخول مرة أخرى.';
-    if (err.status === 403) return 'هذا الإجراء متاح لموظفي الجمعية فقط.';
-    if (err.status === 404) return 'العنصر غير موجود، ربما حُذف. حدّث الصفحة.';
+  if (!(err instanceof HttpErrorResponse)) {
+    return 'حدث خطأ غير متوقع. حاول مرة أخرى.';
+  }
+  const fixed = HTTP_STATUS_MESSAGES[err.status];
+  if (fixed) return fixed;
+
+  const detailRule = DETAIL_STATUS_PREFIX[err.status];
+  if (detailRule) {
     const detail = (err.error as { detail?: string } | null)?.detail;
-    if (err.status === 409) return detail ? `لا يمكن تنفيذ الإجراء: ${detail}` : 'لا يمكن تنفيذ الإجراء في الحالة الحالية.';
-    if (err.status === 400) return detail ? `بيانات غير صالحة: ${detail}` : 'تحقق من البيانات المدخلة.';
+    return detail ? `${detailRule.prefix}${detail}` : detailRule.fallback;
   }
   return 'حدث خطأ غير متوقع. حاول مرة أخرى.';
 }

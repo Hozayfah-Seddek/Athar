@@ -89,13 +89,13 @@ export const DEPARTMENT: Record<Department, string> = {
 export const TICKET_STATUS: Record<TicketStatus, { label: string; tone: string }> = {
   OPEN: { label: 'مفتوحة', tone: 'bg-red-50 text-red-700 ring-1 ring-red-200' },
   IN_PROGRESS: { label: 'قيد المعالجة', tone: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },
-  WAITING_FOR_MEMBER: { label: 'بانتظار رد العضو', tone: 'bg-[#323A89]/10 text-[#323A89] ring-1 ring-[#323A89]/20' },
+  WAITING_FOR_MEMBER: { label: 'بانتظار رد العضو', tone: 'bg-[#3D3D96]/10 text-[#3D3D96] ring-1 ring-[#3D3D96]/20' },
   CLOSED: { label: 'مغلقة', tone: 'bg-[#f4f6fb] text-[#666666] ring-1 ring-[#e5e7eb]' },
 };
 
 export const TICKET_PRIORITY: Record<TicketPriority, { label: string; tone: string }> = {
   HIGH: { label: 'عالية', tone: 'bg-red-600 text-white' },
-  NORMAL: { label: 'عادية', tone: 'bg-[#0b0e1d]/8 text-[#0b0e1d]' },
+  NORMAL: { label: 'عادية', tone: 'bg-[#23224E]/8 text-[#23224E]' },
   LOW: { label: 'منخفضة', tone: 'bg-[#f4f6fb] text-[#666666]' },
 };
 
