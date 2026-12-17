@@ -41,24 +41,21 @@ type ScanOutcome =
         <ul class="space-y-3">
           @for (a of activities(); track a.id) {
             <li>
-              <article class="rounded-2xl border bg-white p-4" [class]="selectedId() === a.id ? 'border-[#3D3D96] ring-2 ring-[#3D3D96]/15 shadow-sm' : 'border-[#e5e7eb]'">
+              <article class="ui-card ui-reveal rounded-2xl border bg-white p-4" [class]="selectedId() === a.id ? 'border-[#3D3D96] ring-2 ring-[#3D3D96]/15 shadow-sm' : 'border-[#e5e7eb]'">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
-                    <span class="rounded-md px-2.5 py-0.5 text-xs font-bold" [class]="ACTIVITY_TYPE[a.type].tone">{{ ACTIVITY_TYPE[a.type].label }}</span>
+                    <span class="rounded-full px-2.5 py-0.5 text-xs font-bold" [class]="ACTIVITY_TYPE[a.type].tone">{{ ACTIVITY_TYPE[a.type].label }}</span>
                     <h3 class="mt-2 font-extrabold text-[#23224E]">{{ a.titleAr }}</h3>
                     <p class="mt-1 text-xs text-[#666666]">{{ dateTime(a.startsAt) }}</p>
                   </div>
-                  <div class="text-end">
-                    <p class="text-lg font-extrabold text-[#3D3D96] tabular-nums">+{{ num(a.points) }}</p>
-                    <p class="text-xs text-[#666666]">نقطة</p>
-                  </div>
+                  <span class="shrink-0 rounded-full bg-[var(--cxa-indigo-soft)] px-3 py-1 text-sm font-extrabold tabular-nums text-[var(--cxa-indigo)]">+{{ num(a.points) }} نقطة</span>
                 </div>
                 <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f2f7] pt-3">
                   <p class="text-sm text-[#666666]"><span class="font-extrabold tabular-nums text-[#23224E]">{{ num(a.attendeeCount) }}</span> حاضر</p>
                   <div class="flex gap-2">
                     <button type="button" (click)="openForm(a)" class="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#666666] transition hover:bg-[#f4f6fb] hover:text-[#23224E]">تعديل</button>
                     @if (a.attendeeCount === 0) {
-                      <button type="button" (click)="remove(a)" class="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">حذف</button>
+                      <button type="button" (click)="remove(a)" [attr.aria-label]="'حذف ' + a.titleAr" title="حذف" class="inline-grid h-9 w-9 place-items-center rounded-xl text-[var(--cxa-error)] hover:bg-[var(--cxa-error-soft)]"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6" /></svg></button>
                     }
                     <button type="button" (click)="select(a)" [attr.aria-pressed]="selectedId() === a.id" class="rounded-xl bg-[#23224E] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#3D3D96]">تسجيل الحضور</button>
                   </div>
@@ -66,7 +63,7 @@ type ScanOutcome =
               </article>
             </li>
           } @empty {
-            <li class="rounded-2xl border border-dashed border-[#d1d5db] bg-[#f8f9fa]/60 p-8 text-center text-sm text-[#666666]">
+            <li class="ui-card ui-reveal rounded-2xl border border-dashed border-[#d1d5db] bg-[#f8f9fa]/60 p-8 text-center text-sm text-[#666666]">
               {{ loading() ? 'جارٍ التحميل…' : 'لا توجد أنشطة بعد. ابدأ بإنشاء أول فعالية.' }}
             </li>
           }
@@ -183,11 +180,13 @@ type ScanOutcome =
             </div>
             <fieldset>
               <legend class="text-sm font-semibold text-slate-800">النوع</legend>
-              <div class="mt-2 flex flex-wrap gap-4">
+              <div class="mt-2 flex flex-wrap gap-2">
                 @for (t of types; track t) {
-                  <label class="flex items-center gap-2 text-sm">
-                    <input type="radio" name="type" required [value]="t" [checked]="(editing()?.type ?? 'EVENT') === t" class="h-4 w-4 accent-emerald-700" />
-                    {{ ACTIVITY_TYPE[t].label }}
+                  <label class="cursor-pointer">
+                    <input type="radio" name="type" required [value]="t" [checked]="(editing()?.type ?? 'EVENT') === t" class="peer sr-only" />
+                    <span class="inline-flex min-h-11 items-center rounded-xl border border-[var(--cxa-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--cxa-ink)] transition hover:border-[var(--cxa-indigo)] peer-checked:border-[var(--cxa-indigo)] peer-checked:bg-[var(--cxa-indigo-soft)] peer-checked:text-[var(--cxa-indigo)] peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--cxa-indigo)]">
+                      {{ ACTIVITY_TYPE[t].label }}
+                    </span>
                   </label>
                 }
               </div>
@@ -196,12 +195,12 @@ type ScanOutcome =
             <div class="grid gap-4 sm:grid-cols-2">
               <div>
                 <label for="a-starts" class="block text-sm font-semibold text-slate-800">الموعد (بتوقيت الرياض)</label>
-                <input id="a-starts" name="startsAt" type="datetime-local" required [min]="effectiveMinStartsAt()" [value]="editing() ? toRiyadhInput(editing()!.startsAt) : ''" class="mt-1 w-full rounded-xl border border-slate-300 px-3" dir="ltr" />
+                <input id="a-starts" name="startsAt" type="datetime-local" required [min]="effectiveMinStartsAt()" [value]="editing() ? toRiyadhInput(editing()!.startsAt) : ''" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" dir="rtl" lang="ar" />
                 <span class="error-msg">حدد موعداً حالياً أو مستقبلياً.</span>
               </div>
               <div>
                 <label for="a-points" class="block text-sm font-semibold text-slate-800">النقاط لكل حاضر</label>
-                <input id="a-points" name="points" type="number" inputmode="numeric" min="0" max="1000" step="1" required [value]="editing()?.points ?? 10" class="mt-1 w-full rounded-xl border border-slate-300 px-3" dir="ltr" />
+                <input id="a-points" name="points" type="number" inputmode="numeric" min="0" max="1000" step="1" required [value]="editing()?.points ?? 10" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3 tabular-nums" dir="ltr" />
                 <span class="error-msg">أدخل رقماً من 0 إلى 1000.</span>
               </div>
             </div>

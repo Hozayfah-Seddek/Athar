@@ -1,5 +1,6 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CountUpDirective } from '../../../shared/directives/count-up.directive';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { date, dateTime, DEPARTMENT, num, priorityBadge, sar, TICKET_STATUS, touchpointLabel } from '../admin-format';
 import { AdminKpis, TicketRow } from '../admin.models';
@@ -38,7 +39,7 @@ function buildDonutSegments(items: { label: string; count: number; color: string
 @Component({
   selector: 'athar-admin-overview',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, CountUpDirective],
   template: `
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-[#f0f2f7] pb-5">
       <div>
@@ -79,11 +80,11 @@ function buildDonutSegments(items: { label: string; count: number; color: string
               <h3 class="text-xs font-semibold text-white/75">الأعضاء النشطون</h3>
               <span class="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] font-bold text-emerald-300">نشط</span>
             </div>
-            <p class="mt-3 text-4xl font-extrabold tabular-nums">{{ num(k.activeMembers) }}</p>
+            <p class="mt-3 text-4xl font-extrabold tabular-nums"><span [atharCountUp]="k.activeMembers"></span></p>
             <p class="mt-2 text-xs text-white/70">{{ num(k.expiredMembers) }} منتهية · {{ num(k.suspendedMembers) }} موقوفة</p>
           </article>
 
-          <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
+          <article class="ui-card ui-reveal rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
             <h3 class="text-xs font-semibold text-[#666666]">الإيراد السنوي للعضويات النشطة</h3>
             <p class="mt-3 flex items-center gap-1.5 text-3xl font-extrabold text-[#23224E] tabular-nums">
               <span dir="ltr">{{ sar(k.annualRevenueHalalas) }}</span>
@@ -92,7 +93,7 @@ function buildDonutSegments(items: { label: string; count: number; color: string
             <p class="mt-2 text-xs text-[#666666]">مجموع رسوم فئات الأعضاء النشطين</p>
           </article>
 
-          <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
+          <article class="ui-card ui-reveal rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-xs font-semibold text-[#666666]">مؤشر جهد العميل CES (30 يوماً)</h3>
               <span class="text-xs font-semibold text-[#666666]">{{ num(k.ces30dResponses) }} استجابة</span>
@@ -100,6 +101,9 @@ function buildDonutSegments(items: { label: string; count: number; color: string
             <div class="mt-2 flex items-center justify-between gap-3">
               <p class="text-3xl font-extrabold tabular-nums" [class]="cesTone()">
                 {{ k.ces30dAverage !== null ? k.ces30dAverage.toFixed(1) : '—' }}<span class="text-base font-semibold text-[#666666]"> / 7</span>
+                @if (k.ces30dAverage !== null) {
+                  <span class="ms-2 align-middle text-sm font-bold">{{ k.ces30dAverage >= 5.5 ? 'سهلة' : k.ces30dAverage >= 4 ? 'مقبولة' : 'صعبة' }}</span>
+                }
               </p>
               <!-- Compact Semicircular CES Gauge -->
               <svg viewBox="0 0 100 58" class="h-12 w-24 shrink-0" aria-hidden="true">
@@ -128,20 +132,20 @@ function buildDonutSegments(items: { label: string; count: number; color: string
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <a routerLink="/admin/applications" [queryParams]="{ status: 'PENDING_REVIEW' }" class="group rounded-2xl border border-[#3D3D96]/25 bg-[#3D3D96]/6 p-5 transition hover:border-[#3D3D96]/50 hover:bg-[#3D3D96]/10">
             <h3 class="text-xs font-bold text-[#3D3D96]">طلبات بانتظار المراجعة</h3>
-            <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums">{{ num(k.pendingReview) }}</p>
+            <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums"><span [atharCountUp]="k.pendingReview"></span></p>
             <p class="mt-2 text-xs font-bold text-[#3D3D96] group-hover:underline">مراجعة الطلبات ←</p>
           </a>
 
           <a routerLink="/admin/applications" [queryParams]="{ status: 'PENDING_PAYMENT' }" class="group rounded-2xl border border-amber-200 bg-amber-50/80 p-5 transition hover:border-amber-300 hover:bg-amber-50">
             <h3 class="text-xs font-bold text-amber-800">طلبات بانتظار السداد</h3>
-            <p class="mt-3 text-3xl font-extrabold text-amber-950 tabular-nums">{{ num(k.pendingApplications) }}</p>
+            <p class="mt-3 text-3xl font-extrabold text-amber-950 tabular-nums"><span [atharCountUp]="k.pendingApplications"></span></p>
             <p class="mt-2 text-xs font-bold text-amber-800 group-hover:underline">متابعة السداد ←</p>
           </a>
 
           <a routerLink="/admin/tickets" class="group rounded-2xl border border-red-200 bg-gradient-to-l from-red-50 to-white p-5 transition hover:border-red-300">
             <h3 class="text-xs font-bold text-red-800">تذاكر الدعم غير المحلولة</h3>
             <div class="mt-3 flex flex-wrap items-baseline gap-2.5">
-              <p class="text-3xl font-extrabold text-red-700 tabular-nums">{{ num(unresolvedTicketsTotal()) }}</p>
+              <p class="text-3xl font-extrabold text-red-700 tabular-nums"><span [atharCountUp]="unresolvedTicketsTotal()"></span></p>
               @if (k.highPriorityTickets > 0) {
                 <span class="rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white">{{ num(k.highPriorityTickets) }} عاجلة</span>
               }
@@ -151,8 +155,8 @@ function buildDonutSegments(items: { label: string; count: number; color: string
 
           <a routerLink="/admin/applications" [queryParams]="{ status: 'GRACE_PERIOD' }" class="group rounded-2xl border border-sky-200 bg-sky-50/70 p-5 transition hover:border-sky-300 hover:bg-sky-50">
             <h3 class="text-xs font-bold text-sky-900">تنبيه مبكر للتجديد</h3>
-            <p class="mt-3 text-3xl font-extrabold text-sky-950 tabular-nums">{{ num((k.gracePeriodMembers ?? 0) + (k.expiringSoonMembers ?? 0)) }}</p>
-            <p class="mt-2 text-xs text-sky-900">{{ num(k.gracePeriodMembers ?? 0) }} فترة سماح · {{ num(k.expiringSoonMembers ?? 0) }} خلال ٣٠ يوماً</p>
+            <p class="mt-3 text-3xl font-extrabold text-sky-950 tabular-nums"><span [atharCountUp]="(k.gracePeriodMembers ?? 0) + (k.expiringSoonMembers ?? 0)"></span></p>
+            <p class="mt-2 text-xs text-sky-900">{{ num(k.gracePeriodMembers ?? 0) }} فترة سماح · {{ num(k.expiringSoonMembers ?? 0) }} خلال 30 يوماً</p>
           </a>
         </div>
       </section>
@@ -163,21 +167,21 @@ function buildDonutSegments(items: { label: string; count: number; color: string
           <h2 class="text-xs font-extrabold tracking-wide text-[#666666]">التفاعل والفعاليات</h2>
         </div>
         <div class="grid gap-4 sm:grid-cols-3">
-          <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
+          <article class="ui-card ui-reveal rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
             <h3 class="text-xs font-semibold text-[#666666]">حضور آخر 30 يوماً</h3>
-            <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums">{{ num(k.attendance30d) }}</p>
+            <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums"><span [atharCountUp]="k.attendance30d"></span></p>
             <p class="mt-2 text-xs text-[#666666]">تسجيل حضور في الفعاليات والتطوع</p>
           </article>
 
           <a routerLink="/admin/activities" class="group rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5 transition hover:border-[#3D3D96]/40 hover:bg-white">
             <h3 class="text-xs font-semibold text-[#666666]">فعاليات قادمة</h3>
-            <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums">{{ num(k.upcomingActivities) }}</p>
+            <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums"><span [atharCountUp]="k.upcomingActivities"></span></p>
             <p class="mt-2 text-xs font-bold text-[#3D3D96] group-hover:underline">إدارة الفعاليات ←</p>
           </a>
 
           <a routerLink="/admin/applications" [queryParams]="{ status: 'ACTIVE' }" class="group rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5 transition hover:border-[#3D3D96]/40 hover:bg-white">
             <h3 class="text-xs font-semibold text-[#666666]">جوازات فارغة (بلا نقاط)</h3>
-            <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums">{{ num(k.zeroPointsActiveMembers ?? 0) }}</p>
+            <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums"><span [atharCountUp]="k.zeroPointsActiveMembers ?? 0"></span></p>
             <p class="mt-2 text-xs text-[#666666]">أعضاء نشطون بدون مشاركة مسجّلة</p>
           </a>
         </div>
@@ -308,7 +312,7 @@ function buildDonutSegments(items: { label: string; count: number; color: string
           </div>
           <ul class="mt-5 space-y-3.5">
             @for (tp of k.cesByTouchpoint ?? []; track tp.touchpoint) {
-              <li class="rounded-xl border border-[#f0f2f7] bg-[#f8f9fa]/60 p-3.5">
+              <li class="ui-card ui-reveal rounded-xl border border-[#f0f2f7] bg-[#f8f9fa]/60 p-3.5">
                 <div class="flex items-baseline justify-between gap-2 text-sm">
                   <span class="font-bold text-[#23224E]">{{ touchpointLabel(tp.touchpoint) }}</span>
                   <div class="flex items-center gap-2">
@@ -327,7 +331,7 @@ function buildDonutSegments(items: { label: string; count: number; color: string
                 </div>
               </li>
             } @empty {
-              <li class="text-sm text-[#666666]">لا توجد تقييمات سهولة مسجّلة خلال آخر ٣٠ يوماً.</li>
+              <li class="text-sm text-[#666666]">لا توجد تقييمات سهولة مسجّلة خلال آخر 30 يوماً.</li>
             }
           </ul>
         </section>

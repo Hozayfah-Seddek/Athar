@@ -36,7 +36,7 @@ export class ToastComponent {
 
     if (wasInsideRemoved && el) {
       queueMicrotask(() => {
-        const nextBtn = el.querySelector<HTMLButtonElement>('.toast-close-subtle');
+        const nextBtn = el.querySelector<HTMLButtonElement>('.toast-close');
         nextBtn?.focus();
       });
     }
@@ -45,6 +45,24 @@ export class ToastComponent {
   protected triggerUndo(toast: ToastMessage): void {
     this.focusedToastIds.delete(toast.id);
     this.toastService.triggerUndo(toast);
+  }
+
+  private readonly progressStart = new Map<number, { ms: number; from: number }>();
+
+  /**
+   * The bar starts from the time actually left when the toast first renders (not always full),
+   * so it reaches empty exactly when the service removes the toast. Computed once per toast.
+   */
+  protected progressFor(toast: ToastMessage): { ms: number; from: number } {
+    let entry = this.progressStart.get(toast.id);
+    if (!entry) {
+      const elapsed = toast.startedAt !== null ? Date.now() - toast.startedAt : 0;
+      const ms = Math.max(0, toast.remainingMs - elapsed);
+      entry = { ms, from: toast.duration > 0 ? Math.min(1, ms / toast.duration) : 1 };
+      this.progressStart.set(toast.id, entry);
+      if (this.progressStart.size > 50) this.progressStart.delete(this.progressStart.keys().next().value!);
+    }
+    return entry;
   }
 
   protected getUndoText(toast: ToastMessage): string {

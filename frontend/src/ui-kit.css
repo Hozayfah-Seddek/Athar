@@ -1,0 +1,162 @@
+/*
+ * Athar UI kit — site-wide interaction & motion layer.
+ * Source: UI UX Pro Max design system for Athar (Minimalism & Swiss, motion 5/10, density 6/10),
+ * built on the official CXA tokens in cxa-tokens.css. Only transform/opacity are animated,
+ * and every animation is disabled under prefers-reduced-motion.
+ */
+
+/* ── Focus: one visible ring everywhere ── */
+:where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--cxa-line-focus, #3d3d96);
+  outline-offset: 2px;
+}
+
+/* ── Press feedback on every button ── */
+:where(button):not(:disabled):active {
+  transform: scale(0.98);
+}
+
+:where(button) {
+  transition:
+    background-color var(--cxa-dur-fast) var(--cxa-ease),
+    border-color var(--cxa-dur-fast) var(--cxa-ease),
+    color var(--cxa-dur-fast) var(--cxa-ease),
+    box-shadow var(--cxa-dur-fast) var(--cxa-ease),
+    transform var(--cxa-dur-instant) var(--cxa-ease);
+}
+
+/* ── Cards: lift on hover (pointer devices only) ── */
+.ui-card {
+  transition:
+    transform var(--cxa-dur-base) var(--cxa-ease),
+    box-shadow var(--cxa-dur-base) var(--cxa-ease),
+    border-color var(--cxa-dur-base) var(--cxa-ease);
+}
+
+@media (hover: hover) {
+  .ui-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--cxa-e3);
+  }
+}
+
+/* ── Reveal on scroll: CSS scroll-driven, no JS; content is simply visible where unsupported ── */
+@supports (animation-timeline: view()) {
+  .ui-reveal {
+    animation: ui-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+}
+
+@keyframes ui-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ── Page sections fade up once on load ── */
+/* fill-mode "backwards": no transform stays applied after the entrance, so fixed/overlay children
+   inside the container are never re-anchored to it. */
+.ui-enter {
+  animation: ui-enter var(--cxa-dur-page) var(--cxa-ease-enter) backwards;
+}
+
+.ui-enter-2 {
+  animation-delay: 60ms;
+}
+
+.ui-enter-3 {
+  animation-delay: 120ms;
+}
+
+@keyframes ui-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ── Native dialogs: shared entrance (components with their own animation keep it) ── */
+:where(dialog[open]:not(.warning-dialog)) {
+  animation: ui-dialog-in var(--cxa-dur-slow) var(--cxa-ease) both;
+}
+
+:where(dialog[open]:not(.warning-dialog))::backdrop {
+  animation: ui-fade var(--cxa-dur-base) var(--cxa-ease-enter) both;
+}
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── Field groups: show the .error-msg that follows a wrapped field or a date group ── */
+.ui-field:has(:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback)) + .error-msg,
+.ui-date-group:has(select:is(:user-invalid, .user-invalid-fallback)) ~ .error-msg {
+  display: block;
+}
+
+/* ── Skeleton loading ── */
+.ui-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--cxa-cloud);
+  color: transparent !important;
+}
+
+.ui-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  animation: ui-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes ui-shimmer {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+/* ── Progress bars fill in ── */
+.ui-progress-fill {
+  transform-origin: right;
+  animation: ui-grow 700ms var(--cxa-ease) both;
+}
+
+@keyframes ui-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-reveal,
+  .ui-enter,
+  .ui-progress-fill,
+  :where(dialog[open]),
+  :where(dialog[open])::backdrop {
+    animation: none !important;
+  }
+
+  .ui-skeleton::after {
+    animation: none;
+  }
+
+  .ui-card:hover,
+  :where(button):not(:disabled):active {
+    transform: none;
+  }
+}

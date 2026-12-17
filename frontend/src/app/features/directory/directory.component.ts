@@ -100,7 +100,7 @@ import { ApiService } from '../../core/services/api.service';
           } @else {
             <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               @for (entry of filtered(); track entry.fullNameAr + entry.tierNameAr) {
-                <article class="flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
+                <article class="ui-card ui-reveal flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
                   <div>
                     <div class="flex items-start justify-between gap-2">
                       <div>
@@ -157,7 +157,7 @@ import { ApiService } from '../../core/services/api.service';
           } @else {
             <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               @for (org of orgs(); track org.id) {
-                <article class="flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
+                <article class="ui-card ui-reveal flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
                   <div>
                     <div class="flex items-start justify-between gap-2">
                       <h2 class="text-lg font-bold text-[#23224E]">{{ org.companyName }}</h2>

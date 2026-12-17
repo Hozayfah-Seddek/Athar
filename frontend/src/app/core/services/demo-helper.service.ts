@@ -49,6 +49,8 @@ export class DemoHelperService {
   private nonce = 0;
 
   readonly busy = signal(false);
+  /** Which floating assistant panel is open, so only one is shown at a time. */
+  readonly activeAssistant = signal<'ai' | 'demo' | null>(null);
 
   readonly registrationFillRequest = signal<{ preset: RegistrationPreset; nonce: number } | null>(
     null,

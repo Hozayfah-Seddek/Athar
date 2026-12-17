@@ -219,7 +219,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
   template: `
       <aside
         aria-label="مساعد سيناريوهات الاختبار"
-        class="fixed top-24 start-5 z-[60] max-w-[calc(100dvw-2.5rem)]"
+        class="fixed bottom-[5.5rem] end-5 z-[60] flex max-w-[calc(100dvw-2.5rem)] flex-col items-end"
         [style.transform]="dragTransform()"
       >
         @if (minimized()) {
@@ -237,11 +237,11 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
               </svg>
               <span class="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border border-[#047857] bg-amber-300"></span>
             </span>
-            <span>مساعد الاختبار</span>
+            <span class="max-sm:visually-hidden">مساعد الاختبار</span>
           </button>
         } @else {
           <div
-            class="flex max-h-[calc(100dvh-7.5rem)] w-[23.5rem] max-w-full flex-col overflow-hidden rounded-2xl border border-[#23224E]/15 bg-white text-[#23224E] shadow-2xl"
+            class="ui-enter flex max-h-[min(34rem,calc(100dvh-8rem))] w-[25rem] max-w-full flex-col overflow-hidden rounded-2xl border border-white/15 bg-white text-[#23224E] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)]"
           >
             <!-- Draggable Top Bar (Qistas Boarding Helper style, non-blocking) -->
             <div
@@ -524,7 +524,7 @@ export class DemoHelperComponent implements OnInit {
   protected readonly aiPrompts = AI_PROMPTS;
   protected readonly aiQuestionGroups = AI_QUESTION_GROUPS;
 
-  protected readonly minimized = signal(false);
+  protected readonly minimized = signal(true);
   protected readonly selectedPersona = signal<DemoPersona>('GUEST');
   protected readonly selectedScenarioId = signal<string>('GUEST');
   protected readonly regPreset = signal<RegistrationPreset>('INDIVIDUAL_AMBASSADOR');
@@ -550,6 +550,13 @@ export class DemoHelperComponent implements OnInit {
     effect(() => {
       this.auth.me();
       untracked(() => this.syncPersonaFromAuth());
+    });
+    // Opening the AI assistant folds this panel back into its button.
+    effect(() => {
+      if (this.demo.activeAssistant() === 'ai') untracked(() => this.minimized.set(true));
+    });
+    effect(() => {
+      if (!this.minimized()) untracked(() => this.demo.activeAssistant.set('demo'));
     });
   }
 
@@ -590,6 +597,7 @@ export class DemoHelperComponent implements OnInit {
   @HostListener('document:keydown.escape')
   protected onDialogEscape(): void {
     if (this.questionTestsOpen()) this.closeQuestionTests();
+    else if (!this.minimized()) this.minimized.set(true);
   }
 
   @HostListener('document:keydown.tab', ['$event'])

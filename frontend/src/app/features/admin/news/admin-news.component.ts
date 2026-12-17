@@ -73,7 +73,7 @@ import { NewsArticleInput } from '../admin.models';
 
     <ul class="mt-6 space-y-3">
       @for (a of articles(); track a.id) {
-        <li class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e5e7eb] bg-white p-4">
+        <li class="ui-card ui-reveal flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e5e7eb] bg-white p-4">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="rounded-full bg-[#3D3D96]/10 px-2.5 py-0.5 text-xs font-bold text-[#3D3D96]">{{ a.category }}</span>

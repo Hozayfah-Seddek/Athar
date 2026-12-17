@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CxDomain } from '../../../core/models/athar.models';
 import { ToastService } from '../../../core/services/toast.service';
 import { WarningService } from '../../../core/services/warning.service';
@@ -25,18 +25,23 @@ import { AdminApiService, errorMessage } from '../admin-api.service';
     <form (submit)="create($event)" class="mt-5 grid gap-3 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/80 p-4 sm:grid-cols-4">
       <div>
         <label for="dom-name-ar" class="block text-xs font-bold text-[#23224E]">المجال بالعربية *</label>
-        <input id="dom-name-ar" name="nameAr" required maxlength="120" placeholder="مثال: تصميم الخدمات" class="mt-1 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm" />
+        <input id="dom-name-ar" name="nameAr" required maxlength="120" placeholder="مثال: تصميم الخدمات" class="mt-1 min-h-12 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm" />
       </div>
       <div>
         <label for="dom-name-en" class="block text-xs font-bold text-[#23224E]">المجال بالإنجليزية</label>
-        <input id="dom-name-en" name="nameEn" maxlength="120" dir="ltr" placeholder="Service Design" class="mt-1 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm" />
+        <input id="dom-name-en" name="nameEn" maxlength="120" dir="ltr" placeholder="Service Design" class="mt-1 min-h-12 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-start text-sm" />
       </div>
       <div>
         <label for="dom-cat" class="block text-xs font-bold text-[#23224E]">التصنيف</label>
-        <input id="dom-cat" name="category" maxlength="80" value="تجربة العميل" class="mt-1 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm" />
+        <input id="dom-cat" name="category" maxlength="80" value="تجربة العميل" list="dom-cat-options" class="mt-1 min-h-12 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm" />
+        <datalist id="dom-cat-options">
+          @for (c of categories(); track c) {
+            <option [value]="c"></option>
+          }
+        </datalist>
       </div>
       <div class="flex items-end">
-        <button type="submit" [disabled]="saving() || loading()" class="w-full rounded-xl bg-[#23224E] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#3D3D96] disabled:opacity-50">
+        <button type="submit" [disabled]="saving() || loading()" class="min-h-12 w-full rounded-xl bg-[#23224E] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#3D3D96] disabled:opacity-50">
           + إضافة مجال
         </button>
       </div>
@@ -44,7 +49,7 @@ import { AdminApiService, errorMessage } from '../admin-api.service';
 
     <ul class="mt-6 grid gap-3 sm:grid-cols-2">
       @for (d of domains(); track d.id) {
-        <li class="flex items-center justify-between gap-3 rounded-2xl border border-[#e5e7eb] bg-white p-4">
+        <li class="ui-card ui-reveal flex items-center justify-between gap-3 rounded-2xl border border-[#e5e7eb] bg-white p-4">
           <div>
             <p class="font-bold text-[#23224E]">{{ d.nameAr }}</p>
             <p class="mt-0.5 text-xs text-[#666666]">
@@ -57,20 +62,36 @@ import { AdminApiService, errorMessage } from '../admin-api.service';
           <div class="flex items-center gap-2">
             <button
               type="button"
+              role="switch"
+              [attr.aria-checked]="d.active"
+              [attr.aria-label]="'إظهار المجال ' + d.nameAr"
               (click)="toggleActive(d)"
               [disabled]="saving()"
-              class="rounded-xl border px-3 py-1.5 text-xs font-bold transition"
-              [class]="d.active ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-100 text-slate-600'"
+              class="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-xs font-bold text-[var(--cxa-slate)] disabled:opacity-50"
             >
-              {{ d.active ? 'مفعّل' : 'مخفي' }}
+              <span
+                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
+                [class]="d.active ? 'bg-[var(--cxa-success)]' : 'bg-[var(--cxa-line-strong)]'"
+                aria-hidden="true"
+              >
+                <span
+                  class="absolute h-5 w-5 rounded-full bg-white shadow transition-[inset-inline-start]"
+                  [style.inset-inline-start]="d.active ? '1.375rem' : '0.125rem'"
+                ></span>
+              </span>
+              {{ d.active ? 'ظاهر' : 'مخفي' }}
             </button>
             <button
               type="button"
               (click)="remove(d)"
               [disabled]="saving()"
-              class="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"
+              [attr.aria-label]="'حذف المجال ' + d.nameAr"
+              title="حذف"
+              class="inline-grid h-11 w-11 place-items-center rounded-xl text-[var(--cxa-error)] transition hover:bg-[var(--cxa-error-soft)] disabled:opacity-50"
             >
-              حذف
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6" /><path d="M10 11v6M14 11v6" />
+              </svg>
             </button>
           </div>
         </li>
@@ -86,6 +107,7 @@ export class AdminDomainsComponent implements OnInit {
   private readonly warning = inject(WarningService);
 
   protected readonly domains = signal<CxDomain[]>([]);
+  protected readonly categories = computed(() => [...new Set(this.domains().map((d) => d.category).filter(Boolean))]);
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);

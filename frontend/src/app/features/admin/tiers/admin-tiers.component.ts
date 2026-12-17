@@ -179,7 +179,7 @@ function toMonths(value: FormDataEntryValue | null): number {
                       <h3 class="text-base font-extrabold text-[#23224E]">{{ t.nameAr }}</h3>
                       <p class="mt-0.5 font-mono text-[11px] text-[#666666]" dir="ltr">{{ t.code }}</p>
                     </div>
-                    <span class="rounded-md px-2 py-0.5 text-xs font-bold" [class]="TIER_STATUS[t.status].tone">{{ TIER_STATUS[t.status].label }}</span>
+                    <span class="rounded-full px-2.5 py-0.5 text-xs font-bold" [class]="TIER_STATUS[t.status].tone">{{ TIER_STATUS[t.status].label }}</span>
                   </div>
                   <div class="mt-3 flex w-full items-center justify-between border-t border-[#f0f2f7] pt-3 text-xs">
                     <span class="font-bold tabular-nums text-[#23224E]" dir="ltr">{{ sar(t.annualFeeHalalas) }} ر.س</span>

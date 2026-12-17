@@ -12,6 +12,7 @@ describe('DemoHelperComponent question tests', () => {
   let originalClipboard: PropertyDescriptor | undefined;
   let demo: {
     busy: ReturnType<typeof signal<boolean>>;
+    activeAssistant: ReturnType<typeof signal<'ai' | 'demo' | null>>;
     impersonate: ReturnType<typeof vi.fn>;
     requestAiPrompt: ReturnType<typeof vi.fn>;
   };
@@ -26,6 +27,7 @@ describe('DemoHelperComponent question tests', () => {
 
     demo = {
       busy: signal(false),
+      activeAssistant: signal<'ai' | 'demo' | null>(null),
       impersonate: vi.fn().mockResolvedValue({
         authenticated: true,
         username: 'member@athar.cx.sa',
@@ -54,6 +56,14 @@ describe('DemoHelperComponent question tests', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+    // The helper now starts folded into its button; open it for the panel tests.
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label^="فتح مساعد الاختبار"]')!.click();
+    fixture.detectChanges();
+  });
+
+  it('starts minimised and opens from its button', () => {
+    expect(demo.activeAssistant()).toBe('demo');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('اختبار الأسئلة');
   });
 
   afterEach(() => {

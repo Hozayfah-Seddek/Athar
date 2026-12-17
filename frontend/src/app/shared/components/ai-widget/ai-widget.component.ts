@@ -523,6 +523,7 @@ export class AiWidgetComponent {
   private nextId = 2;
   private conversationEpoch = 0;
   private lastPromptNonce = 0;
+  private closeTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly quickChips = computed(() => {
     if (this.auth.isStaff()) return STAFF_CHIPS;
@@ -576,12 +577,22 @@ export class AiWidgetComponent {
         });
       }
     });
+    // Only one floating assistant at a time: the test helper and this one close each other.
+    effect(() => {
+      if (this.open()) untracked(() => this.demoHelper.activeAssistant.set('ai'));
+    });
+    effect(() => {
+      if (this.demoHelper.activeAssistant() === 'demo') untracked(() => this.close());
+    });
     effect(() => {
       const req = this.demoHelper.aiPromptRequest();
       if (!req || req.nonce === this.lastPromptNonce) return;
       this.lastPromptNonce = req.nonce;
       untracked(() => {
+        clearTimeout(this.closeTimer);
+        this.closing.set(false);
         this.open.set(true);
+        this.demoHelper.activeAssistant.set('ai');
         this.draft = req.prompt;
         if (req.autoSend) {
           void this.send();
@@ -593,7 +604,8 @@ export class AiWidgetComponent {
   protected close(): void {
     if (this.closing() || !this.open()) return;
     this.closing.set(true);
-    setTimeout(() => {
+    clearTimeout(this.closeTimer);
+    this.closeTimer = setTimeout(() => {
       this.open.set(false);
       this.expanded.set(false);
       this.closing.set(false);

@@ -7,6 +7,39 @@ import { AiWidgetComponent } from './ai-widget.component';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ChatResponse } from '../../../core/models/athar.models';
+import { DemoHelperService } from '../../../core/services/demo-helper.service';
+
+describe('AiWidgetComponent assistant handoff', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AiWidgetComponent],
+      providers: [provideRouter([]), { provide: ApiService, useValue: { chat: vi.fn().mockReturnValue(of(null)) } }],
+    }).compileComponents();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps the conversation open when a demo prompt arrives during a pending close', () => {
+    vi.useFakeTimers();
+    const demo = TestBed.inject(DemoHelperService);
+    const fixture = TestBed.createComponent(AiWidgetComponent);
+    const comp = fixture.componentInstance as unknown as { open: { (): boolean; set: (v: boolean) => void } };
+    comp.open.set(true);
+    fixture.detectChanges();
+
+    // Expanding the test helper starts the delayed close…
+    demo.activeAssistant.set('demo');
+    fixture.detectChanges();
+    // …and a demo AI prompt arrives before that close finishes.
+    demo.requestAiPrompt('ما فئات العضوية؟', false);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(600);
+    fixture.detectChanges();
+
+    expect(comp.open()).toBe(true);
+    expect(demo.activeAssistant()).toBe('ai');
+  });
+});
 
 describe('AiWidgetComponent redirect confirmation', () => {
   let apiMock: { chat: ReturnType<typeof vi.fn> };

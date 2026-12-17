@@ -58,11 +58,11 @@ function formatBylaws(n: number): string {
     }
 
     <section class="mt-6 grid gap-4 sm:grid-cols-2" aria-label="ملخص الفهرس">
-      <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
+      <article class="ui-card ui-reveal rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
         <h2 class="text-xs font-bold text-[#666666]">ملفات اللوائح</h2>
         <p class="mt-2 text-3xl font-extrabold tabular-nums text-[#23224E]">{{ num(bylaws().length) }}</p>
       </article>
-      <article class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
+      <article class="ui-card ui-reveal rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
         <h2 class="text-xs font-bold text-[#666666]">المواد المفهرسة</h2>
         <p class="mt-2 text-3xl font-extrabold tabular-nums text-[#3D3D96]">{{ num(totalArticles()) }}</p>
       </article>

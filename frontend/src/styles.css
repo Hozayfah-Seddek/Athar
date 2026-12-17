@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './cxa-tokens.css';
+@import './ui-kit.css';
 
 /*
  * Official CXA Brand System (docs/CXA/cxa-brand-main/CXA-BRAND.md)

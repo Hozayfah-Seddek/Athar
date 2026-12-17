@@ -84,7 +84,7 @@ function parseMarkdownBlocks(raw: string): MarkdownBlock[] {
         } @else {
           <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             @for (article of filtered(); track article.id) {
-              <article class="flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
+              <article class="ui-card ui-reveal flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
                 <div>
                   <div class="flex items-center justify-between gap-2 text-xs">
                     <span class="rounded-full bg-[#3D3D96]/10 px-3 py-1 font-bold text-[#3D3D96]">{{ article.category }}</span>

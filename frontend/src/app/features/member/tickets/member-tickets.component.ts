@@ -102,13 +102,14 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
 
         <div class="grid gap-6 lg:grid-cols-12">
           <!-- Ticket list -->
-          <section aria-label="قائمة تذاكري" class="lg:col-span-5">
+          <section aria-label="قائمة تذاكري" class="lg:col-span-5 lg:block" [class.hidden]="mobileDetail() && !!selected()">
             <ul class="space-y-3" [attr.aria-busy]="loading()">
               @for (t of filteredTickets(); track t.id) {
                 <li>
                   <button
                     type="button"
-                    (click)="selectTicket(t)"
+                    (click)="openTicket(t)"
+                    [attr.data-ticket-id]="t.id"
                     class="w-full rounded-2xl border bg-white p-4 text-start transition"
                     [class]="selectedId() === t.id
                       ? 'border-[#3D3D96] ring-2 ring-[#3D3D96]/15 shadow-sm'
@@ -132,7 +133,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                   </button>
                 </li>
               } @empty {
-                <li class="rounded-2xl border border-dashed border-[#d1d5db] bg-white p-10 text-center text-sm text-[#666666]">
+                <li class="ui-card ui-reveal rounded-2xl border border-dashed border-[#d1d5db] bg-white p-10 text-center text-sm text-[#666666]">
                   @if (loading()) {
                     جارٍ تحميل تذاكرك…
                   } @else if (filter() === 'LIVE') {
@@ -148,10 +149,14 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
           </section>
 
           <!-- Selected ticket conversation -->
-          <section aria-label="تفاصيل التذكرة والمحادثة" class="lg:col-span-7">
+          <section aria-label="تفاصيل التذكرة والمحادثة" class="lg:col-span-7 lg:block" [class.hidden]="!mobileDetail() || !selected()">
             @if (selected(); as t) {
-              <div class="flex flex-col rounded-2xl border border-[#e5e7eb] bg-white shadow-xs">
+              <div class="ui-enter flex flex-col rounded-2xl border border-[#e5e7eb] bg-white shadow-xs">
                 <header class="border-b border-[#e5e7eb] p-5">
+                  <button type="button" id="ticket-back-btn" (click)="closeDetail()" class="-ms-2 mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-[#3D3D96] hover:bg-slate-100 lg:hidden">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                    كل التذاكر
+                  </button>
                   <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                       <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -164,7 +169,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                         <span class="text-[#666666]">{{ intentLabel(t.intent) }}</span>
                       </div>
                       <h2 class="mt-2.5 text-lg font-extrabold text-[#23224E]">{{ t.summaryAr ?? 'تذكرة دعم' }}</h2>
-                      <p class="mt-1 font-mono text-xs text-[#666666]" dir="ltr">#{{ t.id }}</p>
+                      <p class="mt-1 font-mono text-xs text-[#666666]" dir="ltr" [title]="t.id">#{{ t.id.slice(0, 8) }}</p>
                     </div>
                     @if (t.status !== 'CLOSED') {
                       <button
@@ -192,12 +197,12 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                 <!-- Thread body -->
                 <div class="max-h-[460px] space-y-3 overflow-y-auto bg-[#f8f9fa]/70 p-5" [attr.aria-busy]="loadingMessages()">
                   <!-- Initial question -->
-                  <article class="rounded-2xl border border-[#3D3D96]/20 bg-white p-4 shadow-2xs">
-                    <div class="flex items-center justify-between gap-2 text-xs">
-                      <span class="font-bold text-[#3D3D96]">طلبك الأساسي</span>
-                      <span class="text-[#666666]">{{ dateTime(t.createdAt) }}</span>
+                  <article class="me-auto max-w-[90%] rounded-2xl rounded-ss-md border border-[#3D3D96]/20 bg-[#3D3D96] p-4 text-sm text-white shadow-2xs">
+                    <div class="flex items-center justify-between gap-3 text-xs text-white/75">
+                      <span class="font-bold text-white">أنت · الطلب الأساسي</span>
+                      <span>{{ dateTime(t.createdAt) }}</span>
                     </div>
-                    <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#23224E]">{{ t.questionRedacted }}</p>
+                    <p class="mt-1.5 whitespace-pre-line leading-relaxed">{{ t.questionRedacted }}</p>
                   </article>
 
                   @if (messagesError()) {
@@ -247,8 +252,15 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                       placeholder="اكتب ردك أو أي تفاصيل إضافية لفريق الدعم…"
                       [value]="replyDraft()"
                       (input)="replyDraft.set($any($event.target).value)"
-                      class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] px-3.5 py-2.5 text-sm"
+                      (keydown.control.enter)="sendReply($event, t)"
+                      (keydown.meta.enter)="sendReply($event, t)"
+                      aria-describedby="member-reply-hint"
+                      class="mt-1.5 max-h-60 min-h-24 w-full rounded-xl border border-[#dfe3ee] px-3.5 py-2.5 text-sm [field-sizing:content]"
                     ></textarea>
+                    <p id="member-reply-hint" class="mt-1 flex justify-between text-[11px] text-[#666666]">
+                      <span>Ctrl + Enter للإرسال</span>
+                      <span class="tabular-nums" dir="ltr">{{ replyDraft().length }} / 2000</span>
+                    </p>
                     @if (replyError()) {
                       <p role="alert" class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{{ replyError() }}</p>
                     }
@@ -447,6 +459,39 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
   });
   protected readonly filter = signal<TicketFilter>('LIVE');
   protected readonly selectedId = signal<string | null>(null);
+  /** Phones show either the list or one ticket; this is true only after the member opens a ticket. */
+  protected readonly mobileDetail = signal(false);
+
+  /** Opening the ticket that is already selected keeps its unsent reply draft. */
+  protected openTicket(t: MemberTicket): void {
+    if (this.selectedId() !== t.id) {
+      this.selectTicket(t);
+    } else {
+      // Same ticket: refresh the conversation (new staff replies) but keep the draft.
+      void this.loadMessages(t.id, this.selectionSeq);
+    }
+    this.mobileDetail.set(true);
+    // On phones the list (and the focused button) disappears: move focus into the conversation.
+    this.focusAfterSwitch(() => document.getElementById('ticket-back-btn'));
+  }
+
+  protected closeDetail(): void {
+    const id = this.selectedId();
+    this.mobileDetail.set(false);
+    // Back to the ticket's own button; if the filter hid it (e.g. a closed ticket under «النشطة»),
+    // fall back to the selected filter tab, which is always visible.
+    this.focusAfterSwitch(
+      () =>
+        (id ? document.querySelector<HTMLElement>(`[data-ticket-id="${CSS.escape(id)}"]`) : null) ??
+        document.querySelector<HTMLElement>('[role="tablist"] [aria-selected="true"]'),
+    );
+  }
+
+  /** Only when the two panes are switched (below lg); on desktop both stay visible and focus is left alone. */
+  private focusAfterSwitch(find: () => HTMLElement | null): void {
+    if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 1023.98px)').matches) return;
+    setTimeout(() => find()?.focus(), 0);
+  }
   protected readonly messages = signal<TicketMessage[]>([]);
   protected readonly replyDraft = signal('');
   protected readonly loading = signal(false);
@@ -503,6 +548,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
             this.filter.set('ALL');
           }
           this.selectTicket(match);
+          this.mobileDetail.set(true);
         }
       }
     });
@@ -578,6 +624,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
           this.filter.set('LIVE');
         }
         this.selectTicket(created);
+        this.mobileDetail.set(true);
         this.createDialog().nativeElement.close();
       }
       void this.loadTickets();
@@ -629,6 +676,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
           this.filter.set('ALL');
         }
         this.selectTicket(requested);
+        this.mobileDetail.set(true);
       } else if (current && list.some((t) => t.id === current)) {
         void this.loadMessages(current, this.selectionSeq);
       } else if (visible.length > 0) {

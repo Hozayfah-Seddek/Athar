@@ -157,7 +157,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
         } @else {
           <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             @for (item of filtered(); track item.id) {
-              <article class="flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
+              <article class="ui-card ui-reveal flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
                 <div>
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-1.5">

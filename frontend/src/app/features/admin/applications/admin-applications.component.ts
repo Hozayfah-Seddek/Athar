@@ -65,9 +65,9 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
           placeholder="مثال: ATH-00001001 أو سارة"
           [value]="q()"
           (input)="onQueryInput($any($event.target).value)"
-          class="w-full flex-1 rounded-xl border border-[#dfe3ee] bg-white px-4"
+          class="min-h-12 w-full flex-1 rounded-xl border border-[#dfe3ee] bg-white px-4"
         />
-        <button type="submit" class="rounded-xl bg-[#23224E] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#3D3D96]">بحث</button>
+        <button type="submit" class="min-h-12 rounded-xl border border-[#dfe3ee] bg-white px-6 text-sm font-bold text-[#23224E] transition hover:bg-[#f4f6fb] sm:w-auto">بحث</button>
       </div>
       <fieldset>
         <legend class="text-xs font-bold text-[#666666]">الحالة</legend>
@@ -153,9 +153,37 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
 
     <section class="mt-5 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white" [attr.aria-busy]="loading()">
       <h2 class="visually-hidden">نتائج السجل</h2>
-      <div class="overflow-x-auto">
+      <!-- Mobile: one card per member instead of a wide table -->
+      <ul class="divide-y divide-[#f0f2f7] md:hidden">
+        @for (row of rows(); track row.id) {
+          <li class="ui-reveal flex items-start justify-between gap-3 p-4">
+            <div class="min-w-0">
+              <p class="truncate font-bold text-[#23224E]">{{ row.fullNameAr }}</p>
+              <p class="mt-0.5 font-mono text-xs text-[#666666]" dir="ltr">{{ row.membershipNumber }}</p>
+              <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-bold" [class]="MEMBER_STATUS[row.status].tone">
+                  <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ MEMBER_STATUS[row.status].label }}
+                </span>
+                <span class="text-[#23224E]">{{ row.tierNameAr }}</span>
+                <span class="tabular-nums text-[#3D3D96]">{{ num(row.points) }} نقطة</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              (click)="openDetails(row)"
+              [attr.aria-label]="'إجراءات ' + row.fullNameAr"
+              class="inline-grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#e5e7eb] text-[#23224E] hover:bg-[#f4f6fb]"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="5" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="12" cy="19" r="1" /></svg>
+            </button>
+          </li>
+        } @empty {
+          <li class="px-4 py-10 text-center text-[#666666]">{{ loading() ? 'جارٍ التحميل…' : 'لا توجد نتائج مطابقة.' }}</li>
+        }
+      </ul>
+      <div class="hidden overflow-x-auto md:block">
         <table class="w-full text-sm">
-          <thead class="border-b border-[#e5e7eb] bg-[#f8f9fa] text-xs text-[#666666]">
+          <thead class="sticky top-0 border-b border-[#e5e7eb] bg-[#f8f9fa] text-xs text-[#666666]">
             <tr>
               <th scope="col" class="px-4 py-3.5 text-start font-bold">العضو</th>
               <th scope="col" class="px-4 py-3.5 text-start font-bold">رقم العضوية</th>
@@ -176,7 +204,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
                 <td class="px-4 py-3.5 font-mono text-xs font-semibold text-[#23224E]" dir="ltr">{{ row.membershipNumber }}</td>
                 <td class="px-4 py-3.5 font-medium text-[#23224E]">{{ row.tierNameAr }}</td>
                 <td class="px-4 py-3.5">
-                  <span class="rounded-md px-2.5 py-0.5 text-xs font-bold whitespace-nowrap" [class]="MEMBER_STATUS[row.status].tone">{{ MEMBER_STATUS[row.status].label }}</span>
+                  <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap" [class]="MEMBER_STATUS[row.status].tone"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ MEMBER_STATUS[row.status].label }}</span>
                 </td>
                 <td class="px-4 py-3.5 font-semibold tabular-nums text-[#3D3D96]">{{ num(row.points) }}</td>
                 <td class="px-4 py-3.5 whitespace-nowrap text-[#666666]">{{ date(row.expiresAt) }}</td>
