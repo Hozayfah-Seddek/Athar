@@ -123,6 +123,33 @@ describe('DemoHelperComponent question tests', () => {
     expect(router.navigateByUrl).toHaveBeenNthCalledWith(2, '/directory/me');
   });
 
+  it('exposes 3 main scenarios and 1 grace-period case scenario and reloads /member on switch', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const select = root.querySelector('#demo-scenario-select') as HTMLSelectElement;
+    const groups = Array.from(select.querySelectorAll('optgroup'));
+    expect(groups.map((g) => Array.from(g.querySelectorAll('option')).map((o) => o.value))).toEqual([
+      ['GUEST', 'ACTIVE_MEMBER', 'STAFF'],
+      ['GRACE_PERIOD'],
+    ]);
+
+    Object.defineProperty(router, 'url', { configurable: true, get: () => '/member' });
+    select.value = 'GRACE_PERIOD';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(demo.impersonate).toHaveBeenCalledWith('GRACE_PERIOD');
+    expect(router.navigateByUrl).toHaveBeenNthCalledWith(1, '/studio', { skipLocationChange: true });
+    expect(router.navigateByUrl).toHaveBeenNthCalledWith(2, '/member');
+  });
+
+  it('keeps the AI bot tester available independently of the selected scenario', () => {
+    buttonContaining('فتح المساعد وإرسال السؤال').click();
+    expect(demo.requestAiPrompt).toHaveBeenCalledWith(
+      'ما هي شروط العضوية وحقوق التصويت في الجمعية العمومية حسب اللائحة؟',
+      true,
+    );
+  });
+
   function buttonContaining(text: string): HTMLButtonElement {
     const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
       .find((candidate) =>

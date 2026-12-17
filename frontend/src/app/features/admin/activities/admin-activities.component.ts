@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
+import { ToastService } from '../../../core/services/toast.service';
+import { WarningService } from '../../../core/services/warning.service';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { ACTIVITY_TYPE, dateTime, fromRiyadhInput, num, toRiyadhInput } from '../admin-format';
 import { ActivityType, AdminActivity, Attendee, CheckInResult } from '../admin.models';
@@ -194,8 +196,8 @@ type ScanOutcome =
             <div class="grid gap-4 sm:grid-cols-2">
               <div>
                 <label for="a-starts" class="block text-sm font-semibold text-slate-800">الموعد (بتوقيت الرياض)</label>
-                <input id="a-starts" name="startsAt" type="datetime-local" required [value]="editing() ? toRiyadhInput(editing()!.startsAt) : ''" class="mt-1 w-full rounded-xl border border-slate-300 px-3" dir="ltr" />
-                <span class="error-msg">حدد الموعد.</span>
+                <input id="a-starts" name="startsAt" type="datetime-local" required [min]="effectiveMinStartsAt()" [value]="editing() ? toRiyadhInput(editing()!.startsAt) : ''" class="mt-1 w-full rounded-xl border border-slate-300 px-3" dir="ltr" />
+                <span class="error-msg">حدد موعداً حالياً أو مستقبلياً.</span>
               </div>
               <div>
                 <label for="a-points" class="block text-sm font-semibold text-slate-800">النقاط لكل حاضر</label>
@@ -221,6 +223,8 @@ type ScanOutcome =
 export class AdminActivitiesComponent implements OnInit, OnDestroy {
   private readonly api = inject(AdminApiService);
   private readonly injector = inject(Injector);
+  private readonly toast = inject(ToastService);
+  private readonly warning = inject(WarningService);
   private readonly formDialog = viewChild.required<ElementRef<HTMLDialogElement>>('formDialog');
   private readonly manualInput = viewChild<ElementRef<HTMLInputElement>>('manualInput');
 
@@ -231,6 +235,12 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
   protected readonly attendeesError = signal<string | null>(null);
   protected readonly outcome = signal<ScanOutcome | null>(null);
   protected readonly editing = signal<AdminActivity | null>(null);
+  protected readonly minStartsAt = signal(toRiyadhInput(new Date().toISOString()));
+  protected readonly effectiveMinStartsAt = computed(() => {
+    const current = this.editing();
+    if (current && new Date(current.startsAt).getTime() < Date.now() - 60_000) return null;
+    return this.minStartsAt();
+  });
   protected readonly formOpen = signal(false);
   protected readonly formError = signal<string | null>(null);
   protected readonly loading = signal(false);
@@ -319,10 +329,17 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
       if (this.loading()) void this.load();
       if (this.selectedId() !== activity.id) return; // staff moved to another activity meanwhile
       this.outcome.set({ kind: result.alreadyCheckedIn ? 'repeat' : 'ok', result });
+      if (result.alreadyCheckedIn) {
+        this.toast.info('حضور مسجّل مسبقاً', `${result.fullNameAr} (${result.membershipNumber})`);
+      } else {
+        this.toast.success('تم تسجيل الحضور', `${result.fullNameAr} · +${result.pointsAwarded} نقطة`);
+      }
       if (!result.alreadyCheckedIn) void this.loadAttendees(activity.id); // a failure here is not a failed check-in
     } catch (e) {
       if (this.selectedId() !== activity.id) return;
-      this.outcome.set({ kind: 'error', code, message: checkInErrorMessage(e) });
+      const msg = checkInErrorMessage(e);
+      this.outcome.set({ kind: 'error', code, message: msg });
+      this.toast.error('تعذر تسجيل الحضور', msg);
     } finally {
       this.checking.set(false);
       this.processNext();
@@ -363,6 +380,7 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
   protected openForm(a: AdminActivity | null): void {
     this.formSession++;
     this.formError.set(null);
+    this.minStartsAt.set(toRiyadhInput(new Date().toISOString()));
     this.editing.set(a);
     this.formOpen.set(true);
     this.formDialog().nativeElement.showModal();
@@ -380,41 +398,69 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
     if (this.saving()) return;
     const session = this.formSession;
     const data = new FormData(event.target as HTMLFormElement);
+    const startsAtRaw = field(data, 'startsAt');
+    const startsAtIso = fromRiyadhInput(startsAtRaw);
+    const current = this.editing();
+    const unchangedPast = current && toRiyadhInput(current.startsAt) === startsAtRaw;
+    if (!unchangedPast && new Date(startsAtIso).getTime() < Date.now() - 60_000) {
+      const msg = 'لا يمكن اختيار موعد في الماضي.';
+      this.formError.set(msg);
+      this.toast.warning('موعد غير صالح', msg);
+      return;
+    }
     const body = {
       titleAr: field(data, 'titleAr').trim(),
       type: field(data, 'type') as ActivityType,
-      startsAt: fromRiyadhInput(field(data, 'startsAt')),
+      startsAt: startsAtIso,
       points: Number(field(data, 'points') || 0),
     };
-    const current = this.editing();
     this.saving.set(true);
     this.formError.set(null);
     this.error.set(null); // a retry replaces any error left by an earlier, closed form
     try {
       if (current) {
         await this.api.updateActivity(current.id, body);
+        this.toast.success('تم التحديث', `تم تحديث الفعالية «${body.titleAr}».`);
       } else {
         await this.api.createActivity(body);
+        this.toast.success('تمت الإضافة', `تم إنشاء الفعالية «${body.titleAr}».`);
       }
       if (session === this.formSession) this.formDialog().nativeElement.close();
       await this.load();
     } catch (e) {
       // Keep the form open with the typed values and show why, inside the dialog that sent it.
-      if (session === this.formSession) this.formError.set(errorMessage(e));
-      else this.error.set(errorMessage(e));
+      const detail = e instanceof HttpErrorResponse ? String((e.error as { detail?: string } | null)?.detail ?? '') : '';
+      const msg = detail.includes('cannot be in the past') ? 'لا يمكن اختيار موعد في الماضي.' : errorMessage(e);
+      if (session === this.formSession) this.formError.set(msg);
+      else this.error.set(msg);
+      this.toast.error('تعذر حفظ الفعالية', msg);
     } finally {
       this.saving.set(false);
     }
   }
 
-  protected async remove(a: AdminActivity): Promise<void> {
-    if (!confirm(`حذف «${a.titleAr}»؟ لا يمكن التراجع.`)) return;
+  protected remove(a: AdminActivity): void {
+    this.warning.confirm(
+      `حذف الفعالية «${a.titleAr}»؟ لا يمكن التراجع عن هذا الإجراء.`,
+      () => void this.executeRemove(a),
+      undefined,
+      'حذف الفعالية',
+      'danger',
+      'حذف الفعالية',
+      'إلغاء',
+    );
+  }
+
+  private async executeRemove(a: AdminActivity): Promise<void> {
     try {
       await this.api.deleteActivity(a.id);
       if (this.selectedId() === a.id) this.selectedId.set(null);
+      this.toast.success('تم الحذف', `تم حذف الفعالية «${a.titleAr}».`);
       await this.load();
     } catch (e) {
-      this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      this.error.set(msg);
+      this.toast.error('تعذر الحذف', msg);
     }
   }
 

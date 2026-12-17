@@ -31,6 +31,8 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
 
     Optional<Member> findByPaymentReference(String paymentReference);
 
+    Optional<Member> findByReferralCodeIgnoreCase(String referralCode);
+
     long countByStatus(Member.Status status);
 
     long countByStatusAndRoleAndExpiresAtBetween(Member.Status status, Member.Role role, Instant start, Instant end);

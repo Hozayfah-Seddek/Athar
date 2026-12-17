@@ -26,6 +26,7 @@ import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
 import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.NewsService;
 import sa.cx.athar.service.PaymentService;
 
 import java.time.Instant;
@@ -40,6 +41,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -89,6 +91,8 @@ class AdminControllerTest {
     private MembershipService membership;
     @MockitoBean
     private PaymentService paymentService;
+    @MockitoBean
+    private NewsService newsService;
 
     private static MembershipTier sampleTier() {
         MembershipTier tier = new MembershipTier();
@@ -355,6 +359,34 @@ class AdminControllerTest {
 
     @Test
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void suspend_recordsRedactedReason_andReinstateClearsWhenOmitted() throws Exception {
+        Member m = new Member();
+        m.setId(MEMBER_ID);
+        m.setMembershipNumber("ATH-00001007");
+        m.setFullNameAr("عبدالله القحطاني");
+        m.setEmail("abdullah@athar.cx.sa");
+        m.setRole(Member.Role.MEMBER);
+        m.setStatus(Member.Status.ACTIVE);
+        m.setJoinedAt(Instant.now().minusSeconds(3600));
+        m.setExpiresAt(Instant.now().plusSeconds(86400));
+        m.setTier(sampleTier());
+
+        when(members.findByIdForUpdate(MEMBER_ID)).thenReturn(Optional.of(m));
+        mvc.perform(post("/api/admin/applications/" + MEMBER_ID + "/suspend").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"  مخالفة اللائحة — تواصل عبر test@example.com  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUSPENDED"))
+                .andExpect(jsonPath("$.statusReason").value("مخالفة اللائحة — تواصل عبر [EMAIL]"));
+
+        mvc.perform(post("/api/admin/applications/" + MEMBER_ID + "/reinstate").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.statusReason").isEmpty());
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
     void staff_returnsStaffNamesWithoutPii_andTicketAssigneeValidatesStaffRole() throws Exception {
         UUID staffId = UUID.fromString("00000000-0000-0000-0000-000000000099");
         Member staff = new Member();
@@ -491,5 +523,43 @@ class AdminControllerTest {
         mvc.perform(post("/api/admin/payments/" + paymentId + "/confirm").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CAPTURED"));
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void news_adminCrudEndpointsWork() throws Exception {
+        UUID articleId = UUID.randomUUID();
+        sa.cx.athar.dto.NewsArticleDTO dto = new sa.cx.athar.dto.NewsArticleDTO(
+                articleId, "cxa-news-1", "إعلان الملتقى", "ملخص", "تفاصيل الخبر",
+                "فعاليات", true, Instant.now(), "مشرف عمليات أثر", Instant.now());
+        when(newsService.listAllAdmin()).thenReturn(List.of(dto));
+        when(newsService.create(any(), eq("staff@athar.cx.sa"))).thenReturn(dto);
+        when(newsService.update(eq(articleId), any())).thenReturn(dto);
+
+        mvc.perform(get("/api/admin/news"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].slug").value("cxa-news-1"));
+
+        mvc.perform(post("/api/admin/news")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"slug\":\"cxa-news-1\",\"titleAr\":\"إعلان الملتقى\",\"bodyMd\":\"تفاصيل الخبر\",\"published\":true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.titleAr").value("إعلان الملتقى"));
+
+        mvc.perform(put("/api/admin/news/" + articleId)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"slug\":\"cxa-news-1\",\"titleAr\":\"إعلان الملتقى\",\"bodyMd\":\"تفاصيل الخبر\",\"published\":true}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(delete("/api/admin/news/" + articleId).with(csrf()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void news_adminEndpointsForbidMembers() throws Exception {
+        mvc.perform(get("/api/admin/news")).andExpect(status().isForbidden());
     }
 }

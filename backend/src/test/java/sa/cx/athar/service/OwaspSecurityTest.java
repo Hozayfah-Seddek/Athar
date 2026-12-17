@@ -114,6 +114,21 @@ class OwaspSecurityTest {
     private KpiService kpiService;
 
     @MockitoBean
+    private sa.cx.athar.repository.MemberServiceOfferingRepository memberServices;
+
+    @MockitoBean
+    private MemberServiceMarketplaceService marketplaceService;
+
+    @MockitoBean
+    private MentorshipService mentorshipService;
+
+    @MockitoBean
+    private NewsService newsService;
+
+    @MockitoBean
+    private sa.cx.athar.repository.ReferralRedemptionRepository referralRedemptions;
+
+    @MockitoBean
     private PaymentWebhookService webhookService;
 
     // =========================================================================

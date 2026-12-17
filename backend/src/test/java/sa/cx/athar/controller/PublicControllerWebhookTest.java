@@ -12,10 +12,13 @@ import sa.cx.athar.model.Payment;
 import sa.cx.athar.repository.CxDomainRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
+import sa.cx.athar.repository.MemberServiceOfferingRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.OrganizationRepository;
 import sa.cx.athar.service.CesService;
 import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.MentorshipService;
+import sa.cx.athar.service.NewsService;
 import sa.cx.athar.service.PaymentGatewayException;
 import sa.cx.athar.service.PaymentService;
 import sa.cx.athar.service.PaymentWebhookService;
@@ -51,6 +54,12 @@ class PublicControllerWebhookTest {
     private PaymentWebhookService webhooks;
     @MockitoBean
     private MemberRepository members;
+    @MockitoBean
+    private MemberServiceOfferingRepository services;
+    @MockitoBean
+    private MentorshipService mentorshipService;
+    @MockitoBean
+    private NewsService newsService;
 
     @Test
     void webhook_succeedsWithoutCsrf_andForwardsRawBodyAndHashstring() throws Exception {

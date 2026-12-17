@@ -25,6 +25,8 @@ import { AuthService } from '../../../core/services/auth.service';
             <h3 class="mb-4 text-base font-semibold text-white">العضويات</h3>
             <ul class="space-y-3 text-sm text-white/65">
               <li><a routerLink="/tiers" class="transition hover:text-white">فئات العضوية</a></li>
+              <li><a routerLink="/services" class="transition hover:text-white">سوق الخدمات</a></li>
+              <li><a routerLink="/news" class="transition hover:text-white">الأخبار والإعلانات</a></li>
               <li><a routerLink="/register" class="transition hover:text-white">طلب انضمام جديد</a></li>
               <li><a routerLink="/login" class="transition hover:text-white">تسجيل الدخول</a></li>
             </ul>
@@ -34,12 +36,17 @@ import { AuthService } from '../../../core/services/auth.service';
               <li><a routerLink="/admin" class="transition hover:text-white">نظرة عامة</a></li>
               <li><a routerLink="/admin/applications" class="transition hover:text-white">سجل العضويات</a></li>
               <li><a routerLink="/admin/activities" class="transition hover:text-white">الفعاليات والحضور</a></li>
+              <li><a routerLink="/admin/news" class="transition hover:text-white">الأخبار والإعلانات</a></li>
               <li><a routerLink="/admin/tickets" class="transition hover:text-white">تذاكر الدعم</a></li>
             </ul>
           } @else if (auth.hasUnlockedPortal()) {
             <h3 class="mb-4 text-base font-semibold text-white">بوابة الأعضاء</h3>
             <ul class="space-y-3 text-sm text-white/65">
               <li><a routerLink="/member" class="transition hover:text-white">لوحة العضو</a></li>
+              <li><a routerLink="/services" class="transition hover:text-white">سوق الخدمات</a></li>
+              <li><a routerLink="/member/services" class="transition hover:text-white">خدماتي المهنية</a></li>
+              <li><a routerLink="/mentorship" class="transition hover:text-white">الإرشاد المهني</a></li>
+              <li><a routerLink="/news" class="transition hover:text-white">الأخبار والإعلانات</a></li>
               <li><a routerLink="/directory" class="transition hover:text-white">دليل الأعضاء</a></li>
               <li><a routerLink="/studio" class="transition hover:text-white">بطاقة العضوية</a></li>
               <li><a routerLink="/checkin" class="transition hover:text-white">تسجيل حضور الفعاليات</a></li>

@@ -1,6 +1,8 @@
 import { Component, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BankTransferPayment } from '../../../core/models/athar.models';
+import { ToastService } from '../../../core/services/toast.service';
+import { WarningService } from '../../../core/services/warning.service';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { date, dateTime, MEMBER_STATUS, num, sar } from '../admin-format';
 import { ApplicationRow, MemberStatus } from '../admin.models';
@@ -179,22 +181,13 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
                 <td class="px-4 py-3.5 font-semibold tabular-nums text-[#3D3D96]">{{ num(row.points) }}</td>
                 <td class="px-4 py-3.5 whitespace-nowrap text-[#666666]">{{ date(row.expiresAt) }}</td>
                 <td class="px-4 py-3.5 whitespace-nowrap">
-                  <div class="flex flex-nowrap items-center gap-2">
-                    @if (row.status === 'PENDING_REVIEW') {
-                      <button type="button" (click)="openDetails(row)" class="rounded-xl border border-[#e5e7eb] bg-white px-3 py-1.5 text-xs font-bold text-[#23224E] transition hover:bg-[#f4f6fb]">تفاصيل</button>
-                      <button type="button" (click)="ask(row, 'approve')" class="rounded-xl bg-[#3D3D96] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#32327D]">قبول</button>
-                      <button type="button" (click)="ask(row, 'reject')" class="rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-50">رفض</button>
-                    } @else if (row.status === 'REJECTED') {
-                      <span class="text-xs text-[#666666]">—</span>
-                    } @else if (row.status === 'SUSPENDED') {
-                      <button type="button" (click)="ask(row, 'reinstate')" class="rounded-xl border border-[#e5e7eb] bg-white px-3 py-1.5 text-xs font-bold text-[#23224E] transition hover:bg-[#f4f6fb]">إعادة التفعيل</button>
-                    } @else {
-                      <button type="button" (click)="ask(row, 'suspend')" class="rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-50">إيقاف</button>
-                    }
-                    @if (row.tierCode === 'AMBASSADOR' && row.welcomePostStatus === 'SCHEDULED') {
-                      <button type="button" (click)="publishWelcomePost(row)" [disabled]="busy()" class="rounded-xl border border-[#3D3D96]/30 bg-[#3D3D96]/8 px-3 py-1.5 text-xs font-bold text-[#3D3D96] transition hover:bg-[#3D3D96]/15">نشر الترحيب</button>
-                    }
-                  </div>
+                  <button
+                    type="button"
+                    (click)="openDetails(row)"
+                    class="rounded-xl border border-[#e5e7eb] bg-white px-3.5 py-1.5 text-xs font-bold text-[#23224E] transition hover:bg-[#f4f6fb]"
+                  >
+                    إجراءات
+                  </button>
                 </td>
               </tr>
             } @empty {
@@ -233,7 +226,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
               <dd class="mt-0.5 font-mono text-xs font-semibold text-[#23224E]" dir="ltr">{{ d.email }}</dd>
             </div>
             <div>
-              <dt class="text-xs text-[#666666]">الفئة المطلوبة</dt>
+              <dt class="text-xs text-[#666666]">الفئة</dt>
               <dd class="mt-0.5 font-bold text-[#23224E]">{{ d.tierNameAr }} <span class="font-mono text-xs font-normal text-[#666666]" dir="ltr">({{ d.tierCode }})</span></dd>
             </div>
             <div>
@@ -245,18 +238,46 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
               <dd class="mt-0.5 text-xs font-semibold text-[#23224E]">{{ dateTime(d.createdAt) }}</dd>
             </div>
             <div>
+              <dt class="text-xs text-[#666666]">تنتهي في</dt>
+              <dd class="mt-0.5 text-xs font-semibold text-[#23224E]">{{ date(d.expiresAt) }}</dd>
+            </div>
+            <div>
               <dt class="text-xs text-[#666666]">النقاط</dt>
               <dd class="mt-0.5 font-semibold tabular-nums text-[#3D3D96]">{{ num(d.points) }}</dd>
             </div>
           </dl>
+          <div
+            class="mt-4 rounded-2xl border p-4 text-sm"
+            [class]="
+              d.statusReason && (d.status === 'SUSPENDED' || d.status === 'REJECTED')
+                ? 'border-red-200 bg-red-50/70 text-red-950'
+                : 'border-[#f0f2f7] bg-[#f8f9fa] text-[#23224E]'
+            "
+          >
+            <p class="text-xs font-bold" [class]="d.statusReason && (d.status === 'SUSPENDED' || d.status === 'REJECTED') ? 'text-red-800' : 'text-[#666666]'">
+              السبب / الملاحظة
+            </p>
+            @if (d.statusReason) {
+              <p class="mt-1 whitespace-pre-line leading-relaxed">{{ d.statusReason }}</p>
+            } @else {
+              <p class="mt-1 text-xs text-[#666666]">لا توجد ملاحظة مسجلة.</p>
+            }
+          </div>
           <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
             <button type="button" (click)="detailsDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#23224E] hover:bg-[#f4f6fb]">إغلاق</button>
-            @if (d.status === 'PENDING_REVIEW') {
-              <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+              @if (d.tierCode === 'AMBASSADOR' && d.welcomePostStatus === 'SCHEDULED') {
+                <button type="button" (click)="publishWelcomePost(d)" [disabled]="busy()" class="rounded-xl border border-[#3D3D96]/30 bg-[#3D3D96]/8 px-4 py-2 text-sm font-bold text-[#3D3D96] hover:bg-[#3D3D96]/15 disabled:opacity-50">نشر الترحيب</button>
+              }
+              @if (d.status === 'PENDING_REVIEW') {
                 <button type="button" (click)="decideFromDetails(d, 'reject')" class="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-50">رفض</button>
                 <button type="button" (click)="decideFromDetails(d, 'approve')" class="rounded-xl bg-[#3D3D96] px-4 py-2 text-sm font-bold text-white hover:bg-[#32327D]">قبول الطلب</button>
-              </div>
-            }
+              } @else if (d.status === 'SUSPENDED') {
+                <button type="button" (click)="decideFromDetails(d, 'reinstate')" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800">إعادة التفعيل</button>
+              } @else if (d.status !== 'REJECTED') {
+                <button type="button" (click)="decideFromDetails(d, 'suspend')" class="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-50">إيقاف العضوية</button>
+              }
+            </div>
           </div>
         </div>
       }
@@ -271,6 +292,18 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
             <span class="font-mono text-xs text-[#666666]" dir="ltr"> ({{ p.row.membershipNumber }})</span>
           </p>
           <p class="mt-2 text-sm text-[#666666]">{{ copy[p.action].body }}</p>
+          <div class="mt-4">
+            <label for="app-action-reason" class="block text-xs font-bold text-[#23224E]">السبب أو الملاحظة (اختياري)</label>
+            <textarea
+              id="app-action-reason"
+              rows="3"
+              maxlength="500"
+              [value]="reason()"
+              (input)="reason.set($any($event.target).value)"
+              placeholder="اكتب سبباً أو ملاحظة مختصرة لهذا الإجراء…"
+              class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] bg-[#f8f9fa] px-3 py-2 text-sm text-[#23224E] focus:border-[#3D3D96] focus:bg-white focus:outline-none"
+            ></textarea>
+          </div>
           @if (dialogError()) {
             <p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{{ dialogError() }}</p>
           }
@@ -289,6 +322,8 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
   private readonly api = inject(AdminApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly warning = inject(WarningService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('confirmDialog');
   private readonly detailsDialog = viewChild.required<ElementRef<HTMLDialogElement>>('detailsDialog');
 
@@ -319,6 +354,7 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
   protected readonly dialogError = signal<string | null>(null);
   protected readonly pending = signal<{ row: ApplicationRow; action: Action } | null>(null);
   protected readonly inspecting = signal<ApplicationRow | null>(null);
+  protected readonly reason = signal('');
 
   protected readonly copy = ACTION_COPY;
   protected readonly MEMBER_STATUS = MEMBER_STATUS;
@@ -340,21 +376,42 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
     void this.loadBankTransfers();
   }
 
-  protected async resolveBankTransfer(bt: BankTransferPayment, confirm: boolean): Promise<void> {
+  protected resolveBankTransfer(bt: BankTransferPayment, confirm: boolean): void {
+    if (this.busy()) return;
+    this.warning.confirm(
+      confirm
+        ? `تأكيد التحويل البنكي للعضو ${bt.fullNameAr} وتفعيل عضويته؟`
+        : `رفض التحويل البنكي للعضو ${bt.fullNameAr}؟`,
+      () => void this.executeResolveBankTransfer(bt, confirm),
+      undefined,
+      confirm ? 'تأكيد التحويل البنكي' : 'رفض التحويل البنكي',
+      confirm ? 'info' : 'danger',
+      confirm ? 'تأكيد التحويل' : 'رفض التحويل',
+      'إلغاء',
+    );
+  }
+
+  private async executeResolveBankTransfer(bt: BankTransferPayment, confirm: boolean): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
     try {
       if (confirm) {
         await this.api.confirmBankTransfer(bt.id);
-        this.notice.set(`تم تأكيد التحويل البنكي وتفعيل عضوية ${bt.fullNameAr}`);
+        const msg = `تم تأكيد التحويل البنكي وتفعيل عضوية ${bt.fullNameAr}`;
+        this.notice.set(msg);
+        this.toast.success('تم تأكيد التحويل', msg);
       } else {
         await this.api.rejectBankTransfer(bt.id);
-        this.notice.set(`تم رفض التحويل البنكي لـ ${bt.fullNameAr}`);
+        const msg = `تم رفض التحويل البنكي لـ ${bt.fullNameAr}`;
+        this.notice.set(msg);
+        this.toast.info('تم رفض التحويل', msg);
       }
       await Promise.all([this.load(), this.loadBankTransfers()]);
     } catch (e) {
-      this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      this.error.set(msg);
+      this.toast.error('تعذر معالجة التحويل', msg);
     } finally {
       this.busy.set(false);
     }
@@ -367,9 +424,14 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
     try {
       const updated = await this.api.updateWelcomePost(row.id, 'PUBLISHED');
       this.rows.update((list) => list.map((r) => (r.id === updated.id ? updated : r)));
-      this.notice.set(`تم توثيق نشر ترحيب السفير لـ ${row.fullNameAr}`);
+      if (this.inspecting()?.id === updated.id) this.inspecting.set(updated);
+      const msg = `تم توثيق نشر ترحيب السفير لـ ${row.fullNameAr}`;
+      this.notice.set(msg);
+      this.toast.success('تم التوثيق', msg);
     } catch (e) {
-      this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      this.error.set(msg);
+      this.toast.error('تعذر التوثيق', msg);
     } finally {
       this.busy.set(false);
     }
@@ -431,6 +493,7 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
 
   protected ask(row: ApplicationRow, action: Action): void {
     this.dialogError.set(null);
+    this.reason.set('');
     this.pending.set({ row, action });
     this.dialog().nativeElement.showModal();
   }
@@ -438,6 +501,7 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
   protected onDialogClosed(): void {
     this.pending.set(null);
     this.dialogError.set(null);
+    this.reason.set('');
   }
 
   protected async run(): Promise<void> {
@@ -447,7 +511,7 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
     this.error.set(null);
     this.dialogError.set(null);
     try {
-      const updated = await this.api.applicationAction(p.row.id, p.action);
+      const updated = await this.api.applicationAction(p.row.id, p.action, this.reason());
       // Show the new state at once (dropping the row if it no longer matches the status filter),
       // then reload: load() bumps requestSeq, so an older search can no longer overwrite this result.
       const filter = this.status();
@@ -456,13 +520,17 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
           ? rows.filter((r) => r.id !== updated.id)
           : rows.map((r) => (r.id === updated.id ? updated : r)),
       );
-      this.notice.set(`${ACTION_COPY[p.action].done}: ${updated.fullNameAr}`);
+      const msg = `${ACTION_COPY[p.action].done}: ${updated.fullNameAr}`;
+      this.notice.set(msg);
+      this.toast.success(ACTION_COPY[p.action].title, msg);
       if (this.pending() === p) this.dialog().nativeElement.close();
       void this.load();
     } catch (e) {
       // Keep the confirmation open and explain why, unless staff already closed it.
-      if (this.pending() === p) this.dialogError.set(errorMessage(e));
-      else this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      if (this.pending() === p) this.dialogError.set(msg);
+      else this.error.set(msg);
+      this.toast.error('تعذر تنفيذ الإجراء', msg);
     } finally {
       this.busy.set(false);
     }

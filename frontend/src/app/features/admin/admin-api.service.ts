@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { BankTransferPayment, CxDomain } from '../../core/models/athar.models';
+import { BankTransferPayment, CxDomain, NewsArticle } from '../../core/models/athar.models';
 import {
   ActivityInput,
   AdminActivity,
@@ -15,6 +15,7 @@ import {
   CxDomainInput,
   Department,
   MemberStatus,
+  NewsArticleInput,
   Page,
   StaffMember,
   TicketMessage,
@@ -43,8 +44,9 @@ export class AdminApiService {
     return firstValueFrom(this.http.get<Page<ApplicationRow>>('/api/admin/applications', { params }));
   }
 
-  applicationAction(id: string, action: 'approve' | 'reject' | 'suspend' | 'reinstate'): Promise<ApplicationRow> {
-    return firstValueFrom(this.http.post<ApplicationRow>(`/api/admin/applications/${id}/${action}`, {}));
+  applicationAction(id: string, action: 'approve' | 'reject' | 'suspend' | 'reinstate', reason?: string): Promise<ApplicationRow> {
+    const trimmed = reason?.trim();
+    return firstValueFrom(this.http.post<ApplicationRow>(`/api/admin/applications/${id}/${action}`, trimmed ? { reason: trimmed } : {}));
   }
 
   updateWelcomePost(id: string, status: 'NOT_APPLICABLE' | 'SCHEDULED' | 'PUBLISHED'): Promise<ApplicationRow> {
@@ -168,6 +170,22 @@ export class AdminApiService {
 
   reindexBylaws(): Promise<{ indexed: boolean }> {
     return firstValueFrom(this.http.post<{ indexed: boolean }>('/api/ai/admin/bylaws/reindex', {}));
+  }
+
+  news(): Promise<NewsArticle[]> {
+    return firstValueFrom(this.http.get<NewsArticle[]>('/api/admin/news'));
+  }
+
+  createNews(req: NewsArticleInput): Promise<NewsArticle> {
+    return firstValueFrom(this.http.post<NewsArticle>('/api/admin/news', req));
+  }
+
+  updateNews(id: string, req: NewsArticleInput): Promise<NewsArticle> {
+    return firstValueFrom(this.http.put<NewsArticle>(`/api/admin/news/${id}`, req));
+  }
+
+  deleteNews(id: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`/api/admin/news/${id}`));
   }
 }
 

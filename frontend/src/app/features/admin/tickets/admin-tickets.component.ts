@@ -1,5 +1,6 @@
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { ToastService } from '../../../core/services/toast.service';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { dateTime, DEPARTMENT, departmentLabel, intentLabel, num, priorityBadge, TICKET_PRIORITY, TICKET_STATUS } from '../admin-format';
 import { Department, StaffMember, TicketMessage, TicketPriority, TicketRow, TicketStatus } from '../admin.models';
@@ -294,6 +295,7 @@ const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
 export class AdminTicketsComponent implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('detailDialog');
 
   protected readonly statusOptions: { value: TicketStatus | null; label: string }[] = [
@@ -492,17 +494,19 @@ export class AdminTicketsComponent implements OnInit {
         if (this.replyDraft() === submitted) this.replyDraft.set('');
         this.active.set(updated);
       }
-      this.notice.set(
-        updated.memberId
-          ? `تم إرسال الرد على التذكرة #${ticketId} — بانتظار رد العضو.`
-          : `تم تسجيل الرد على التذكرة #${ticketId}.`,
-      );
+      const msg = updated.memberId
+        ? `تم إرسال الرد على التذكرة #${ticketId} — بانتظار رد العضو.`
+        : `تم تسجيل الرد على التذكرة #${ticketId}.`;
+      this.notice.set(msg);
+      this.toast.success('تم إرسال الرد', msg);
     } catch (e) {
+      const msg = errorMessage(e);
       if (session === this.dialogSession && this.active()?.id === ticketId) {
-        this.replyError.set(errorMessage(e));
+        this.replyError.set(msg);
       } else {
-        this.error.set(errorMessage(e));
+        this.error.set(msg);
       }
+      this.toast.error('تعذر إرسال الرد', msg);
     } finally {
       this.sendingReply.set(false);
       this.busyIds.update((ids) => {
@@ -590,10 +594,13 @@ export class AdminTicketsComponent implements OnInit {
       const updated = await this.api.updateTicket(t.id, change);
       this.reconcileTicket(updated);
       this.notice.set(message);
+      this.toast.success('تم تحديث التذكرة', message);
       if (this.loading()) void this.load();
       return null;
     } catch (e) {
-      return errorMessage(e);
+      const msg = errorMessage(e);
+      this.toast.error('تعذر تحديث التذكرة', msg);
+      return msg;
     } finally {
       this.busyIds.update((ids) => {
         const next = new Set(ids);

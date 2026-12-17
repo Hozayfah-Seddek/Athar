@@ -14,6 +14,26 @@ export const routes: Routes = [
     title: 'فئات العضوية | أثر',
   },
   {
+    path: 'services',
+    loadComponent: () =>
+      import('./features/public/services/services-marketplace.component').then(
+        (m) => m.ServicesMarketplaceComponent,
+      ),
+    title: 'سوق خدمات الأعضاء | أثر',
+  },
+  {
+    path: 'news',
+    loadComponent: () =>
+      import('./features/public/news/news-feed.component').then((m) => m.NewsFeedComponent),
+    title: 'الأخبار والإعلانات | أثر',
+  },
+  {
+    path: 'news/:slug',
+    loadComponent: () =>
+      import('./features/public/news/news-feed.component').then((m) => m.NewsFeedComponent),
+    title: 'الأخبار والإعلانات | أثر',
+  },
+  {
     path: 'register',
     component: RegistrationWizardComponent,
     canActivate: [personaGuard('guest')],
@@ -62,6 +82,24 @@ export const routes: Routes = [
       ),
     canActivate: [personaGuard('active-member')],
     title: 'تذاكري | أثر',
+  },
+  {
+    path: 'member/services',
+    loadComponent: () =>
+      import('./features/member/services/member-services.component').then(
+        (m) => m.MemberServicesComponent,
+      ),
+    canActivate: [personaGuard('active-member')],
+    title: 'خدماتي المهنية | أثر',
+  },
+  {
+    path: 'mentorship',
+    loadComponent: () =>
+      import('./features/member/mentorship/mentorship.component').then(
+        (m) => m.MentorshipComponent,
+      ),
+    canActivate: [personaGuard('active-member')],
+    title: 'الإرشاد المهني | أثر',
   },
   {
     path: 'checkin',

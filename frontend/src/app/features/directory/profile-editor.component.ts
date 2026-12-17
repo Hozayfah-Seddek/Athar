@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { CxDomain } from '../../core/models/athar.models';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'athar-profile-editor',
@@ -14,8 +15,7 @@ import { AuthService } from '../../core/services/auth.service';
       <div class="cxa-page-hero">
         <div class="mx-auto flex max-w-2xl flex-wrap items-end justify-between gap-3">
           <div>
-            <span class="cxa-eyebrow">دليل الأعضاء — PDPL</span>
-            <h1 class="mt-3 text-2xl font-extrabold text-white sm:text-3xl">ملفي في دليل الأعضاء</h1>
+            <h1 class="text-2xl font-extrabold text-white sm:text-3xl">ملفي في دليل الأعضاء</h1>
             <p class="mt-1.5 text-sm text-white/75">
               تحكّم بظهور خبراتك المهنية في الدليل العام وفق تفضيلات الخصوصية.
             </p>
@@ -154,6 +154,7 @@ import { AuthService } from '../../core/services/auth.service';
 export class ProfileEditorComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
 
   protected readonly bioAr = signal('');
   protected readonly specialties = signal<string[]>([]);
@@ -301,10 +302,14 @@ export class ProfileEditorComponent implements OnInit {
       this.specialtiesText.set(savedSpecs.join('، '));
       this.showInDirectory.set(updated.showInDirectory);
       this.speakerAvailable.set(updated.speakerAvailable);
-      this.notice.set('تم حفظ ملفك وتفضيلات الظهور بنجاح.');
+      const msg = 'تم حفظ ملفك وتفضيلات الظهور بنجاح.';
+      this.notice.set(msg);
+      this.toast.success('تم حفظ الملف', msg);
     } catch {
       if (this.auth.sessionVersion() === saveSession) {
-        this.error.set('تعذر حفظ الملف. تحقق من الحقول المدخلة وحاول مرة أخرى.');
+        const msg = 'تعذر حفظ الملف. تحقق من الحقول المدخلة وحاول مرة أخرى.';
+        this.error.set(msg);
+        this.toast.error('تعذر حفظ الملف', msg);
       }
     } finally {
       this.saving.set(false);

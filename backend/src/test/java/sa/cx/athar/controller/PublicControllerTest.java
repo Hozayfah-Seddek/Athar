@@ -17,10 +17,13 @@ import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.repository.CxDomainRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
 import sa.cx.athar.repository.MemberRepository;
+import sa.cx.athar.repository.MemberServiceOfferingRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.OrganizationRepository;
 import sa.cx.athar.service.CesService;
 import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.MentorshipService;
+import sa.cx.athar.service.NewsService;
 import sa.cx.athar.service.PaymentWebhookService;
 
 import java.util.List;
@@ -81,6 +84,12 @@ class PublicControllerTest {
     private PaymentWebhookService webhooks;
     @MockitoBean
     private MemberRepository members;
+    @MockitoBean
+    private MemberServiceOfferingRepository services;
+    @MockitoBean
+    private MentorshipService mentorshipService;
+    @MockitoBean
+    private NewsService newsService;
 
     @Test
     void tiers_returnsPublishedPublicTiersWithoutAuth() throws Exception {
@@ -394,5 +403,74 @@ class PublicControllerTest {
 
         assertThat(orgBody).contains("شركة الريادة").contains("GOLD_ORG");
         assertThat(orgBody).doesNotContain("representativeMobile");
+    }
+
+    @Test
+    void services_mentors_andNews_returnPublicDataWithoutPii() throws Exception {
+        MembershipTier tier = new MembershipTier();
+        tier.setNameAr("سفير");
+        Member provider = new Member();
+        provider.setFullNameAr("سارة العتيبي");
+        provider.setFullNameEn("Sara Al-Otaibi");
+        provider.setTier(tier);
+        sa.cx.athar.model.MemberServiceOffering svc = new sa.cx.athar.model.MemberServiceOffering();
+        svc.setId(UUID.randomUUID());
+        svc.setProvider(provider);
+        svc.setTitle("استشارة تجربة العميل");
+        svc.setDescription("مراجعة رحلات المستفيدين");
+        svc.setServiceType(sa.cx.athar.model.MemberServiceOffering.ServiceType.PAID);
+        svc.setActive(true);
+        when(services.findByActiveTrueAndServiceTypeAndProviderStatusInOrderByCreatedAtDesc(
+                eq(sa.cx.athar.model.MemberServiceOffering.ServiceType.PAID), any()))
+                .thenReturn(List.of(svc));
+
+        String svcBody = mvc.perform(get("/api/public/services").param("serviceType", "PAID"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(svcBody).contains("استشارة تجربة العميل").contains("سارة العتيبي");
+        assertThat(svcBody).doesNotContain("email").doesNotContain("phone").doesNotContain("membershipNumber");
+
+        when(mentorshipService.listPublicMentors()).thenReturn(List.of(
+                new sa.cx.athar.dto.MentorDTO(UUID.randomUUID(), "نورة الشهري", "Noura", "سفير", "خبيرة قياس الجهد", List.of("CES"))));
+        mvc.perform(get("/api/public/mentors"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].fullNameAr").value("نورة الشهري"));
+
+        sa.cx.athar.dto.NewsArticleDTO article = new sa.cx.athar.dto.NewsArticleDTO(
+                UUID.randomUUID(), "cxa-summit-2026", "انطلاق ملتقى تجربة العميل",
+                "ملخص الملتقى", "تفاصيل الملتقى", "فعاليات", true, java.time.Instant.now(), "فريق التحرير", java.time.Instant.now());
+        when(newsService.listPublished()).thenReturn(List.of(article));
+        when(newsService.getPublishedBySlug("cxa-summit-2026")).thenReturn(article);
+        when(newsService.getPublishedBySlug("draft-only")).thenThrow(new java.util.NoSuchElementException("Article not found"));
+
+        mvc.perform(get("/api/public/news"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].slug").value("cxa-summit-2026"));
+
+        mvc.perform(get("/api/public/news/cxa-summit-2026"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.titleAr").value("انطلاق ملتقى تجربة العميل"));
+
+        mvc.perform(get("/api/public/news/draft-only"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void onboarding_forwardsOptionalReferralCode() throws Exception {
+        when(membership.onboard(any())).thenReturn(new OnboardingDTO.Result("ATH-00001099", "ACTIVE", "ref_1", null));
+
+        String jsonWithRef = VALID_ONBOARDING_JSON.replace(
+                "\"tierCode\": \"AMBASSADOR\"",
+                "\"tierCode\": \"AMBASSADOR\",\n              \"linkedinUrl\": \"https://www.linkedin.com/in/sara\",\n              \"referralCode\": \"REF-ABC123\"");
+
+        mvc.perform(post("/api/public/onboarding")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonWithRef))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<OnboardingDTO> captor = ArgumentCaptor.forClass(OnboardingDTO.class);
+        verify(membership).onboard(captor.capture());
+        assertThat(captor.getValue().referralCode()).isEqualTo("REF-ABC123");
     }
 }

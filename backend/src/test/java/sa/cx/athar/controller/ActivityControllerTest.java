@@ -54,7 +54,7 @@ class ActivityControllerTest {
             {
               "titleAr": "ورشة تجربة العميل",
               "type": "WORKSHOP",
-              "startsAt": "2026-07-01T16:00:00Z",
+              "startsAt": "2028-07-01T16:00:00Z",
               "points": 20
             }
             """;
@@ -145,7 +145,7 @@ class ActivityControllerTest {
         ActivityDTO dto = captor.getValue();
         assertThat(dto.titleAr()).isEqualTo("ورشة تجربة العميل");
         assertThat(dto.type()).isEqualTo(Activity.Type.WORKSHOP);
-        assertThat(dto.startsAt()).isEqualTo(Instant.parse("2026-07-01T16:00:00Z"));
+        assertThat(dto.startsAt()).isEqualTo(Instant.parse("2028-07-01T16:00:00Z"));
         assertThat(dto.points()).isEqualTo(20);
     }
 
@@ -159,8 +159,27 @@ class ActivityControllerTest {
                                 {
                                   "titleAr": " ",
                                   "type": "WORKSHOP",
-                                  "startsAt": "2026-07-01T16:00:00Z",
+                                  "startsAt": "2028-07-01T16:00:00Z",
                                   "points": -1
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
+    void create_pastStartsAt_returns400() throws Exception {
+        mvc.perform(post("/api/admin/activities")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "titleAr": "فعالية قديمة",
+                                  "type": "EVENT",
+                                  "startsAt": "2020-01-01T10:00:00Z",
+                                  "points": 10
                                 }
                                 """))
                 .andExpect(status().isBadRequest());

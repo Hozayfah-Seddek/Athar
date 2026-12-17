@@ -29,7 +29,8 @@ public record OnboardingDTO(
         @Valid CompanyInfo company,
         @NotBlank String tierCode,
         @Size(max = 255) String linkedinUrl,
-        @Size(max = 700_000) String photoUrl) {
+        @Size(max = 700_000) String photoUrl,
+        @Size(max = 20) String referralCode) {
 
     private static final java.util.regex.Pattern LINKEDIN_URL_RE =
             java.util.regex.Pattern.compile("(?i)^https?://([a-z0-9-]+\\.)?linkedin\\.com/.*$");
@@ -41,7 +42,18 @@ public record OnboardingDTO(
             Boolean newsletterOptIn, Member.AccountType accountType, CompanyInfo company, String tierCode) {
         this(firstNameAr, lastNameAr, firstNameEn, lastNameEn, nationalId, phone, birthDate, gender,
                 email, password, agreedPrivacy, agreedTerms, newsletterOptIn, accountType, company, tierCode,
-                null, null);
+                null, null, null);
+    }
+
+    public OnboardingDTO(
+            String firstNameAr, String lastNameAr, String firstNameEn, String lastNameEn,
+            String nationalId, String phone, LocalDate birthDate, Member.Gender gender,
+            String email, String password, Boolean agreedPrivacy, Boolean agreedTerms,
+            Boolean newsletterOptIn, Member.AccountType accountType, CompanyInfo company, String tierCode,
+            String linkedinUrl, String photoUrl) {
+        this(firstNameAr, lastNameAr, firstNameEn, lastNameEn, nationalId, phone, birthDate, gender,
+                email, password, agreedPrivacy, agreedTerms, newsletterOptIn, accountType, company, tierCode,
+                linkedinUrl, photoUrl, null);
     }
 
     public boolean resolvedNewsletterOptIn() {

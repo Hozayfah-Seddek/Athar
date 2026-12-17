@@ -9,12 +9,18 @@ import org.springframework.web.bind.annotation.*;
 import sa.cx.athar.dto.BankTransferPaymentDTO;
 import sa.cx.athar.dto.BankTransferRequestDTO;
 import sa.cx.athar.dto.CESScoreDTO;
+import sa.cx.athar.dto.CreateMemberServiceRequest;
+import sa.cx.athar.dto.CreateMentorshipRequest;
 import sa.cx.athar.dto.MemberDashboardDTO;
 import sa.cx.athar.dto.MemberProfileDTO;
+import sa.cx.athar.dto.MemberServiceDTO;
+import sa.cx.athar.dto.MemberServiceRequestDTO;
 import sa.cx.athar.dto.MemberTicketDTO;
+import sa.cx.athar.dto.MentorshipBookingDTO;
 import sa.cx.athar.dto.PartnerOfferDTO;
 import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.dto.TicketMessageDTO;
+import sa.cx.athar.dto.UpdateMentorshipStatusRequest;
 import sa.cx.athar.dto.UpgradeOptionDTO;
 import sa.cx.athar.dto.UpgradeRequestDTO;
 import sa.cx.athar.model.Activity;
@@ -31,11 +37,14 @@ import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.PartnerOfferRepository;
 import sa.cx.athar.repository.PaymentRepository;
+import sa.cx.athar.repository.ReferralRedemptionRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.CesService;
 import sa.cx.athar.service.KpiService;
+import sa.cx.athar.service.MemberServiceMarketplaceService;
 import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.MentorshipService;
 import sa.cx.athar.service.NoteRedactor;
 
 import java.time.Instant;
@@ -62,6 +71,9 @@ public class MemberController {
     private final SupportTicketRepository tickets;
     private final SupportTicketMessageRepository ticketMessages;
     private final KpiService kpis;
+    private final MemberServiceMarketplaceService marketplace;
+    private final MentorshipService mentorshipService;
+    private final ReferralRedemptionRepository referralRedemptions;
 
     @GetMapping("/me")
     @Transactional(readOnly = true)
@@ -78,8 +90,11 @@ public class MemberController {
                 .map(Payment::getBankTransferReference)
                 .orElse(null);
         List<UpgradeOptionDTO> upgradeOptions = computeUpgradeOptions(m);
+        long referredCount = referralRedemptions.countByReferrerIdAndPointsAwardedGreaterThan(memberId, 0);
+        int referralPointsEarned = referralRedemptions.sumPointsAwardedByReferrerId(memberId);
         return MemberDashboardDTO.of(
-                m, eventsAttended, workshopsAttended, volunteerCount, cesResponses, pendingBankRef, upgradeOptions);
+                m, eventsAttended, workshopsAttended, volunteerCount, cesResponses,
+                pendingBankRef, upgradeOptions, referredCount, referralPointsEarned);
     }
 
     private List<UpgradeOptionDTO> computeUpgradeOptions(Member m) {
@@ -163,6 +178,77 @@ public class MemberController {
                 .map(PartnerOfferDTO::of).toList();
     }
 
+    // ---------------------------------------------------------------- Member Services Marketplace
+
+    @GetMapping("/services")
+    public List<MemberServiceDTO> myServices(Authentication auth) {
+        return marketplace.listOwned(current(auth).getId());
+    }
+
+    @PostMapping("/services")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MemberServiceDTO createMyService(Authentication auth, @Valid @RequestBody CreateMemberServiceRequest req) {
+        return marketplace.create(current(auth).getId(), req);
+    }
+
+    @PutMapping("/services/{id}")
+    public MemberServiceDTO updateMyService(Authentication auth,
+                                            @PathVariable UUID id,
+                                            @Valid @RequestBody CreateMemberServiceRequest req) {
+        return marketplace.update(current(auth).getId(), id, req);
+    }
+
+    @DeleteMapping("/services/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMyService(Authentication auth, @PathVariable UUID id) {
+        marketplace.delete(current(auth).getId(), id);
+    }
+
+    @PatchMapping("/services/{id}/toggle")
+    public MemberServiceDTO toggleMyService(Authentication auth, @PathVariable UUID id) {
+        return marketplace.toggle(current(auth).getId(), id);
+    }
+
+    @GetMapping("/service-requests")
+    public List<MemberServiceRequestDTO> myServiceRequests(Authentication auth) {
+        return marketplace.listRequests(current(auth).getId());
+    }
+
+    @PostMapping("/services/{id}/requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MemberServiceRequestDTO requestService(Authentication auth,
+                                                  @PathVariable UUID id,
+                                                  @Valid @RequestBody MemberServiceRequestDTO.Create req) {
+        return marketplace.createRequest(current(auth).getId(), id, req);
+    }
+
+    @PatchMapping("/service-requests/{id}/status")
+    public MemberServiceRequestDTO updateServiceRequestStatus(Authentication auth,
+                                                              @PathVariable UUID id,
+                                                              @Valid @RequestBody MemberServiceRequestDTO.UpdateStatus req) {
+        return marketplace.updateRequestStatus(current(auth).getId(), id, req.status());
+    }
+
+    // ---------------------------------------------------------------- 1-on-1 Mentorship Booking
+
+    @GetMapping("/mentorships")
+    public List<MentorshipBookingDTO> myMentorships(Authentication auth) {
+        return mentorshipService.listForMember(current(auth).getId());
+    }
+
+    @PostMapping("/mentorships")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MentorshipBookingDTO createMentorship(Authentication auth, @Valid @RequestBody CreateMentorshipRequest req) {
+        return mentorshipService.book(current(auth).getId(), req);
+    }
+
+    @PatchMapping("/mentorships/{id}/status")
+    public MentorshipBookingDTO updateMentorshipStatus(Authentication auth,
+                                                       @PathVariable UUID id,
+                                                       @Valid @RequestBody UpdateMentorshipStatusRequest req) {
+        return mentorshipService.updateStatus(current(auth).getId(), id, req.status());
+    }
+
     @GetMapping("/tickets")
     @Transactional(readOnly = true)
     public List<MemberTicketDTO> myTickets(Authentication auth) {
@@ -190,7 +276,7 @@ public class MemberController {
         t.setDepartment(dept);
         t.setCategory(category);
         t.setIntent("MEMBER_DIRECT");
-        t.setPriority(priorityForCategory(category));
+        t.setPriority(SupportTicket.defaultPriorityFor(dept));
         t.setSummaryAr(buildTicketSummary(dept, redactedSubject, redactedMessage));
         t.setQuestionRedacted(redactedMessage);
         t.setStatus(SupportTicket.Status.OPEN);
@@ -201,14 +287,6 @@ public class MemberController {
         SupportTicket saved = tickets.save(t);
         kpis.refreshAfterCommit();
         return MemberTicketDTO.of(saved);
-    }
-
-    private static SupportTicket.Priority priorityForCategory(SupportTicket.Category category) {
-        return switch (category) {
-            case COMPLAINT -> SupportTicket.Priority.HIGH;
-            case SUGGESTION -> SupportTicket.Priority.LOW;
-            default -> SupportTicket.Priority.NORMAL;
-        };
     }
 
     private static String buildTicketSummary(SupportTicket.Department dept, String subject, String message) {

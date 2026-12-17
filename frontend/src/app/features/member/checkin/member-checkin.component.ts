@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { ToastService } from '../../../core/services/toast.service';
 import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
 
 interface CheckInResult {
@@ -74,6 +75,7 @@ type State =
 export class MemberCheckInComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
 
   protected readonly state = signal<State>({ kind: 'loading' });
   protected readonly result = computed(() => {
@@ -94,7 +96,9 @@ export class MemberCheckInComponent implements OnInit {
     const activityId = params.get('a')?.trim() ?? '';
     const token = params.get('t') ?? '';
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activityId) || !token) {
-      this.state.set({ kind: 'error', message: 'الرابط غير مكتمل. امسح رمز الفعالية المعروض على الشاشة مرة أخرى.' });
+      const message = 'الرابط غير مكتمل. امسح رمز الفعالية المعروض على الشاشة مرة أخرى.';
+      this.state.set({ kind: 'error', message });
+      this.toast.error('تعذر تسجيل الحضور', message);
       return;
     }
     try {
@@ -102,8 +106,15 @@ export class MemberCheckInComponent implements OnInit {
         this.http.post<CheckInResult>(`/api/activities/${activityId}/check-in`, { token }),
       );
       this.state.set({ kind: 'ok', result });
+      if (result.alreadyCheckedIn) {
+        this.toast.info('حضورك مسجّل مسبقاً', 'تم تسجيل حضورك لهذه الفعالية من قبل.');
+      } else {
+        this.toast.success('تم تسجيل حضورك', `أُضيفت +${result.pointsAwarded} نقطة أثر إلى رصيدك.`);
+      }
     } catch (e) {
-      this.state.set({ kind: 'error', message: messageFor(e) });
+      const message = messageFor(e);
+      this.state.set({ kind: 'error', message });
+      this.toast.error('تعذر تسجيل الحضور', message);
     }
   }
 }

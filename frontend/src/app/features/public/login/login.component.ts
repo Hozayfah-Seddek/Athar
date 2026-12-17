@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
 
 @Component({
   selector: 'athar-login',
@@ -178,6 +179,7 @@ export class LoginComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
 
   private readonly paymentParam = toSignal(
     this.route.queryParamMap.pipe(map((q) => q.get('payment')?.toLowerCase() ?? null)),
@@ -217,6 +219,7 @@ export class LoginComponent {
       const me = await this.auth.login(this.email().trim(), this.password());
       this.password.set('');
       this.showPassword.set(false);
+      this.toast.success('تم تسجيل الدخول', 'مرحباً بعودتك إلى منصة أثر.');
       const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
       if (
         returnUrl &&
@@ -232,9 +235,13 @@ export class LoginComponent {
       }
     } catch (err) {
       if (err instanceof HttpErrorResponse && err.status === 401) {
-        this.errorMsg.set('البريد الإلكتروني أو كلمة المرور غير صحيحة، أو أن الحساب موقوف.');
+        const msg = 'البريد الإلكتروني أو كلمة المرور غير صحيحة، أو أن الحساب موقوف.';
+        this.errorMsg.set(msg);
+        this.toast.error('فشل تسجيل الدخول', msg);
       } else {
-        this.errorMsg.set('تعذر تسجيل الدخول حالياً. تحقق من الاتصال وحاول مجدداً.');
+        const msg = 'تعذر تسجيل الدخول حالياً. تحقق من الاتصال وحاول مجدداً.';
+        this.errorMsg.set(msg);
+        this.toast.error('تعذر تسجيل الدخول', msg);
       }
     } finally {
       this.submitting.set(false);
@@ -248,8 +255,11 @@ export class LoginComponent {
       await this.auth.logout();
       this.password.set('');
       this.showPassword.set(false);
+      this.toast.info('تم تسجيل الخروج', 'تم إنهاء جلستك بنجاح.');
     } catch {
-      this.errorMsg.set('تعذر تسجيل الخروج حالياً. يرجى المحاولة مرة أخرى.');
+      const msg = 'تعذر تسجيل الخروج حالياً. يرجى المحاولة مرة أخرى.';
+      this.errorMsg.set(msg);
+      this.toast.error('تعذر تسجيل الخروج', msg);
     } finally {
       this.submitting.set(false);
     }

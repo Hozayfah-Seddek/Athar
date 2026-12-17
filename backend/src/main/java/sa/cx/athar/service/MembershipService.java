@@ -22,9 +22,11 @@ import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.Organization;
 import sa.cx.athar.model.Payment;
+import sa.cx.athar.model.ReferralRedemption;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.OrganizationRepository;
+import sa.cx.athar.repository.ReferralRedemptionRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -88,6 +90,7 @@ public class MembershipService {
     private final PaymentService payments;
     private final MembershipService self;
     private final KpiService kpis;
+    private final ReferralRedemptionRepository referralRedemptions;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -96,7 +99,8 @@ public class MembershipService {
     public MembershipService(MemberRepository members, MembershipTierRepository tiers,
                              OrganizationRepository organizations, PasswordEncoder passwordEncoder,
                              AtharEventBus bus, PaymentService payments,
-                             @Lazy MembershipService self, KpiService kpis) {
+                             @Lazy MembershipService self, KpiService kpis,
+                             ReferralRedemptionRepository referralRedemptions) {
         this.members = members;
         this.tiers = tiers;
         this.organizations = organizations;
@@ -105,12 +109,20 @@ public class MembershipService {
         this.payments = payments;
         this.self = self;
         this.kpis = kpis;
+        this.referralRedemptions = referralRedemptions;
     }
 
     public MembershipService(MemberRepository members, MembershipTierRepository tiers,
                              OrganizationRepository organizations, PasswordEncoder passwordEncoder,
                              AtharEventBus bus, PaymentService payments, KpiService kpis) {
-        this(members, tiers, organizations, passwordEncoder, bus, payments, null, kpis);
+        this(members, tiers, organizations, passwordEncoder, bus, payments, null, kpis, null);
+    }
+
+    public MembershipService(MemberRepository members, MembershipTierRepository tiers,
+                             OrganizationRepository organizations, PasswordEncoder passwordEncoder,
+                             AtharEventBus bus, PaymentService payments, KpiService kpis,
+                             ReferralRedemptionRepository referralRedemptions) {
+        this(members, tiers, organizations, passwordEncoder, bus, payments, null, kpis, referralRedemptions);
     }
 
     @Transactional
@@ -188,7 +200,8 @@ public class MembershipService {
         // Q6: Companies go through association review first; Individuals proceed straight to payment/instant activation.
         if (accountType == Member.AccountType.COMPANY) {
             m.setStatus(Member.Status.PENDING_REVIEW);
-            members.save(m);
+            Member saved = members.save(m);
+            recordReferralIfValid(saved, req.referralCode());
             evictKpisAfterCommit();
             return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), ref, null);
         }
@@ -198,18 +211,39 @@ public class MembershipService {
             Instant now = Instant.now();
             m.activate(now);
             scheduleAmbassadorWelcomePost(m);
-            members.save(m);
-            bus.publish(new MemberJoinedEvent(m.getId(), tier.getCode(), now));
+            Member saved = members.save(m);
+            recordReferralIfValid(saved, req.referralCode());
+            bus.publish(new MemberJoinedEvent(saved.getId(), tier.getCode(), now));
             evictKpisAfterCommit();
             return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), ref, null);
         }
 
-        members.save(m);
+        Member saved = members.save(m);
+        recordReferralIfValid(saved, req.referralCode());
         int proratedHalalas = calculateProratedFeeHalalas(tier.getAnnualFeeHalalas(), LocalDate.now(RIYADH));
-        PaymentCheckoutDTO checkout = payments.start(m, Payment.Purpose.JOIN, proratedHalalas, null);
+        PaymentCheckoutDTO checkout = payments.start(saved, Payment.Purpose.JOIN, proratedHalalas, null);
         m.setPaymentReference(checkout.reference());
         evictKpisAfterCommit();
         return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), checkout.reference(), checkout.checkoutUrl());
+    }
+
+    private void recordReferralIfValid(Member referred, String rawCode) {
+        if (referralRedemptions == null || rawCode == null || rawCode.isBlank() || referred.getId() == null) {
+            return;
+        }
+        String code = rawCode.strip().toUpperCase(Locale.ROOT);
+        members.findByReferralCodeIgnoreCase(code)
+                .filter(referrer -> referrer.getId() != null
+                        && !referrer.getId().equals(referred.getId())
+                        && (referrer.getStatus() == Member.Status.ACTIVE
+                            || referrer.getStatus() == Member.Status.GRACE_PERIOD))
+                .ifPresent(referrer -> {
+                    ReferralRedemption redemption = new ReferralRedemption();
+                    redemption.setReferrer(referrer);
+                    redemption.setReferred(referred);
+                    redemption.setPointsAwarded(0);
+                    referralRedemptions.save(redemption);
+                });
     }
 
     private static String blankToNull(String raw) {

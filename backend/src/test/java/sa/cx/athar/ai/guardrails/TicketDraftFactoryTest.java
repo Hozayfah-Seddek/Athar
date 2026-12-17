@@ -30,9 +30,11 @@ class TicketDraftFactoryTest {
     }
 
     @Test
-    void suggestionsAreLowAndOrdinaryQuestionsNormal() {
-        assertThat(draft("عندي اقتراح لتحسين الورش", Department.EVENTS).priority()).isEqualTo(Priority.LOW);
-        assertThat(draft("متى موعد اللقاء السنوي؟", Department.EVENTS).priority()).isEqualTo(Priority.NORMAL);
+    void priorityFollowsDepartmentRegardlessOfKeywords() {
+        assertThat(draft("كم مبلغ الاشتراك السنوي؟", Department.FINANCE).priority()).isEqualTo(Priority.HIGH);
+        assertThat(draft("استفسار عن اللائحة", Department.LEGAL).priority()).isEqualTo(Priority.HIGH);
+        assertThat(draft("سؤال عاجل جداً", Department.MEMBERSHIP).priority()).isEqualTo(Priority.NORMAL);
+        assertThat(draft("شكوى عاجلة عن الفعالية", Department.EVENTS).priority()).isEqualTo(Priority.LOW);
         assertThat(draft("متى موعد اللقاء السنوي؟", Department.EVENTS).membershipNumber()).isNull();
     }
 
@@ -46,14 +48,10 @@ class TicketDraftFactoryTest {
     }
 
     @Test
-    void neutralPaymentQuestionsAreNotEscalated() {
-        assertThat(draft("كم مبلغ الاشتراك السنوي؟", Department.FINANCE).priority()).isEqualTo(Priority.NORMAL);
-    }
-
-    @Test
     void missingDepartmentFallsBackToMembership() {
         TicketDraftDTO d = draft("سؤال عام", null);
         assertThat(d.department()).isEqualTo(Department.MEMBERSHIP);
+        assertThat(d.priority()).isEqualTo(Priority.NORMAL);
         assertThat(d.summaryAr()).startsWith("العضويات: ");
     }
 

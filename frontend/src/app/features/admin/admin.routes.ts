@@ -49,6 +49,11 @@ export const ADMIN_ROUTES: Routes = [
         title: 'فهرس اللوائح | أثر',
         loadComponent: () => import('./bylaws/admin-bylaws.component').then((m) => m.AdminBylawsComponent),
       },
+      {
+        path: 'news',
+        title: 'الأخبار والإعلانات | أثر',
+        loadComponent: () => import('./news/admin-news.component').then((m) => m.AdminNewsComponent),
+      },
     ],
   },
 ];

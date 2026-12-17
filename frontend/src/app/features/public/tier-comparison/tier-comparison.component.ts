@@ -347,10 +347,7 @@ interface TierView extends Tier {
           <!-- Active Category Statement Right Before Cards -->
           <div class="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5 text-start">
             <div>
-              <span class="inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/80">
-                {{ selectedAudience() === 'INDIVIDUAL' ? 'فئة الأفراد' : 'فئة الجهات والشركات' }}
-              </span>
-              <h3 class="mt-2.5 text-2xl font-bold text-white">
+              <h3 class="text-2xl font-bold text-white">
                 {{ selectedAudience() === 'INDIVIDUAL' ? 'عضويات الأفراد والممارسين' : 'عضويات الجهات والشركات' }}
               </h3>
               <p class="mt-1 max-w-2xl text-sm text-[#9ca3af]">

@@ -2,6 +2,8 @@ import { Component, computed, effect, ElementRef, HostListener, inject, OnInit, 
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { WarningService } from '../../../core/services/warning.service';
 import {
   DemoHelperService,
   DemoPersona,
@@ -10,9 +12,10 @@ import {
 
 interface ScenarioDef {
   id: string;
+  group: 'MAIN' | 'CASE';
   label: string;
   hint: string;
-  persona?: DemoPersona;
+  persona: DemoPersona;
   route: string;
 }
 
@@ -32,66 +35,36 @@ interface AiQuestionGroup {
 
 const SCENARIOS: ScenarioDef[] = [
   {
-    id: 'FREE',
-    label: 'اختبار حر — استكشاف المنصة بحرية',
-    hint: 'تنقّل بحرية بين الصفحات أو بدّل الحساب الفوري من القائمة أعلاه دون شاشة دخول.',
+    id: 'GUEST',
+    group: 'MAIN',
+    label: '1. زائر جديد — اختيار العضوية والتسجيل',
+    hint: 'ينقلك لصفحة الفئات لاختيار العضوية وإكمال خطوات التسجيل، مع إمكانية تعبئة النموذج ببيانات صالحة.',
+    persona: 'GUEST',
     route: '/tiers',
   },
   {
-    id: 'REGISTER',
-    label: '1. تسجيل عضو جديد (فرد / شركة)',
-    hint: 'ينقلك لصفحة التسجيل ويتيح تعبئة فورية برقم هوية سعودي وسجل تجاري وبريد فريد صالح.',
-    persona: 'GUEST',
-    route: '/register',
-  },
-  {
-    id: 'STAFF_REVIEW',
-    label: '2. بوابة المراجعة والاعتماد (موظف)',
-    hint: 'يدخلك كمشرف عمليات ويفتح طلبات الانضمام بانتظار المراجعة لاعتمادها أو رفضها.',
-    persona: 'STAFF',
-    route: '/admin/applications?status=PENDING_REVIEW',
-  },
-  {
-    id: 'MEMBER_PAY',
-    label: '3. سداد الرسوم وتفعيل العضوية',
-    hint: 'يدخلك بحساب «فهد الدوسري» (بانتظار السداد) لتجربة زر إتمام السداد والتفعيل الفوري.',
-    persona: 'PENDING_PAYMENT',
-    route: '/member',
-  },
-  {
-    id: 'MEMBER_ACTIVE',
-    label: '4. لوحة العضو + بطاقة لينكدإن + تقييم CES',
-    hint: 'يدخلك بحساب «سارة العتيبي» (سفير نشط) لاستعراض QR العضوية، تصدير بطاقة لينكدإن، وتقييم CES.',
+    id: 'ACTIVE_MEMBER',
+    group: 'MAIN',
+    label: '2. عضو نشط — لوحة العضو والمزايا',
+    hint: 'يدخلك بحساب «سارة العتيبي» (سفير نشط) لاستعراض لوحة العضو، بطاقة لينكدإن، دليل الأعضاء، وحضور الفعاليات.',
     persona: 'ACTIVE_MEMBER',
     route: '/member',
   },
   {
-    id: 'CHECKIN',
-    label: '5. تسجيل حضور فعالية حية (QR + نقاط أثر)',
-    hint: 'ينشئ رمز حضور لحظي لفعالية جارية ويسجل حضور العضو لمنحه +50 نقطة أثر.',
-    persona: 'ACTIVE_MEMBER',
-    route: '/member',
-  },
-  {
-    id: 'DIRECTORY',
-    label: '6. دليل الأعضاء وتفضيلات الخصوصية (PDPL)',
-    hint: 'يستعرض الدليل العام للأعضاء المعتمدين مع إمكانية تعديل الموافقة والتخصصات.',
-    persona: 'ACTIVE_MEMBER',
-    route: '/directory',
-  },
-  {
-    id: 'AI_ASSISTANT',
-    label: '7. المساعد الذكي + حجب البيانات الشخصية (Zero-PII)',
-    hint: 'اختر سؤالاً جاهزاً بالأسفل لاختبار استرجاع اللوائح، التحقق من رقم العضوية، أو حجب الهوية والجوال وتصعيد تذكرة.',
-    persona: 'ACTIVE_MEMBER',
-    route: '/member',
-  },
-  {
-    id: 'ADMIN_KPIS',
-    label: '8. لوحة المؤشرات التنفيذية وفرز التذاكر',
-    hint: 'يعرض مؤشرات الإيراد السنوي وCES وتذاكر التصعيد المقنّعة بدون أي بيانات شخصية.',
+    id: 'STAFF',
+    group: 'MAIN',
+    label: '3. موظف الجمعية — لوحة الإدارة والمراجعة',
+    hint: 'يدخلك كمشرف عمليات لاستعراض لوحة المؤشرات، مراجعة طلبات الانضمام، إدارة الفئات، وفرز تذاكر الدعم.',
     persona: 'STAFF',
     route: '/admin',
+  },
+  {
+    id: 'GRACE_PERIOD',
+    group: 'CASE',
+    label: 'حالة: فترة السماح للتجديد (GRACE_PERIOD)',
+    hint: 'يدخلك بحساب «عبدالله القحطاني» المنتهية عضويته حديثاً ضمن فترة السماح لاستعراض ما يظهر للعضو وخيار التجديد.',
+    persona: 'GRACE_PERIOD',
+    route: '/member',
   },
 ];
 
@@ -333,9 +306,16 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                   [disabled]="demo.busy()"
                   class="min-h-10 w-full rounded-xl border border-[#3D3D96]/30 bg-white px-3 py-2 text-xs font-semibold text-[#23224E]"
                 >
-                  @for (s of scenarios; track s.id) {
-                    <option [value]="s.id">{{ s.label }}</option>
-                  }
+                  <optgroup label="السيناريوهات الرئيسية">
+                    @for (s of mainScenarios; track s.id) {
+                      <option [value]="s.id">{{ s.label }}</option>
+                    }
+                  </optgroup>
+                  <optgroup label="حالة خاصة">
+                    @for (s of caseScenarios; track s.id) {
+                      <option [value]="s.id">{{ s.label }}</option>
+                    }
+                  </optgroup>
                 </select>
                   <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                 </div>
@@ -344,7 +324,33 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                 </p>
               </div>
 
+              <!-- Standalone AI Bot Tester -->
               <section class="space-y-2 border-t border-gray-100 pt-3">
+                <div class="space-y-2 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 p-3">
+                  <label for="demo-ai-prompt" class="block font-bold text-[#3D3D96]">
+                    اختبار المساعد الذكي (رسائل جاهزة)
+                  </label>
+                  <div class="select-wrapper">
+                    <select
+                      id="demo-ai-prompt"
+                      [ngModel]="selectedPromptIdx()"
+                      (ngModelChange)="selectedPromptIdx.set(+$event)"
+                      class="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                    >
+                      @for (p of aiPrompts; track p.label; let idx = $index) {
+                        <option [value]="idx">{{ p.label }}</option>
+                      }
+                    </select>
+                    <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="sendAiTestPrompt()"
+                    class="w-full rounded-lg bg-[#3D3D96] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#32327D]"
+                  >
+                    فتح المساعد وإرسال السؤال
+                  </button>
+                </div>
                 <button
                   type="button"
                   (click)="openQuestionTests()"
@@ -359,7 +365,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
 
               <!-- 3. Contextual Scenario Quick-Tools -->
               @switch (selectedScenarioId()) {
-                @case ('REGISTER') {
+                @case ('GUEST') {
                   <div class="space-y-2 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 p-3">
                     <label for="demo-reg-preset" class="block font-bold text-[#3D3D96]">
                       نوع نموذج التسجيل التجريبي
@@ -386,7 +392,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                     </button>
                   </div>
                 }
-                @case ('CHECKIN') {
+                @case ('ACTIVE_MEMBER') {
                   <div class="rounded-xl border border-[#1E7A4D]/20 bg-[#1E7A4D]/5 p-3">
                     <button
                       type="button"
@@ -395,69 +401,6 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                       class="w-full rounded-lg bg-[#1E7A4D] px-3 py-2.5 text-xs font-bold text-white transition hover:opacity-95 disabled:opacity-50"
                     >
                       محاكاة مسح QR الفعالية وتسجيل +50 نقطة
-                    </button>
-                  </div>
-                }
-                @case ('AI_ASSISTANT') {
-                  <div class="space-y-2 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 p-3">
-                    <label for="demo-ai-prompt" class="block font-bold text-[#3D3D96]">
-                      رسالة اختبار جاهزة للمساعد الذكي
-                    </label>
-                    <div class="select-wrapper">
-                      <select
-                      id="demo-ai-prompt"
-                      [ngModel]="selectedPromptIdx()"
-                      (ngModelChange)="selectedPromptIdx.set(+$event)"
-                      class="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
-                    >
-                      @for (p of aiPrompts; track p.label; let idx = $index) {
-                        <option [value]="idx">{{ p.label }}</option>
-                      }
-                    </select>
-                      <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                    </div>
-                    <button
-                      type="button"
-                      (click)="sendAiTestPrompt()"
-                      class="w-full rounded-lg bg-[#3D3D96] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#32327D]"
-                    >
-                      فتح المساعد وإرسال السؤال
-                    </button>
-                  </div>
-                }
-                @case ('DIRECTORY') {
-                  <div class="flex gap-2">
-                    <button
-                      type="button"
-                      (click)="go('/directory')"
-                      class="flex-1 rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-xs font-semibold hover:bg-gray-50"
-                    >
-                      الدليل العام
-                    </button>
-                    <button
-                      type="button"
-                      (click)="go('/directory/me')"
-                      class="flex-1 rounded-lg bg-[#3D3D96] px-2.5 py-2 text-xs font-bold text-white hover:bg-[#32327D]"
-                    >
-                      إعدادات خصوصية ملفي
-                    </button>
-                  </div>
-                }
-                @case ('ADMIN_KPIS') {
-                  <div class="flex gap-2">
-                    <button
-                      type="button"
-                      (click)="go('/admin')"
-                      class="flex-1 rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-xs font-semibold hover:bg-gray-50"
-                    >
-                      المؤشرات (KPIs)
-                    </button>
-                    <button
-                      type="button"
-                      (click)="go('/admin/tickets')"
-                      class="flex-1 rounded-lg bg-[#3D3D96] px-2.5 py-2 text-xs font-bold text-white hover:bg-[#32327D]"
-                    >
-                      تذاكر الدعم المقنّعة
                     </button>
                   </div>
                 }
@@ -573,14 +516,17 @@ export class DemoHelperComponent implements OnInit {
   protected readonly demo = inject(DemoHelperService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toastService = inject(ToastService);
+  private readonly warning = inject(WarningService);
 
-  protected readonly scenarios = SCENARIOS;
+  protected readonly mainScenarios = SCENARIOS.filter((s) => s.group === 'MAIN');
+  protected readonly caseScenarios = SCENARIOS.filter((s) => s.group === 'CASE');
   protected readonly aiPrompts = AI_PROMPTS;
   protected readonly aiQuestionGroups = AI_QUESTION_GROUPS;
 
   protected readonly minimized = signal(false);
   protected readonly selectedPersona = signal<DemoPersona>('GUEST');
-  protected readonly selectedScenarioId = signal<string>('FREE');
+  protected readonly selectedScenarioId = signal<string>('GUEST');
   protected readonly regPreset = signal<RegistrationPreset>('INDIVIDUAL_AMBASSADOR');
   protected readonly selectedPromptIdx = signal(0);
   protected readonly questionTestsOpen = signal(false);
@@ -615,9 +561,12 @@ export class DemoHelperComponent implements OnInit {
     this.toast.set(null);
     try {
       await this.activatePersona(persona);
-      this.toast.set(persona === 'GUEST' ? 'تم التبديل إلى زائر' : 'تم تبديل الحساب بنجاح');
+      const msg = persona === 'GUEST' ? 'تم التبديل إلى زائر' : 'تم تبديل الحساب بنجاح';
+      this.toast.set(msg);
+      this.toastService.success('تبديل الحساب', msg);
     } catch {
       this.toast.set('تعذر تبديل الحساب');
+      this.toastService.error('تبديل الحساب', 'تعذر تبديل الحساب.');
     }
   }
 
@@ -677,8 +626,10 @@ export class DemoHelperComponent implements OnInit {
       this.closeQuestionTests();
       this.expandedQuestionGroup.set(null);
       this.toast.set('تم نسخ السؤال. فعّل الدور الموضح ثم أرسله للمساعد.');
+      this.toastService.success('تم النسخ', 'تم نسخ السؤال. فعّل الدور الموضح ثم أرسله للمساعد.');
     } catch {
       this.questionCopyError.set('تعذر نسخ السؤال تلقائياً. حدّد نص السؤال وانسخه يدوياً.');
+      this.toastService.error('تعذر النسخ', 'تعذر نسخ السؤال تلقائياً. حدّد نص السؤال وانسخه يدوياً.');
     }
   }
 
@@ -718,25 +669,20 @@ export class DemoHelperComponent implements OnInit {
     if (!sc) return;
 
     try {
-      if (
-        sc.persona &&
-        (sc.persona !== this.selectedPersona() || (sc.persona === 'GUEST' && this.auth.me().authenticated))
-      ) {
+      const switchedPersona =
+        sc.persona !== this.selectedPersona() ||
+        (sc.persona === 'GUEST' && this.auth.me().authenticated);
+      if (switchedPersona) {
         await this.demo.impersonate(sc.persona);
         this.selectedPersona.set(sc.persona);
       }
-      if (id === 'CHECKIN') {
-        await this.triggerLiveCheckIn();
-        return;
+      if (switchedPersona && sc.route === '/member' && this.router.url.startsWith('/member')) {
+        await this.router.navigateByUrl('/studio', { skipLocationChange: true });
       }
       await this.router.navigateByUrl(sc.route);
-      if (id === 'REGISTER') {
-        setTimeout(() => this.fillRegistration(), 60);
-      } else if (id === 'AI_ASSISTANT') {
-        this.demo.requestAiPrompt(AI_PROMPTS[this.selectedPromptIdx()].text, false);
-      }
     } catch {
       this.toast.set('تعذر تشغيل السيناريو');
+      this.toastService.error('السيناريو', 'تعذر تشغيل السيناريو.');
     }
   }
 
@@ -746,6 +692,7 @@ export class DemoHelperComponent implements OnInit {
     }
     this.demo.requestRegistrationFill(this.regPreset());
     this.toast.set('تمت تعبئة بيانات صالحة');
+    this.toastService.info('تعبئة النموذج', 'تمت تعبئة بيانات صالحة للتسجيل.');
   }
 
   protected async triggerLiveCheckIn(): Promise<void> {
@@ -759,8 +706,10 @@ export class DemoHelperComponent implements OnInit {
         queryParams: { a: link.activityId, t: link.token },
       });
       this.toast.set('تم تسجيل حضور الفعالية');
+      this.toastService.success('تسجيل الحضور', 'تم توليد رابط تسجيل حضور الفعالية.');
     } catch {
       this.toast.set('تعذر توليد رابط الحضور');
+      this.toastService.error('تسجيل الحضور', 'تعذر توليد رابط الحضور.');
     }
   }
 
@@ -768,9 +717,22 @@ export class DemoHelperComponent implements OnInit {
     const prompt = AI_PROMPTS[this.selectedPromptIdx()]?.text ?? AI_PROMPTS[0].text;
     this.demo.requestAiPrompt(prompt, true);
     this.toast.set('أُرسل السؤال للمساعد الذكي');
+    this.toastService.info('المساعد الذكي', 'أُرسل السؤال للمساعد الذكي.');
   }
 
-  protected async resetSeedData(): Promise<void> {
+  protected resetSeedData(): void {
+    this.warning.confirm(
+      'سيؤدي هذا الإجراء إلى إعادة تهيئة البيانات التجريبية واستبدال التعديلات الحالية. هل تريد المتابعة؟',
+      () => void this.executeResetSeedData(),
+      undefined,
+      'إعادة تهيئة البيانات',
+      'warning',
+      'إعادة التهيئة',
+      'إلغاء',
+    );
+  }
+
+  private async executeResetSeedData(): Promise<void> {
     this.toast.set(null);
     try {
       const res = await this.demo.seed();
@@ -784,14 +746,13 @@ export class DemoHelperComponent implements OnInit {
       ) {
         await this.router.navigateByUrl('/member');
       }
-      this.toast.set(`تمت التهيئة (${res.membersCount} حساب)`);
+      const msg = `تمت التهيئة (${res.membersCount} حساب)`;
+      this.toast.set(msg);
+      this.toastService.success('تهيئة البيانات', msg);
     } catch {
       this.toast.set('تعذرت تهيئة البيانات');
+      this.toastService.error('تهيئة البيانات', 'تعذرت تهيئة البيانات.');
     }
-  }
-
-  protected async go(url: string): Promise<void> {
-    await this.router.navigateByUrl(url);
   }
 
   private pillDragged = false;

@@ -12,6 +12,7 @@ import {
 } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
 import {
   DemoHelperService,
@@ -128,8 +129,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
     <div class="cxa-page-shell">
       <div class="cxa-page-hero">
         <div class="mx-auto max-w-2xl text-start">
-          <span class="cxa-eyebrow">عضوية جمعية تجربة العميل السعودية</span>
-          <h1 class="mt-3 text-3xl font-extrabold text-white sm:text-4xl">التسجيل وإصدار العضوية</h1>
+          <h1 class="text-3xl font-extrabold text-white sm:text-4xl">التسجيل وإصدار العضوية</h1>
           <p class="mt-2 text-sm text-white/75 sm:text-base">
             أكمل الخطوات الثلاث للانضمام إلى منصة أثر وإصدار رقم عضويتك الرسمي.
           </p>
@@ -647,6 +647,31 @@ export function isValidSaudiNationalId(raw: string): boolean {
               </div>
             </fieldset>
           }
+
+          <!-- Password & Confirm Password -->
+          <div class="space-y-4">
+            <div>
+              <label for="reg-referral-code" class="block text-sm font-semibold text-slate-800">
+                رمز الإحالة (اختياري)
+              </label>
+              @if (referralCode()) {
+                <p class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-[#1E7A4D]">
+                  ✓ تم تطبيق رمز الإحالة: <span class="font-mono" dir="ltr">{{ referralCode() }}</span>
+                </p>
+              }
+              <input
+                id="reg-referral-code"
+                name="referralCode"
+                type="text"
+                maxlength="20"
+                dir="ltr"
+                placeholder="REF-XXXXXX"
+                [ngModel]="referralCode()"
+                (ngModelChange)="referralCode.set($event)"
+                class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-slate-900 uppercase"
+              />
+            </div>
+          </div>
 
           <!-- Password & Confirm Password -->
           <div class="space-y-4">
@@ -1171,6 +1196,7 @@ export class RegistrationWizardComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly demoHelper = inject(DemoHelperService);
+  private readonly toast = inject(ToastService);
   private lastFillNonce = 0;
 
   constructor() {
@@ -1224,6 +1250,7 @@ export class RegistrationWizardComponent implements OnInit {
   protected readonly companyProductsSummaryAr = signal('');
   protected readonly linkedinUrl = signal('');
   protected readonly photoUrl = signal('');
+  protected readonly referralCode = signal('');
   protected readonly photoSelectionPending = signal(false);
   private activePhotoReader: FileReader | null = null;
 
@@ -1284,6 +1311,10 @@ export class RegistrationWizardComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const queryTier = this.route.snapshot.queryParamMap.get('tier');
+    const queryRef = this.route.snapshot.queryParamMap.get('ref');
+    if (queryRef?.trim()) {
+      this.referralCode.set(queryRef.trim().toUpperCase());
+    }
     this.applyInitialTier(this.tiers(), queryTier);
     try {
       const list = await firstValueFrom(this.api.getPublicTiers());
@@ -1629,6 +1660,7 @@ export class RegistrationWizardComponent implements OnInit {
       tierCode: tierSnapshot.code,
       ...(tierSnapshot.code === 'AMBASSADOR' && linkedin ? { linkedinUrl: linkedin } : {}),
       ...(tierSnapshot.code === 'AMBASSADOR' && this.photoUrl() ? { photoUrl: this.photoUrl() } : {}),
+      ...(this.referralCode().trim() ? { referralCode: this.referralCode().trim().toUpperCase() } : {}),
     };
 
     this.errorMsg.set(null);
@@ -1640,6 +1672,7 @@ export class RegistrationWizardComponent implements OnInit {
       this.submittedTier.set(tierSnapshot);
       this.result.set(res);
       this.step.set(3);
+      this.toast.success('تم تقديم الطلب', 'تم استلام طلب العضوية بنجاح.');
       const safeUrl = this.resolveSafeCheckoutUrl(res.checkoutUrl);
       if (safeUrl) {
         this.redirectToCheckout(safeUrl);
@@ -1647,7 +1680,9 @@ export class RegistrationWizardComponent implements OnInit {
       }
       queueMicrotask(() => this.step3Heading()?.nativeElement.focus());
     } catch (err) {
-      this.errorMsg.set(this.mapError(err));
+      const msg = this.mapError(err);
+      this.errorMsg.set(msg);
+      this.toast.error('تعذر إتمام التسجيل', msg);
     } finally {
       this.submitting.set(false);
     }

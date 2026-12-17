@@ -137,6 +137,7 @@ export interface OnboardingRequest {
   tierCode: string;
   linkedinUrl?: string;
   photoUrl?: string;
+  referralCode?: string;
 }
 
 export interface OnboardingResult {
@@ -174,6 +175,9 @@ export interface MemberDashboard {
   welcomePostScheduledFor?: string | null;
   pendingBankTransferRef?: string | null;
   upgradeOptions?: UpgradeOption[];
+  referralCode?: string | null;
+  referredCount?: number;
+  referralPointsEarned?: number;
 }
 
 export interface CESScoreRequest {
@@ -272,4 +276,93 @@ export interface BylawSummary {
   file: string;
   title: string;
   articles: number;
+}
+
+export type MemberServiceType = 'PAID' | 'VOLUNTEER';
+export type ServiceDeliveryMode = 'REMOTE' | 'IN_PERSON' | 'HYBRID';
+export type ServiceRequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+
+export interface MemberServiceItem {
+  id: string;
+  providerNameAr: string;
+  providerNameEn: string | null;
+  providerTierNameAr: string;
+  providerLinkedinUrl: string | null;
+  title: string;
+  description: string | null;
+  serviceType: MemberServiceType;
+  category: string | null;
+  deliveryMode: ServiceDeliveryMode;
+  priceHalalas: number | null;
+  active: boolean;
+  createdAt: string | null;
+}
+
+export interface CreateMemberServiceRequest {
+  title: string;
+  description?: string;
+  serviceType: MemberServiceType;
+  category?: string;
+  deliveryMode: ServiceDeliveryMode;
+  priceHalalas?: number | null;
+}
+
+export interface MemberServiceRequestItem {
+  id: string;
+  serviceId: string;
+  serviceTitle: string;
+  serviceType: MemberServiceType;
+  providerNameAr: string;
+  providerLinkedinUrl: string | null;
+  requesterNameAr: string;
+  requesterTierNameAr: string;
+  requesterLinkedinUrl: string | null;
+  message: string;
+  status: ServiceRequestStatus;
+  myRole: 'PROVIDER' | 'REQUESTER';
+  createdAt: string | null;
+}
+
+export interface Mentor {
+  memberId: string;
+  fullNameAr: string;
+  fullNameEn: string | null;
+  tierNameAr: string;
+  bioAr: string | null;
+  specialties: string[];
+}
+
+export type MentorshipStatus = 'REQUESTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+
+export interface MentorshipBooking {
+  id: string;
+  menteeId: string;
+  menteeNameAr: string;
+  mentorId: string;
+  mentorNameAr: string;
+  mentorTierNameAr: string;
+  topic: string;
+  scheduledAt: string;
+  status: MentorshipStatus;
+  myRole: 'MENTOR' | 'MENTEE';
+  createdAt: string | null;
+}
+
+export interface CreateMentorshipRequest {
+  mentorId: string;
+  topic: string;
+  scheduledAt: string;
+}
+
+export interface NewsArticle {
+  id: string;
+  slug: string;
+  titleAr: string;
+  summaryAr: string | null;
+  bodyMd: string;
+  category: string;
+  published: boolean;
+  publishedAt: string | null;
+  authorNameAr: string;
+  createdAt: string | null;
 }

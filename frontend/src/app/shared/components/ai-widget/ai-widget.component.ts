@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { DemoHelperService } from '../../../core/services/demo-helper.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { ChatResponse } from '../../../core/models/athar.models';
 
 interface TextSegment {
@@ -517,6 +518,7 @@ export class AiWidgetComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly demoHelper = inject(DemoHelperService);
+  private readonly toast = inject(ToastService);
   private readonly scrollArea = viewChild<ElementRef<HTMLElement>>('scrollArea');
   private nextId = 2;
   private conversationEpoch = 0;
@@ -668,6 +670,7 @@ export class AiWidgetComponent {
           text: 'تعذر الاتصال بخدمة المساعد حالياً. تأكد من تشغيل الخادم الخلفي.',
         }),
       ]);
+      this.toast.error('المساعد الذكي', 'تعذر الاتصال بخدمة المساعد حالياً.');
     } finally {
       if (!isStale()) {
         this.loading.set(false);
@@ -723,6 +726,7 @@ export class AiWidgetComponent {
         ),
       );
       this.appendAssistantResponse(res, msg.ticketQuestion);
+      this.toast.success('تم إرسال البيانات', 'تم تحويل استفسارك إلى فريق الدعم.');
     } catch {
       if (isStale()) return;
       this.messages.update((list) => [
@@ -732,6 +736,7 @@ export class AiWidgetComponent {
           text: 'تعذر إرسال بيانات التواصل إلى فريق الدعم. حاول مرة أخرى.',
         }),
       ]);
+      this.toast.error('تعذر الإرسال', 'تعذر إرسال بيانات التواصل إلى فريق الدعم.');
     } finally {
       if (!isStale()) {
         this.loading.set(false);
@@ -783,6 +788,7 @@ export class AiWidgetComponent {
         list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'accepted' as const } : m)),
       );
       this.appendAssistantResponse(res, msg.ticketQuestion);
+      this.toast.success('تم فتح التذكرة', 'تم تحويل استفسارك إلى فريق الدعم.');
     } catch (err) {
       if (isStale()) return;
       const confirmedRejection = err instanceof HttpErrorResponse && PRE_WRITE_REJECTION_STATUSES.has(err.status);
@@ -791,6 +797,7 @@ export class AiWidgetComponent {
           err.status === 429
             ? 'تم تجاوز حد الطلبات مؤقتاً. لم تُفتح التذكرة بعد، ويمكنك إعادة المحاولة بعد لحظات.'
             : 'تعذر فتح تذكرة الدعم حالياً. لم تُفتح التذكرة، ويمكنك إعادة المحاولة.';
+        this.toast.error('تعذر فتح التذكرة', text);
         this.messages.update((list) => [
           ...list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'dismissed' as const } : m)),
           this.makeMsg({
@@ -809,6 +816,7 @@ export class AiWidgetComponent {
             text: 'حدث انقطاع أثناء معالجة طلب التذكرة. يرجى التحقق من صفحة التذاكر قبل إعادة المحاولة لتجنب تكرار التذكرة.',
           }),
         ]);
+        this.toast.warning('انقطاع الاتصال', 'تحقق من صفحة التذاكر قبل إعادة المحاولة.');
       }
     } finally {
       if (!isStale()) {

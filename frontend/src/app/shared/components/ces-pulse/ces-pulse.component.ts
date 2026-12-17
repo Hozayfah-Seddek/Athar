@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
 
 @Component({
   selector: 'athar-ces-pulse',
@@ -97,6 +98,7 @@ export class CesPulseComponent {
   private static nextId = 0;
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
   private readonly instanceId = ++CesPulseComponent.nextId;
 
   readonly touchpoint = input.required<string>();
@@ -147,12 +149,15 @@ export class CesPulseComponent {
         this.mode() === 'member' ? this.api.submitMemberCes(payload) : this.api.submitPublicCes(payload),
       );
       this.done.set(true);
+      this.toast.success('شكراً لتقييمك', 'تم تسجيل رأيك بنجاح.');
       this.submitted.emit();
     } catch (err) {
       if (err instanceof HttpErrorResponse && err.status === 429) {
         this.error.set('محاولات كثيرة، انتظر قليلاً ثم حاول مرة أخرى.');
+        this.toast.warning('محاولات كثيرة', 'انتظر قليلاً ثم حاول مرة أخرى.');
       } else {
         this.error.set('تعذر إرسال التقييم، حاول مرة أخرى.');
+        this.toast.error('تعذر إرسال التقييم', 'حاول مرة أخرى.');
       }
     } finally {
       this.submitting.set(false);

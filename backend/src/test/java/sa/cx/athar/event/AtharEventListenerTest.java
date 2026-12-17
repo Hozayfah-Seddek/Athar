@@ -6,8 +6,10 @@ import sa.cx.athar.event.AtharEvent.CesEvaluatedEvent;
 import sa.cx.athar.event.AtharEvent.EventAttendedEvent;
 import sa.cx.athar.event.AtharEvent.MemberJoinedEvent;
 import sa.cx.athar.model.Member;
+import sa.cx.athar.model.ReferralRedemption;
 import sa.cx.athar.repository.ActivityAttendanceRepository;
 import sa.cx.athar.repository.MemberRepository;
+import sa.cx.athar.repository.ReferralRedemptionRepository;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -27,6 +29,7 @@ class AtharEventListenerTest {
 
     private MemberRepository members;
     private ActivityAttendanceRepository attendance;
+    private ReferralRedemptionRepository referralRedemptions;
     private AtharEventListener listener;
     private Member member;
 
@@ -34,7 +37,8 @@ class AtharEventListenerTest {
     void setUp() {
         members = mock(MemberRepository.class);
         attendance = mock(ActivityAttendanceRepository.class);
-        listener = new AtharEventListener(members, attendance);
+        referralRedemptions = mock(ReferralRedemptionRepository.class);
+        listener = new AtharEventListener(members, attendance, referralRedemptions);
         member = new Member();
         member.setId(MEMBER_ID);
         when(members.findById(MEMBER_ID)).thenReturn(Optional.of(member));
@@ -83,5 +87,23 @@ class AtharEventListenerTest {
         verifyNoInteractions(members, attendance);
         assertThat(member.getPoints()).isZero();
         assertThat(member.getBadges()).isEmpty();
+    }
+
+    @Test
+    void onJoin_awardsReferralPointsIdempotently() {
+        Member referrer = new Member();
+        referrer.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
+        ReferralRedemption redemption = new ReferralRedemption();
+        redemption.setReferrer(referrer);
+        redemption.setReferred(member);
+        redemption.setPointsAwarded(0);
+        when(referralRedemptions.findByReferredId(MEMBER_ID)).thenReturn(Optional.of(redemption));
+
+        listener.onJoin(new MemberJoinedEvent(MEMBER_ID, "AFFILIATE", NOW));
+        assertThat(referrer.getPoints()).isEqualTo(AtharEventListener.REFERRAL_REWARD_POINTS);
+        assertThat(redemption.getPointsAwarded()).isEqualTo(AtharEventListener.REFERRAL_REWARD_POINTS);
+
+        listener.onJoin(new MemberJoinedEvent(MEMBER_ID, "AFFILIATE", NOW));
+        assertThat(referrer.getPoints()).isEqualTo(AtharEventListener.REFERRAL_REWARD_POINTS);
     }
 }

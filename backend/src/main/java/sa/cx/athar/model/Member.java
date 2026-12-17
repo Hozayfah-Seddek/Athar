@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -38,6 +39,8 @@ public class Member {
     static final Duration TERM = Duration.ofDays(365);
     public static final Duration GRACE_WINDOW = Duration.ofDays(30);
     private static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
+    private static final SecureRandom REFERRAL_RANDOM = new SecureRandom();
+    private static final char[] REFERRAL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -77,6 +80,8 @@ public class Member {
     @Enumerated(EnumType.STRING)
     private Status suspendedFromStatus;
 
+    private String statusReason;
+
     @Enumerated(EnumType.STRING)
     private AccountType accountType = AccountType.INDIVIDUAL;
 
@@ -103,6 +108,9 @@ public class Member {
     private LocalDate welcomePostScheduledFor;
     private long paymentSequence;
 
+    @Column(name = "referral_code", length = 20, unique = true)
+    private String referralCode;
+
     @Column(insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -123,6 +131,7 @@ public class Member {
         }
         status = Status.ACTIVE;
         if (joinedAt == null) joinedAt = now;
+        if (referralCode == null) referralCode = generateReferralCode();
         expiresAt = now.plus(resolvedTerm(now));
     }
 
@@ -195,5 +204,14 @@ public class Member {
 
     public void addPoints(int delta) {
         points += delta;
+    }
+
+    public static String generateReferralCode() {
+        StringBuilder sb = new StringBuilder(10);
+        sb.append("REF-");
+        for (int i = 0; i < 6; i++) {
+            sb.append(REFERRAL_ALPHABET[REFERRAL_RANDOM.nextInt(REFERRAL_ALPHABET.length)]);
+        }
+        return sb.toString();
     }
 }

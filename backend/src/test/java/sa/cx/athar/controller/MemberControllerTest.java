@@ -14,6 +14,7 @@ import sa.cx.athar.dto.PaymentCheckoutDTO;
 import sa.cx.athar.model.Activity;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MemberProfile;
+import sa.cx.athar.model.MemberServiceRequest;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.model.SupportTicketMessage;
@@ -24,11 +25,14 @@ import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.PartnerOfferRepository;
 import sa.cx.athar.repository.PaymentRepository;
+import sa.cx.athar.repository.ReferralRedemptionRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.CesService;
 import sa.cx.athar.service.KpiService;
+import sa.cx.athar.service.MemberServiceMarketplaceService;
 import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.MentorshipService;
 import sa.cx.athar.service.PaymentGatewayException;
 
 import java.time.Instant;
@@ -44,7 +48,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -81,6 +87,12 @@ class MemberControllerTest {
     private SupportTicketMessageRepository ticketMessages;
     @MockitoBean
     private KpiService kpis;
+    @MockitoBean
+    private MemberServiceMarketplaceService marketplace;
+    @MockitoBean
+    private MentorshipService mentorshipService;
+    @MockitoBean
+    private ReferralRedemptionRepository referralRedemptions;
 
     private static final UUID TIER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID MEMBER_ID = UUID.fromString("00000000-0000-0000-0000-000000000042");
@@ -374,12 +386,18 @@ class MemberControllerTest {
         mvc.perform(post("/api/member/tickets")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"message\":\"   \"}"))
+                        .content("{\"department\":\"MEMBERSHIP\",\"message\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/member/tickets")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"بدون قسم\"}"))
                 .andExpect(status().isBadRequest());
 
         mvc.perform(post("/api/member/tickets")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"message\":\"سؤال\"}"))
+                        .content("{\"department\":\"MEMBERSHIP\",\"message\":\"سؤال\"}"))
                 .andExpect(status().isForbidden());
     }
 
@@ -420,5 +438,123 @@ class MemberControllerTest {
         mvc.perform(get("/api/member/offers"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].discountCode").value("CXA-25"));
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void memberServices_crudAndRequestsEndpointsWork() throws Exception {
+        Member active = sampleMember();
+        active.setStatus(Member.Status.ACTIVE);
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(active));
+
+        UUID svcId = UUID.randomUUID();
+        sa.cx.athar.dto.MemberServiceDTO dto = new sa.cx.athar.dto.MemberServiceDTO(
+                svcId, "سارة العتيبي", "Sara", "سفير تجربة العميل", "https://linkedin.com/in/sara",
+                "مراجعة رحلة العميل", "جلسة استشارية", "PAID", "تصميم الرحلات", "REMOTE", 150000, true, Instant.now());
+        sa.cx.athar.dto.MemberServiceDTO paused = new sa.cx.athar.dto.MemberServiceDTO(
+                svcId, "سارة العتيبي", "Sara", "سفير تجربة العميل", "https://linkedin.com/in/sara",
+                "مراجعة رحلة العميل", "جلسة استشارية", "PAID", "تصميم الرحلات", "REMOTE", 150000, false, Instant.now());
+
+        when(marketplace.listOwned(MEMBER_ID)).thenReturn(List.of(dto));
+        when(marketplace.create(eq(MEMBER_ID), any())).thenReturn(dto);
+        when(marketplace.update(eq(MEMBER_ID), eq(svcId), any())).thenReturn(dto);
+        when(marketplace.toggle(MEMBER_ID, svcId)).thenReturn(paused);
+
+        mvc.perform(get("/api/member/services"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].priceHalalas").value(150000));
+
+        mvc.perform(post("/api/member/services")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"مراجعة رحلة العميل\",\"serviceType\":\"PAID\",\"deliveryMode\":\"REMOTE\",\"priceHalalas\":150000}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("تصميم الرحلات"));
+
+        mvc.perform(put("/api/member/services/" + svcId)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"مراجعة رحلة العميل\",\"serviceType\":\"PAID\",\"deliveryMode\":\"REMOTE\",\"priceHalalas\":150000}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(patch("/api/member/services/" + svcId + "/toggle").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+
+        mvc.perform(delete("/api/member/services/" + svcId).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        UUID reqId = UUID.randomUUID();
+        sa.cx.athar.dto.MemberServiceRequestDTO reqDto = new sa.cx.athar.dto.MemberServiceRequestDTO(
+                reqId, svcId, "مراجعة رحلة العميل", "PAID", "نورة", null, "سارة", "سفير", null,
+                "طلب استشارة", "PENDING", "REQUESTER", Instant.now());
+        when(marketplace.listRequests(MEMBER_ID)).thenReturn(List.of(reqDto));
+        when(marketplace.createRequest(eq(MEMBER_ID), eq(svcId), any())).thenReturn(reqDto);
+        when(marketplace.updateRequestStatus(MEMBER_ID, reqId, MemberServiceRequest.Status.CANCELLED)).thenReturn(reqDto);
+
+        mvc.perform(get("/api/member/service-requests"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("PENDING"));
+
+        mvc.perform(post("/api/member/services/" + svcId + "/requests")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"طلب استشارة\"}"))
+                .andExpect(status().isCreated());
+
+        mvc.perform(patch("/api/member/service-requests/" + reqId + "/status")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CANCELLED\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
+    void mentorships_andDashboardReferralStats_work() throws Exception {
+        Member active = sampleMember();
+        active.setStatus(Member.Status.ACTIVE);
+        active.setReferralCode("REF-SARA99");
+        when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(active));
+        when(referralRedemptions.countByReferrerIdAndPointsAwardedGreaterThan(MEMBER_ID, 0)).thenReturn(3L);
+        when(referralRedemptions.sumPointsAwardedByReferrerId(MEMBER_ID)).thenReturn(150);
+
+        mvc.perform(get("/api/member/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referralCode").value("REF-SARA99"))
+                .andExpect(jsonPath("$.referredCount").value(3))
+                .andExpect(jsonPath("$.referralPointsEarned").value(150));
+
+        UUID bookingId = UUID.randomUUID();
+        UUID mentorId = UUID.randomUUID();
+        sa.cx.athar.dto.MentorshipBookingDTO dto = new sa.cx.athar.dto.MentorshipBookingDTO(
+                bookingId, MEMBER_ID, "سارة", mentorId, "نورة", "سفير",
+                "تحليل مؤشر الجهد", Instant.now().plusSeconds(86400), "REQUESTED", "MENTEE", Instant.now());
+        when(mentorshipService.listForMember(MEMBER_ID)).thenReturn(List.of(dto));
+        when(mentorshipService.book(eq(MEMBER_ID), any())).thenReturn(dto);
+
+        mvc.perform(get("/api/member/mentorships"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].topic").value("تحليل مؤشر الجهد"));
+
+        mvc.perform(post("/api/member/mentorships")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mentorId\":\"" + mentorId + "\",\"topic\":\"تحليل مؤشر الجهد\",\"scheduledAt\":\"2027-01-10T10:00:00Z\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("REQUESTED"));
+
+        sa.cx.athar.dto.MentorshipBookingDTO confirmed = new sa.cx.athar.dto.MentorshipBookingDTO(
+                bookingId, MEMBER_ID, "سارة", mentorId, "نورة", "سفير",
+                "تحليل مؤشر الجهد", Instant.now().plusSeconds(86400), "CONFIRMED", "MENTOR", Instant.now());
+        when(mentorshipService.updateStatus(MEMBER_ID, bookingId, sa.cx.athar.model.MentorshipBooking.Status.CONFIRMED))
+                .thenReturn(confirmed);
+
+        mvc.perform(patch("/api/member/mentorships/" + bookingId + "/status")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CONFIRMED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
     }
 }

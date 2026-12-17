@@ -85,9 +85,13 @@ describe('RegistrationWizardComponent', () => {
   async function setup(
     queryTier?: string,
     tiersResponse: Tier[] | 'error' = MOCK_TIERS,
+    queryRef?: string,
   ): Promise<void> {
     setXsrfCookie(null);
     TestBed.resetTestingModule();
+    const qParams: Record<string, string> = {};
+    if (queryTier) qParams['tier'] = queryTier;
+    if (queryRef) qParams['ref'] = queryRef;
     await TestBed.configureTestingModule({
       imports: [RegistrationWizardComponent],
       providers: [
@@ -98,7 +102,7 @@ describe('RegistrationWizardComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              queryParamMap: convertToParamMap(queryTier ? { tier: queryTier } : {}),
+              queryParamMap: convertToParamMap(qParams),
             },
           },
         },
@@ -1036,5 +1040,33 @@ describe('RegistrationWizardComponent', () => {
     } finally {
       globalThis.FileReader = OriginalFileReader;
     }
+  });
+
+  it('reads ?ref= query param and forwards referralCode on onboarding submission', async () => {
+    await setup('AFFILIATE', MOCK_TIERS, 'ref-abc123');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('REF-ABC123');
+
+    fillValidStep1();
+    (root.querySelector('form button[type="submit"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    setXsrfCookie('test-xsrf-ref');
+    (root.querySelector('form button[type="submit"]') as HTMLButtonElement).click();
+    await flushMicrotasks();
+
+    httpMock.expectOne('/api/auth/me').flush({ authenticated: false, username: null, roles: [] });
+    await flushMicrotasks();
+
+    const onboardReq = httpMock.expectOne('/api/public/onboarding');
+    expect(onboardReq.request.body.referralCode).toBe('REF-ABC123');
+    onboardReq.flush({
+      membershipNumber: 'ATH-00008888',
+      status: 'ACTIVE',
+      paymentReference: 'pay_ref',
+      checkoutUrl: null,
+    });
+    await flushMicrotasks();
+    fixture.detectChanges();
   });
 });

@@ -1,6 +1,7 @@
 package sa.cx.athar.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import sa.cx.athar.model.SupportTicket;
 
@@ -13,7 +14,7 @@ public record MemberTicketDTO(UUID id, String department, String intent, String 
                               Instant createdAt, Instant updatedAt) {
 
     public record Create(
-            SupportTicket.Department department,
+            @NotNull SupportTicket.Department department,
             SupportTicket.Category category,
             @Size(max = 120) String subject,
             @NotBlank @Size(max = 2000) String message) {}

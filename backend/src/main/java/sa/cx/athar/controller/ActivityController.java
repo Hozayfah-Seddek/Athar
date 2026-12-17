@@ -73,6 +73,7 @@ public class ActivityController {
     @PostMapping("/api/admin/activities")
     @ResponseStatus(HttpStatus.CREATED)
     public ActivityDTO create(@Valid @RequestBody ActivityDTO dto) {
+        requireNotPast(dto.startsAt());
         ActivityDTO created = ActivityDTO.of(service.create(dto));
         kpis.refreshAfterCommit();
         return created;
@@ -82,12 +83,21 @@ public class ActivityController {
     @Transactional
     public ActivityDTO update(@PathVariable UUID id, @Valid @RequestBody ActivityDTO dto) {
         Activity a = activities.findById(id).orElseThrow();
+        if (!dto.startsAt().equals(a.getStartsAt())) {
+            requireNotPast(dto.startsAt());
+        }
         a.setTitleAr(dto.titleAr().strip());
         a.setType(dto.type());
         a.setStartsAt(dto.startsAt());
         a.setPoints(dto.points());
         kpis.refreshAfterCommit(); // a new start date can change the "upcoming activities" KPI
         return ActivityDTO.of(a);
+    }
+
+    private static void requireNotPast(Instant startsAt) {
+        if (startsAt.isBefore(Instant.now().minusSeconds(60))) {
+            throw new IllegalArgumentException("Activity start time cannot be in the past");
+        }
     }
 
     /** Deleting would orphan earned points, so activities with attendance are kept (409). */

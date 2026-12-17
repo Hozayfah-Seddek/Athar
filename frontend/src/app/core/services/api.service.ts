@@ -11,17 +11,27 @@ import {
   ChatResponse,
   ChatRequest,
   CreateActivityRequest,
+  CreateMemberServiceRequest,
+  CreateMentorshipRequest,
   CxDomain,
   DirectoryEntry,
   KpiSnapshot,
   MemberDashboard,
   MemberProfile,
+  MemberServiceItem,
+  MemberServiceRequestItem,
+  MemberServiceType,
+  Mentor,
+  MentorshipBooking,
+  MentorshipStatus,
+  NewsArticle,
   OnboardingRequest,
   OnboardingResult,
   OrgDirectoryEntry,
   PagedResponse,
   PartnerOffer,
   PaymentCheckout,
+  ServiceRequestStatus,
   SupportTicket,
   Tier,
   TierUpdateRequest,
@@ -86,6 +96,68 @@ export class ApiService {
 
   getPartnerOffers(): Observable<PartnerOffer[]> {
     return this.http.get<PartnerOffer[]>('/api/member/offers');
+  }
+
+  getPublicServices(serviceType?: MemberServiceType | null): Observable<MemberServiceItem[]> {
+    let params = new HttpParams();
+    if (serviceType) params = params.set('serviceType', serviceType);
+    return this.http.get<MemberServiceItem[]>('/api/public/services', { params });
+  }
+
+  getMyServices(): Observable<MemberServiceItem[]> {
+    return this.http.get<MemberServiceItem[]>('/api/member/services');
+  }
+
+  createMyService(req: CreateMemberServiceRequest): Observable<MemberServiceItem> {
+    return this.http.post<MemberServiceItem>('/api/member/services', req);
+  }
+
+  updateMyService(id: string, req: CreateMemberServiceRequest): Observable<MemberServiceItem> {
+    return this.http.put<MemberServiceItem>(`/api/member/services/${id}`, req);
+  }
+
+  deleteMyService(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/member/services/${id}`);
+  }
+
+  toggleMyService(id: string): Observable<MemberServiceItem> {
+    return this.http.patch<MemberServiceItem>(`/api/member/services/${id}/toggle`, {});
+  }
+
+  getMyServiceRequests(): Observable<MemberServiceRequestItem[]> {
+    return this.http.get<MemberServiceRequestItem[]>('/api/member/service-requests');
+  }
+
+  createServiceRequest(serviceId: string, message: string): Observable<MemberServiceRequestItem> {
+    return this.http.post<MemberServiceRequestItem>(`/api/member/services/${serviceId}/requests`, { message });
+  }
+
+  updateServiceRequestStatus(id: string, status: ServiceRequestStatus): Observable<MemberServiceRequestItem> {
+    return this.http.patch<MemberServiceRequestItem>(`/api/member/service-requests/${id}/status`, { status });
+  }
+
+  getPublicMentors(): Observable<Mentor[]> {
+    return this.http.get<Mentor[]>('/api/public/mentors');
+  }
+
+  getMyMentorships(): Observable<MentorshipBooking[]> {
+    return this.http.get<MentorshipBooking[]>('/api/member/mentorships');
+  }
+
+  createMentorship(req: CreateMentorshipRequest): Observable<MentorshipBooking> {
+    return this.http.post<MentorshipBooking>('/api/member/mentorships', req);
+  }
+
+  updateMentorshipStatus(id: string, status: MentorshipStatus): Observable<MentorshipBooking> {
+    return this.http.patch<MentorshipBooking>(`/api/member/mentorships/${id}/status`, { status });
+  }
+
+  getPublicNews(): Observable<NewsArticle[]> {
+    return this.http.get<NewsArticle[]>('/api/public/news');
+  }
+
+  getPublicNewsBySlug(slug: string): Observable<NewsArticle> {
+    return this.http.get<NewsArticle>(`/api/public/news/${encodeURIComponent(slug)}`);
   }
 
   getActivities(): Observable<Activity[]> {

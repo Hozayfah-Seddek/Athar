@@ -14,6 +14,8 @@ import sa.cx.athar.dto.ApplicationRowDTO;
 import sa.cx.athar.dto.BankTransferPaymentDTO;
 import sa.cx.athar.dto.CxDomainDTO;
 import sa.cx.athar.dto.KpiSnapshotDTO;
+import sa.cx.athar.dto.NewsArticleDTO;
+import sa.cx.athar.dto.NewsArticleInput;
 import sa.cx.athar.dto.TicketMessageDTO;
 import sa.cx.athar.dto.TicketRowDTO;
 import sa.cx.athar.dto.TierDTO;
@@ -31,6 +33,7 @@ import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
 import sa.cx.athar.service.MembershipService;
+import sa.cx.athar.service.NewsService;
 import sa.cx.athar.service.NoteRedactor;
 import sa.cx.athar.service.PaymentService;
 
@@ -61,6 +64,8 @@ public class AdminController {
 
     public record WelcomePostUpdate(@NotNull Member.WelcomePostStatus status, LocalDate scheduledFor) {}
 
+    public record StatusActionRequest(@Size(max = 500) String reason) {}
+
     public record StaffDTO(UUID id, String fullNameAr) {}
 
     private final KpiService kpis;
@@ -72,6 +77,7 @@ public class AdminController {
     private final SupportTicketMessageRepository ticketMessages;
     private final CxDomainRepository domains;
     private final PaymentRepository payments;
+    private final NewsService newsService;
 
     // ---------------------------------------------------------------- KPIs
 
@@ -94,29 +100,35 @@ public class AdminController {
 
     @PostMapping("/applications/{id}/approve")
     @Transactional
-    public ApplicationRowDTO approve(@PathVariable UUID id) {
-        return ApplicationRowDTO.of(membership.approve(id));
+    public ApplicationRowDTO approve(@PathVariable UUID id, @Valid @RequestBody(required = false) StatusActionRequest req) {
+        Member m = membership.approve(id);
+        m.setStatusReason(cleanReason(req));
+        return ApplicationRowDTO.of(m);
     }
 
     @PostMapping("/applications/{id}/reject")
     @Transactional
-    public ApplicationRowDTO reject(@PathVariable UUID id) {
-        return ApplicationRowDTO.of(membership.reject(id));
+    public ApplicationRowDTO reject(@PathVariable UUID id, @Valid @RequestBody(required = false) StatusActionRequest req) {
+        Member m = membership.reject(id);
+        m.setStatusReason(cleanReason(req));
+        return ApplicationRowDTO.of(m);
     }
 
     @PostMapping("/applications/{id}/suspend")
     @Transactional
-    public ApplicationRowDTO suspend(@PathVariable UUID id) {
+    public ApplicationRowDTO suspend(@PathVariable UUID id, @Valid @RequestBody(required = false) StatusActionRequest req) {
         Member m = member(id);
         m.suspend();
+        m.setStatusReason(cleanReason(req));
         return afterMemberChange(m);
     }
 
     @PostMapping("/applications/{id}/reinstate")
     @Transactional
-    public ApplicationRowDTO reinstate(@PathVariable UUID id) {
+    public ApplicationRowDTO reinstate(@PathVariable UUID id, @Valid @RequestBody(required = false) StatusActionRequest req) {
         Member m = member(id);
         m.reinstate(Instant.now());
+        m.setStatusReason(cleanReason(req));
         return afterMemberChange(m);
     }
 
@@ -215,6 +227,30 @@ public class AdminController {
             throw new java.util.NoSuchElementException("Domain not found");
         }
         domains.deleteById(id);
+    }
+
+    // ---------------------------------------------------------------- News & Editorial Announcements
+
+    @GetMapping("/news")
+    public List<NewsArticleDTO> news() {
+        return newsService.listAllAdmin();
+    }
+
+    @PostMapping("/news")
+    @ResponseStatus(HttpStatus.CREATED)
+    public NewsArticleDTO createNews(@Valid @RequestBody NewsArticleInput req, Authentication auth) {
+        return newsService.create(req, auth != null ? auth.getName() : null);
+    }
+
+    @PutMapping("/news/{id}")
+    public NewsArticleDTO updateNews(@PathVariable UUID id, @Valid @RequestBody NewsArticleInput req) {
+        return newsService.update(id, req);
+    }
+
+    @DeleteMapping("/news/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteNews(@PathVariable UUID id) {
+        newsService.delete(id);
     }
 
     // ---------------------------------------------------------------- Bank Transfer Reconciliation (Q6 & Q7)
@@ -325,6 +361,11 @@ public class AdminController {
             throw new IllegalArgumentException("Staff accounts are managed outside the applications registry");
         }
         return m;
+    }
+
+    private static String cleanReason(StatusActionRequest req) {
+        if (req == null || req.reason() == null || req.reason().isBlank()) return null;
+        return NoteRedactor.redact(req.reason().strip());
     }
 
     private ApplicationRowDTO afterMemberChange(Member m) {

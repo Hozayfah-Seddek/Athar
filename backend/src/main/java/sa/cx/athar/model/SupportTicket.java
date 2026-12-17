@@ -26,6 +26,19 @@ public class SupportTicket {
 
     public enum Priority { LOW, NORMAL, HIGH }
 
+    /**
+     * Initial priority derived from the responsible department/branch.
+     * Staff may override priority afterwards via {@link #triage}.
+     */
+    public static Priority defaultPriorityFor(Department department) {
+        if (department == null) return Priority.NORMAL;
+        return switch (department) {
+            case LEGAL, FINANCE -> Priority.HIGH;
+            case MEMBERSHIP -> Priority.NORMAL;
+            case EVENTS -> Priority.LOW;
+        };
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

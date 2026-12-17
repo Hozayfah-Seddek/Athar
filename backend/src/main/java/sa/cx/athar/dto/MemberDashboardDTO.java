@@ -15,7 +15,8 @@ public record MemberDashboardDTO(String membershipNumber, String fullNameAr, Str
                                  long volunteerCount, long cesResponses,
                                  String accountType, int annualFeeHalalas, String linkedinUrl,
                                  String welcomePostStatus, LocalDate welcomePostScheduledFor,
-                                 String pendingBankTransferRef, List<UpgradeOptionDTO> upgradeOptions) {
+                                 String pendingBankTransferRef, List<UpgradeOptionDTO> upgradeOptions,
+                                 String referralCode, long referredCount, int referralPointsEarned) {
 
     public static MemberDashboardDTO of(Member m) {
         return of(m, 0, 0, 0, 0);
@@ -29,6 +30,14 @@ public record MemberDashboardDTO(String membershipNumber, String fullNameAr, Str
     public static MemberDashboardDTO of(Member m, long eventsAttended, long workshopsAttended,
                                         long volunteerCount, long cesResponses,
                                         String pendingBankTransferRef, List<UpgradeOptionDTO> upgradeOptions) {
+        return of(m, eventsAttended, workshopsAttended, volunteerCount, cesResponses,
+                pendingBankTransferRef, upgradeOptions, 0L, 0);
+    }
+
+    public static MemberDashboardDTO of(Member m, long eventsAttended, long workshopsAttended,
+                                        long volunteerCount, long cesResponses,
+                                        String pendingBankTransferRef, List<UpgradeOptionDTO> upgradeOptions,
+                                        long referredCount, int referralPointsEarned) {
         String acctType = m.getAccountType() != null ? m.getAccountType().name() : Member.AccountType.INDIVIDUAL.name();
         String welcomeStatus = m.getWelcomePostStatus() != null
                 ? m.getWelcomePostStatus().name()
@@ -40,6 +49,7 @@ public record MemberDashboardDTO(String membershipNumber, String fullNameAr, Str
                 eventsAttended, workshopsAttended, volunteerCount, cesResponses,
                 acctType, m.getTier().getAnnualFeeHalalas(), m.getLinkedinUrl(),
                 welcomeStatus, m.getWelcomePostScheduledFor(),
-                pendingBankTransferRef, upgradeOptions != null ? upgradeOptions : List.of());
+                pendingBankTransferRef, upgradeOptions != null ? upgradeOptions : List.of(),
+                m.getReferralCode(), referredCount, referralPointsEarned);
     }
 }

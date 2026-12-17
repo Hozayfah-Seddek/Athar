@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ToastService } from '../../../core/services/toast.service';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { dateTime, num } from '../admin-format';
 import { BylawSummary } from '../admin.models';
@@ -144,6 +145,7 @@ function formatBylaws(n: number): string {
 })
 export class AdminBylawsComponent implements OnInit {
   private readonly api = inject(AdminApiService);
+  private readonly toast = inject(ToastService);
   private readonly editDialog = viewChild.required<ElementRef<HTMLDialogElement>>('editDialog');
 
   protected readonly bylaws = signal<BylawSummary[]>([]);
@@ -215,22 +217,26 @@ export class AdminBylawsComponent implements OnInit {
       }
       await this.load();
       if (updated.indexed && updated.persisted) {
-        this.notice.set(`تم تحديث «${updated.title}» (${formatArticles(updated.articles)}) وإعادة فهرسة المساعد الذكي.`);
+        const msg = `تم تحديث «${updated.title}» (${formatArticles(updated.articles)}) وإعادة فهرسة المساعد الذكي.`;
+        this.notice.set(msg);
+        this.toast.success('تم التحديث', msg);
       } else if (updated.indexed && !updated.persisted) {
-        this.notice.set(
-          `تم تحديث «${updated.title}» (${formatArticles(updated.articles)}) وإعادة فهرسته في الذاكرة فقط — لن يُحفظ التعديل بعد إعادة تشغيل الخادم.`,
-        );
+        const msg = `تم تحديث «${updated.title}» (${formatArticles(updated.articles)}) وإعادة فهرسته في الذاكرة فقط — لن يُحفظ التعديل بعد إعادة تشغيل الخادم.`;
+        this.notice.set(msg);
+        this.toast.warning('حفظ مؤقت', msg);
       } else {
-        this.error.set(
-          `تم حفظ تعديل «${updated.title}»${updated.persisted ? '' : ' في الذاكرة فقط (لن يستمر بعد إعادة التشغيل)'} ولكن تعذّرت إعادة الفهرسة حالياً. اضغط «إعادة فهرسة اللوائح» لإعادة المحاولة.`,
-        );
+        const msg = `تم حفظ تعديل «${updated.title}»${updated.persisted ? '' : ' في الذاكرة فقط (لن يستمر بعد إعادة التشغيل)'} ولكن تعذّرت إعادة الفهرسة حالياً. اضغط «إعادة فهرسة اللوائح» لإعادة المحاولة.`;
+        this.error.set(msg);
+        this.toast.warning('تعذّرت الفهرسة', msg);
       }
     } catch (e) {
+      const msg = errorMessage(e);
       if (session === this.editSession) {
-        this.editError.set(errorMessage(e));
+        this.editError.set(msg);
       } else {
-        this.error.set(errorMessage(e));
+        this.error.set(msg);
       }
+      this.toast.error('تعذر الحفظ', msg);
     } finally {
       this.saving.set(false);
     }
@@ -244,17 +250,25 @@ export class AdminBylawsComponent implements OnInit {
       const res = await this.api.reindexBylaws();
       const refreshed = await this.load();
       if (!res?.indexed) {
-        this.error.set('تعذّرت فهرسة اللوائح في قاعدة المتجهات حالياً. تحقق من إعدادات المساعد الذكي ثم أعد المحاولة.');
+        const msg = 'تعذّرت فهرسة اللوائح في قاعدة المتجهات حالياً. تحقق من إعدادات المساعد الذكي ثم أعد المحاولة.';
+        this.error.set(msg);
+        this.toast.error('تعذّرت الفهرسة', msg);
         return;
       }
       this.lastReindex.set(new Date().toISOString());
       if (refreshed) {
-        this.notice.set(`تمت إعادة الفهرسة: ${formatArticles(this.totalArticles())} من ${formatBylaws(this.bylaws().length)}.`);
+        const msg = `تمت إعادة الفهرسة: ${formatArticles(this.totalArticles())} من ${formatBylaws(this.bylaws().length)}.`;
+        this.notice.set(msg);
+        this.toast.success('تمت إعادة الفهرسة', msg);
       } else {
-        this.notice.set('تمت إعادة الفهرسة، لكن تعذر تحديث القائمة. حدّث الصفحة لرؤية الأعداد الجديدة.');
+        const msg = 'تمت إعادة الفهرسة، لكن تعذر تحديث القائمة. حدّث الصفحة لرؤية الأعداد الجديدة.';
+        this.notice.set(msg);
+        this.toast.warning('تمت إعادة الفهرسة', msg);
       }
     } catch (e) {
-      this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      this.error.set(msg);
+      this.toast.error('تعذّرت الفهرسة', msg);
     } finally {
       this.reindexing.set(false);
     }

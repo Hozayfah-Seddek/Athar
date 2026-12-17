@@ -18,10 +18,12 @@ import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.Organization;
 import sa.cx.athar.model.Payment;
+import sa.cx.athar.model.ReferralRedemption;
 import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.OrganizationRepository;
 import sa.cx.athar.repository.PaymentRepository;
+import sa.cx.athar.repository.ReferralRedemptionRepository;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -53,6 +55,7 @@ class MembershipServiceTest {
     private AtharEventBus bus;
     private PaymentService payments;
     private KpiService kpis;
+    private ReferralRedemptionRepository referralRedemptions;
     private MembershipService service;
 
     @BeforeEach
@@ -64,7 +67,8 @@ class MembershipServiceTest {
         bus = mock(AtharEventBus.class);
         payments = mock(PaymentService.class);
         kpis = mock(KpiService.class);
-        service = new MembershipService(members, tiers, organizations, passwordEncoder, bus, payments, kpis);
+        referralRedemptions = mock(ReferralRedemptionRepository.class);
+        service = new MembershipService(members, tiers, organizations, passwordEncoder, bus, payments, kpis, referralRedemptions);
 
         when(passwordEncoder.encode(any())).thenReturn("{bcrypt}hashed");
         when(members.save(any(Member.class))).thenAnswer(inv -> {
@@ -647,5 +651,54 @@ class MembershipServiceTest {
 
         BankTransferPaymentDTO actual = service.submitBankTransfer(id, new BankTransferRequestDTO("SA-TRF-1", null));
         assertThat(actual.bankTransferReference()).isEqualTo("SA-TRF-1");
+    }
+
+    @Test
+    void onboard_generatesReferralCodeOnFreeActivation_andRecordsValidReferralGracefully() {
+        MembershipTier freeTier = Fixtures.tier("AFFILIATE", 0);
+        when(tiers.findByCode("AFFILIATE")).thenReturn(Optional.of(freeTier));
+
+        Member activeReferrer = Fixtures.member(88, Member.Status.ACTIVE, freeTier);
+        activeReferrer.setReferralCode("REF-NOURA1");
+        Member pendingReferrer = Fixtures.member(89, Member.Status.PENDING_PAYMENT, freeTier);
+        pendingReferrer.setReferralCode("REF-PEND99");
+
+        when(members.findByReferralCodeIgnoreCase("REF-NOURA1")).thenReturn(Optional.of(activeReferrer));
+        when(members.findByReferralCodeIgnoreCase("REF-PEND99")).thenReturn(Optional.of(pendingReferrer));
+        when(members.findByReferralCodeIgnoreCase("UNKNOWN")).thenReturn(Optional.empty());
+
+        OnboardingDTO validRefReq = new OnboardingDTO(
+                "حذيفة", "العربي", "Hozayfah", "Alarabi",
+                "1012345678", "0512345678", LocalDate.of(1995, 5, 15), Member.Gender.MALE,
+                "new1@example.com", "StrongPass123!", true, true, false,
+                Member.AccountType.INDIVIDUAL, null, "AFFILIATE", null, null, "ref-noura1");
+
+        OnboardingDTO.Result res = service.onboard(validRefReq);
+        assertThat(res.status()).isEqualTo("ACTIVE");
+
+        ArgumentCaptor<Member> memberCaptor = ArgumentCaptor.forClass(Member.class);
+        verify(members).save(memberCaptor.capture());
+        assertThat(memberCaptor.getValue().getReferralCode()).startsWith("REF-").hasSize(10);
+
+        ArgumentCaptor<ReferralRedemption> refCaptor = ArgumentCaptor.forClass(ReferralRedemption.class);
+        verify(referralRedemptions).save(refCaptor.capture());
+        assertThat(refCaptor.getValue().getReferrer()).isEqualTo(activeReferrer);
+        assertThat(refCaptor.getValue().getPointsAwarded()).isZero();
+
+        // Inactive or unknown referral codes are ignored gracefully without failing onboarding
+        OnboardingDTO unknownRefReq = new OnboardingDTO(
+                "حذيفة", "العربي", "Hozayfah", "Alarabi",
+                "1012345678", "0512345678", LocalDate.of(1995, 5, 15), Member.Gender.MALE,
+                "new2@example.com", "StrongPass123!", true, true, false,
+                Member.AccountType.INDIVIDUAL, null, "AFFILIATE", null, null, "UNKNOWN");
+        OnboardingDTO inactiveRefReq = new OnboardingDTO(
+                "حذيفة", "العربي", "Hozayfah", "Alarabi",
+                "1012345678", "0512345678", LocalDate.of(1995, 5, 15), Member.Gender.MALE,
+                "new3@example.com", "StrongPass123!", true, true, false,
+                Member.AccountType.INDIVIDUAL, null, "AFFILIATE", null, null, "REF-PEND99");
+
+        assertThat(service.onboard(unknownRefReq).status()).isEqualTo("ACTIVE");
+        assertThat(service.onboard(inactiveRefReq).status()).isEqualTo("ACTIVE");
+        verify(referralRedemptions, org.mockito.Mockito.times(1)).save(any());
     }
 }

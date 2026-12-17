@@ -14,8 +14,7 @@ import { ApiService } from '../../core/services/api.service';
       <div class="cxa-page-hero">
         <div class="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 sm:px-2">
           <div>
-            <span class="cxa-eyebrow">مجتمع أثر المهني</span>
-            <h1 class="mt-3 text-3xl font-extrabold text-white sm:text-4xl">دليل الأعضاء والمنشآت</h1>
+            <h1 class="text-3xl font-extrabold text-white sm:text-4xl">دليل الأعضاء والمنشآت</h1>
             <p class="mt-2 max-w-2xl text-sm text-white/75 sm:text-base">
               خبراء وممارسو تجربة العميل والمنشآت المعتمدة الموافقة على مشاركة ملفاتها في الدليل العام.
             </p>

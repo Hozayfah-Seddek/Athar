@@ -3,11 +3,10 @@ package sa.cx.athar.ai.guardrails;
 import sa.cx.athar.ai.dto.IntentClassificationDTO;
 import sa.cx.athar.ai.dto.TicketDraftDTO;
 import sa.cx.athar.ai.intent.IntentClassifier;
+import sa.cx.athar.model.SupportTicket;
 import sa.cx.athar.model.SupportTicket.Department;
-import sa.cx.athar.model.SupportTicket.Priority;
 import sa.cx.athar.service.NoteRedactor;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 
@@ -18,16 +17,6 @@ import java.util.regex.Matcher;
 public final class TicketDraftFactory {
 
     static final int SUMMARY_MAX = 80;
-
-    /** Money taken wrongly, complaints and explicit urgency go to the top of the queue. */
-    private static final List<String> HIGH_SIGNALS = List.of(
-            "شكوى", "اشتكي", "أشتكي", "احتيال", "مخالفة", "مرتين", "انخصم", "استرداد", "استرجاع",
-            "عاجل", "ضروري", "بسرعة", "لم يتم تفعيل", "ما تفعلت", "ما انفعلت",
-            "complaint", "fraud", "twice", "refund", "urgent", "asap", "not activated");
-
-    /** Ideas and feedback can wait behind real problems. */
-    private static final List<String> LOW_SIGNALS = List.of(
-            "اقتراح", "اقترح", "فكرة", "ملاحظة", "suggestion", "idea", "feedback");
 
     private TicketDraftFactory() {}
 
@@ -40,17 +29,10 @@ public final class TicketDraftFactory {
         return new TicketDraftDTO(
                 department,
                 c.intent().name(),
-                priorityOf(text),
+                SupportTicket.defaultPriorityFor(department),
                 summaryOf(department, text),
                 text,
                 membershipNumberIn(text));
-    }
-
-    static Priority priorityOf(String text) {
-        String lower = text.toLowerCase(Locale.ROOT);
-        if (HIGH_SIGNALS.stream().anyMatch(lower::contains)) return Priority.HIGH;
-        if (LOW_SIGNALS.stream().anyMatch(lower::contains)) return Priority.LOW;
-        return Priority.NORMAL;
     }
 
     static String summaryOf(Department department, String text) {

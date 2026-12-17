@@ -69,6 +69,7 @@ export interface ApplicationRow {
   accountType?: AccountType;
   welcomePostStatus?: 'NOT_APPLICABLE' | 'SCHEDULED' | 'PUBLISHED';
   welcomePostScheduledFor?: string | null;
+  statusReason?: string | null;
 }
 
 /**
@@ -215,4 +216,13 @@ export interface CheckInCode {
   open: boolean;
   opensAt: string;
   closesAt: string;
+}
+
+export interface NewsArticleInput {
+  slug?: string;
+  titleAr: string;
+  summaryAr?: string;
+  bodyMd: string;
+  category?: string;
+  published: boolean;
 }

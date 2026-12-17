@@ -4,7 +4,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
-import { dateTime, departmentLabel, intentLabel, num, TICKET_STATUS } from '../../admin/admin-format';
+import { ToastService } from '../../../core/services/toast.service';
+import { dateTime, DEPARTMENT_DEFAULT_PRIORITY, departmentLabel, intentLabel, num, TICKET_PRIORITY, TICKET_STATUS } from '../../admin/admin-format';
 import { Department, TicketMessage, TicketPriority, TicketStatus } from '../../admin/admin.models';
 
 type TicketCategory = 'INQUIRY' | 'SERVICE_REQUEST' | 'COMPLAINT' | 'SUGGESTION';
@@ -32,8 +33,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
       <section class="cxa-page-hero !py-8">
         <div class="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4">
           <div>
-            <span class="cxa-eyebrow">الدعم والتواصل · سجل المراجعة</span>
-            <h1 class="mt-3 text-2xl font-extrabold text-white sm:text-3xl">تذاكر الدعم الخاصة بي</h1>
+            <h1 class="text-2xl font-extrabold text-white sm:text-3xl">تذاكر الدعم الخاصة بي</h1>
             <p class="mt-2 max-w-2xl text-sm text-white/75">
               تابع تذاكرك النشطة مع فريق الجمعية، وأرسل ردودك، وأغلق التذكرة عند اكتمال الحل. تبقى التذاكر المغلقة محفوظة هنا للرجوع إليها في أي وقت.
             </p>
@@ -311,11 +311,25 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
           <div class="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <label for="nt-dept" class="block text-xs font-bold text-[#23224E]">القسم المختص</label>
-              <select id="nt-dept" name="department" class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 py-2 text-sm">
+              <select
+                id="nt-dept"
+                name="department"
+                required
+                [value]="createDepartment()"
+                (change)="onCreateDepartmentChange($any($event.target).value)"
+                class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 py-2 text-sm"
+              >
+                <option value="" disabled>اختر القسم المختص…</option>
                 @for (d of departments; track d.value) {
-                  <option [value]="d.value" [selected]="d.value === 'MEMBERSHIP'">{{ d.label }}</option>
+                  <option [value]="d.value">{{ d.label }}</option>
                 }
               </select>
+              @if (createInitialPriority(); as p) {
+                <p class="mt-1 text-[11px] text-[#666666]">
+                  الأولوية المبدئية:
+                  <span class="inline-flex rounded-full px-2 py-0.5 font-bold" [class]="p.tone">{{ p.label }}</span>
+                </p>
+              }
             </div>
             <div>
               <label for="nt-cat" class="block text-xs font-bold text-[#23224E]">نوع الطلب</label>
@@ -370,6 +384,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
   private readonly closeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('closeDialog');
   private readonly createDialog = viewChild.required<ElementRef<HTMLDialogElement>>('createDialog');
   private didInitSessionSync = false;
@@ -425,6 +440,11 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
   ];
 
   protected readonly tickets = signal<MemberTicket[]>([]);
+  protected readonly createDepartment = signal<Department | ''>('');
+  protected readonly createInitialPriority = computed(() => {
+    const dept = this.createDepartment();
+    return dept ? TICKET_PRIORITY[DEPARTMENT_DEFAULT_PRIORITY[dept]] : null;
+  });
   protected readonly filter = signal<TicketFilter>('LIVE');
   protected readonly selectedId = signal<string | null>(null);
   protected readonly messages = signal<TicketMessage[]>([]);
@@ -492,6 +512,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
     this.createSession++;
     this.creating.set(false);
     this.createError.set(null);
+    this.createDepartment.set('');
     this.createOpen.set(true);
     const dialog = this.createDialog().nativeElement;
     if (!dialog.open) {
@@ -499,11 +520,16 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
     }
   }
 
+  protected onCreateDepartmentChange(value: string): void {
+    this.createDepartment.set(value as Department | '');
+  }
+
   protected onCreateClosed(): void {
     this.createSession++;
     this.creating.set(false);
     this.createOpen.set(false);
     this.createError.set(null);
+    this.createDepartment.set('');
   }
 
   protected async createTicket(event: Event): Promise<void> {
@@ -513,6 +539,12 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
     const authGen = this.auth.sessionVersion();
     const form = event.target as HTMLFormElement;
     const data = new FormData(form);
+    const department = String(data.get('department') ?? '').trim() as Department | '';
+    if (!department) {
+      this.createError.set('يرجى اختيار القسم المختص.');
+      this.toast.warning('حقل مطلوب', 'يرجى اختيار القسم المختص.');
+      return;
+    }
     const message = String(data.get('message') ?? '').trim();
     if (!message) {
       this.createError.set('يرجى كتابة تفاصيل الطلب.');
@@ -520,7 +552,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
     }
     const subjectRaw = String(data.get('subject') ?? '').trim();
     const payload = {
-      department: (data.get('department') as Department) || 'MEMBERSHIP',
+      department,
       category: (data.get('category') as TicketCategory) || 'INQUIRY',
       subject: subjectRaw || null,
       message,
@@ -538,7 +570,9 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
       this.loadSeq++;
       this.loading.set(false);
       this.tickets.update((list) => [created, ...list.filter((x) => x.id !== created.id)]);
-      this.notice.set('تم فتح تذكرة الدعم بنجاح.');
+      const msg = 'تم فتح تذكرة الدعم بنجاح.';
+      this.notice.set(msg);
+      this.toast.success('تم فتح التذكرة', msg);
       if (session === this.createSession) {
         if (this.filter() === 'CLOSED') {
           this.filter.set('LIVE');
@@ -549,11 +583,13 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
       void this.loadTickets();
     } catch (e) {
       if (this.auth.sessionVersion() !== authGen) return;
+      const msg = this.messageOf(e);
       if (session === this.createSession) {
-        this.createError.set(this.messageOf(e));
+        this.createError.set(msg);
       } else {
-        this.error.set(this.messageOf(e));
+        this.error.set(msg);
       }
+      this.toast.error('تعذر فتح التذكرة', msg);
     } finally {
       if (this.auth.sessionVersion() === authGen && session === this.createSession) {
         this.creating.set(false);
@@ -689,14 +725,18 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
       if (selSeq === this.selectionSeq && this.selectedId() === ticketId && this.replyDraft() === submitted) {
         this.replyDraft.set('');
       }
-      this.notice.set('تم إرسال ردك لفريق الدعم.');
+      const msg = 'تم إرسال ردك لفريق الدعم.';
+      this.notice.set(msg);
+      this.toast.success('تم إرسال الرد', msg);
     } catch (e) {
       if (this.auth.sessionVersion() !== authGen) return;
+      const msg = this.messageOf(e);
       if (selSeq === this.selectionSeq && this.selectedId() === ticketId) {
-        this.replyError.set(this.messageOf(e));
+        this.replyError.set(msg);
       } else {
-        this.error.set(this.messageOf(e));
+        this.error.set(msg);
       }
+      this.toast.error('تعذر إرسال الرد', msg);
     } finally {
       if (this.auth.sessionVersion() === authGen) {
         this.sending.set(false);
@@ -717,10 +757,14 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
       if (this.auth.sessionVersion() !== authGen) return;
       this.tickets.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
       this.closeDialog().nativeElement.close();
-      this.notice.set('تم إغلاق التذكرة وحفظها في سجل المراجعة.');
+      const msg = 'تم إغلاق التذكرة وحفظها في سجل المراجعة.';
+      this.notice.set(msg);
+      this.toast.info('تم إغلاق التذكرة', msg);
     } catch (e) {
       if (this.auth.sessionVersion() !== authGen) return;
-      this.error.set(this.messageOf(e));
+      const msg = this.messageOf(e);
+      this.error.set(msg);
+      this.toast.error('تعذر إغلاق التذكرة', msg);
     } finally {
       if (this.auth.sessionVersion() === authGen) {
         this.closing.set(false);

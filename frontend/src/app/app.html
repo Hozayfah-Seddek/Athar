@@ -6,4 +6,24 @@
   <athar-footer />
   <athar-ai-widget />
   <athar-demo-helper />
+  <athar-toast />
+  @if (warningService.currentWarning(); as warning) {
+    <athar-warning
+      [title]="warning.title || ''"
+      [message]="warning.message"
+      [type]="warning.type || 'warning'"
+      [icon]="warning.icon"
+      [showCancel]="warning.showCancel !== false"
+      [showConfirm]="warning.showConfirm !== false"
+      [showClose]="warning.showClose !== false"
+      [retryLabel]="warning.retryLabel || 'إعادة المحاولة'"
+      [confirmLabel]="warning.confirmLabel || 'تأكيد'"
+      [cancelLabel]="warning.cancelLabel || 'إلغاء'"
+      [showRetry]="warning.showRetry || false"
+      [rememberKey]="warning.rememberKey"
+      [rememberLabel]="warning.rememberLabel || 'لا تظهر هذه الرسالة مجدداً'"
+      (confirm)="handleWarningConfirm()"
+      (dismiss)="handleWarningDismiss()"
+    />
+  }
 </div>

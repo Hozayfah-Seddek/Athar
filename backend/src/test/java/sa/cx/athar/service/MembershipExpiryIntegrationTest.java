@@ -106,6 +106,9 @@ class MembershipExpiryIntegrationTest {
     @MockitoBean
     private KpiService kpis;
 
+    @MockitoBean
+    private sa.cx.athar.repository.ReferralRedemptionRepository referralRedemptions;
+
     @Autowired
     private MemberRepository members;
 

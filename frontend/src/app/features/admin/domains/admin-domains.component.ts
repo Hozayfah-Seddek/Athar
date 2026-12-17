@@ -1,5 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CxDomain } from '../../../core/models/athar.models';
+import { ToastService } from '../../../core/services/toast.service';
+import { WarningService } from '../../../core/services/warning.service';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 
 /** /admin/domains — admin-managed CX domains & categories (Q8). */
@@ -80,6 +82,8 @@ import { AdminApiService, errorMessage } from '../admin-api.service';
 })
 export class AdminDomainsComponent implements OnInit {
   private readonly api = inject(AdminApiService);
+  private readonly toast = inject(ToastService);
+  private readonly warning = inject(WarningService);
 
   protected readonly domains = signal<CxDomain[]>([]);
   protected readonly loading = signal(true);
@@ -116,9 +120,13 @@ export class AdminDomainsComponent implements OnInit {
       });
       this.domains.update((list) => [...list, created]);
       form.reset();
-      this.notice.set(`تمت إضافة المجال «${created.nameAr}».`);
+      const msg = `تمت إضافة المجال «${created.nameAr}».`;
+      this.notice.set(msg);
+      this.toast.success('تمت الإضافة', msg);
     } catch (e) {
-      this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      this.error.set(msg);
+      this.toast.error('تعذرت الإضافة', msg);
     } finally {
       this.saving.set(false);
     }
@@ -137,23 +145,43 @@ export class AdminDomainsComponent implements OnInit {
         sortOrder: d.sortOrder,
       });
       this.domains.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
+      this.toast.success('تم التحديث', updated.active ? `تم تفعيل المجال «${updated.nameAr}».` : `تم تعطيل المجال «${updated.nameAr}».`);
     } catch (e) {
-      this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      this.error.set(msg);
+      this.toast.error('تعذر التحديث', msg);
     } finally {
       this.saving.set(false);
     }
   }
 
-  protected async remove(d: CxDomain): Promise<void> {
+  protected remove(d: CxDomain): void {
+    if (this.saving()) return;
+    this.warning.confirm(
+      `حذف المجال «${d.nameAr}»؟ لا يمكن التراجع عن هذا الإجراء.`,
+      () => void this.executeRemove(d),
+      undefined,
+      'حذف المجال',
+      'danger',
+      'حذف المجال',
+      'إلغاء',
+    );
+  }
+
+  private async executeRemove(d: CxDomain): Promise<void> {
     if (this.saving()) return;
     this.saving.set(true);
     this.error.set(null);
     try {
       await this.api.deleteDomain(d.id);
       this.domains.update((list) => list.filter((x) => x.id !== d.id));
-      this.notice.set(`تم حذف المجال «${d.nameAr}».`);
+      const msg = `تم حذف المجال «${d.nameAr}».`;
+      this.notice.set(msg);
+      this.toast.success('تم الحذف', msg);
     } catch (e) {
-      this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      this.error.set(msg);
+      this.toast.error('تعذر الحذف', msg);
     } finally {
       this.saving.set(false);
     }

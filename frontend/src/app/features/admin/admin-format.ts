@@ -86,6 +86,13 @@ export const DEPARTMENT: Record<Department, string> = {
   LEGAL: 'الشؤون القانونية',
 };
 
+export const DEPARTMENT_DEFAULT_PRIORITY: Record<Department, TicketPriority> = {
+  LEGAL: 'HIGH',
+  FINANCE: 'HIGH',
+  MEMBERSHIP: 'NORMAL',
+  EVENTS: 'LOW',
+};
+
 export const TICKET_STATUS: Record<TicketStatus, { label: string; tone: string }> = {
   OPEN: { label: 'مفتوحة', tone: 'bg-red-50 text-red-700 ring-1 ring-red-200' },
   IN_PROGRESS: { label: 'قيد المعالجة', tone: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },

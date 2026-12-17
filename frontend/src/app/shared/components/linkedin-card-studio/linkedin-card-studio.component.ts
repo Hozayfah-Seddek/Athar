@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ToastService } from '../../../core/services/toast.service';
 
 const CARD_W = 1080;
 const CARD_H = 1080;
@@ -192,8 +193,7 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
     <div class="cxa-page-shell">
       <div class="cxa-page-hero">
         <div class="mx-auto max-w-6xl sm:px-2">
-          <span class="cxa-eyebrow">الهوية الرقمية للأعضاء</span>
-          <h1 class="mt-3 text-3xl font-extrabold text-white sm:text-4xl">استوديو بطاقة الترحيب (لينكدإن)</h1>
+          <h1 class="text-3xl font-extrabold text-white sm:text-4xl">استوديو بطاقة الترحيب (لينكدإن)</h1>
           <p class="mt-2 max-w-2xl text-sm text-white/75 sm:text-base">
             ارفع صورتك الشخصية، اختر اللقب المناسب، وعدّل تهجئة الاسم لتصدير بطاقة الترحيب الرسمية بمقاس 1080 × 1080.
           </p>
@@ -505,6 +505,7 @@ export class LinkedinCardStudioComponent {
   private static nextId = 0;
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
   private readonly overlaySvg = viewChild<ElementRef<SVGSVGElement>>('overlaySvg');
   private prepareSeq = 0;
   private prepareTimer: ReturnType<typeof setTimeout> | null = null;
@@ -630,12 +631,14 @@ export class LinkedinCardStudioComponent {
     this.invalidateActivePhotoReader();
     if (!file.type.startsWith('image/')) {
       this.status.set('يرجى اختيار ملف صورة صالح (PNG أو JPG أو WebP).');
+      this.toast.warning('صيغة غير صالحة', 'يرجى اختيار ملف صورة صالح (PNG أو JPG أو WebP).');
       this.photoSelectionPending.set(false);
       if (inputEl) inputEl.value = '';
       return;
     }
     if (file.size > MAX_PHOTO_BYTES) {
       this.status.set('حجم الصورة يتجاوز الحد المسموح (8 ميجابايت).');
+      this.toast.warning('حجم الصورة كبير', 'حجم الصورة يتجاوز الحد المسموح (8 ميجابايت).');
       this.photoSelectionPending.set(false);
       if (inputEl) inputEl.value = '';
       return;
@@ -657,6 +660,7 @@ export class LinkedinCardStudioComponent {
       } catch {
         if (reader !== this.activePhotoReader) return;
         this.status.set('تعذر قراءة الصورة. يرجى اختيار ملف PNG أو JPG صالحاً.');
+        this.toast.error('تعذر قراءة الصورة', 'يرجى اختيار ملف PNG أو JPG صالحاً.');
       } finally {
         if (reader === this.activePhotoReader) {
           this.activePhotoReader = null;
@@ -668,6 +672,7 @@ export class LinkedinCardStudioComponent {
     reader.onerror = () => {
       if (reader !== this.activePhotoReader) return;
       this.status.set('تعذر قراءة ملف الصورة.');
+      this.toast.error('تعذر قراءة الصورة', 'تعذر قراءة ملف الصورة.');
       this.activePhotoReader = null;
       this.photoSelectionPending.set(false);
       this.cdr.markForCheck();
@@ -727,6 +732,7 @@ export class LinkedinCardStudioComponent {
       const card = existing && existing.key === this.cardKey() ? existing : await this.rasterize();
       if (!card) {
         this.status.set('تعذر تصدير البطاقة؛ يرجى المحاولة مرة أخرى.');
+        this.toast.error('تعذر التصدير', 'تعذر تصدير البطاقة؛ يرجى المحاولة مرة أخرى.');
         return;
       }
       if (card.key === this.cardKey()) {
@@ -756,6 +762,7 @@ export class LinkedinCardStudioComponent {
       }
       this.download(card.file);
       this.status.set(`تم تنزيل البطاقة (${EXPORT_NAME}).`);
+      this.toast.success('تم تنزيل البطاقة', `تم حفظ البطاقة (${EXPORT_NAME}).`);
     } finally {
       this.busy.set(false);
     }
@@ -787,6 +794,7 @@ export class LinkedinCardStudioComponent {
       }
       this.download(card.file);
       this.status.set('المشاركة غير متاحة في هذا المتصفح؛ تم تنزيل الملف.');
+      this.toast.info('تم تنزيل البطاقة', 'المشاركة غير متاحة في هذا المتصفح؛ تم تنزيل الملف.');
     } finally {
       this.busy.set(false);
     }

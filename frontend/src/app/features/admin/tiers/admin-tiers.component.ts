@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { AfterViewInit, Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { ToastService } from '../../../core/services/toast.service';
 import { parseBenefits } from '../../public/tier-comparison/tier-benefits';
 import { AdminApiService, errorMessage } from '../admin-api.service';
 import { sar, TIER_AUDIENCE, TIER_STATUS, TIER_VISIBILITY } from '../admin-format';
@@ -339,6 +340,7 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
   private readonly editDialog = viewChild.required<ElementRef<HTMLDialogElement>>('editDialog');
   private readonly createDialog = viewChild.required<ElementRef<HTMLDialogElement>>('createDialog');
 
@@ -522,12 +524,16 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
         audience: data.get('audience') as AccountType,
       });
       this.tiers.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
-      this.notice.set(`تم حفظ فئة «${updated.nameAr}».`);
+      const msg = `تم حفظ فئة «${updated.nameAr}».`;
+      this.notice.set(msg);
+      this.toast.success('تم الحفظ', msg);
       if (session === this.editSession) this.editDialog().nativeElement.close();
     } catch (e) {
       // Keep the editor open with the typed values; only report into the session that sent the save.
-      if (session === this.editSession) this.editError.set(errorMessage(e));
-      else this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      if (session === this.editSession) this.editError.set(msg);
+      else this.error.set(msg);
+      this.toast.error('تعذر حفظ الفئة', msg);
     } finally {
       this.saving.set(false);
     }
@@ -551,15 +557,19 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
         durationMonths: toMonths(data.get('durationMonths')),
         audience: (data.get('audience') as AccountType) || 'INDIVIDUAL',
       });
-      this.notice.set(`تم إنشاء المسودة «${created.nameAr}». راجعها ثم انشرها.`);
+      const msg = `تم إنشاء المسودة «${created.nameAr}». راجعها ثم انشرها.`;
+      this.notice.set(msg);
+      this.toast.success('تم إنشاء الفئة', msg);
       if (session === this.createSession) {
         form.reset();
         this.createDialog().nativeElement.close();
       }
       await this.load();
     } catch (e) {
-      if (session === this.createSession) this.createError.set(errorMessage(e));
-      else this.error.set(errorMessage(e));
+      const msg = errorMessage(e);
+      if (session === this.createSession) this.createError.set(msg);
+      else this.error.set(msg);
+      this.toast.error('تعذر إنشاء الفئة', msg);
     } finally {
       this.saving.set(false);
     }

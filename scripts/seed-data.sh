@@ -288,6 +288,80 @@ FROM (VALUES
     ('LEGAL', 'سياسة حماية البيانات الشخصية', 'كيف تتعامل الجمعية مع بياناتي الشخصية، وكيف أطلب حذفها؟', 'OPEN', NULL)
 ) AS v(department, summary_ar, question_redacted, status, assignee_email)
 WHERE NOT EXISTS (SELECT 1 FROM support_ticket t WHERE t.summary_ar = v.summary_ar);
+
+-- 9. Referral codes backfill + 1 sample referral redemption
+UPDATE member
+SET referral_code = 'REF-' || upper(substr(md5(id::text), 1, 6))
+WHERE referral_code IS NULL
+  AND role = 'MEMBER'
+  AND status IN ('ACTIVE', 'GRACE_PERIOD');
+
+INSERT INTO referral_redemption (referrer_member_id, referred_member_id, points_awarded)
+SELECT r.id, d.id, 50
+FROM member r, member d
+WHERE r.email = 'noura@athar.cx.sa'
+  AND d.email = 'turki@athar.cx.sa'
+ON CONFLICT (referred_member_id) DO NOTHING;
+
+-- 10. Member Services Marketplace offerings (PAID & VOLUNTEER with metadata & halalas pricing)
+INSERT INTO member_service (provider_member_id, title, description, service_type, category, delivery_mode, price_halalas, is_active)
+SELECT m.id, v.title, v.description, v.service_type, v.category, v.delivery_mode, v.price_halalas, TRUE
+FROM (VALUES
+    ('member@athar.cx.sa', 'تدقيق رحلة المستفيد الرقمية', 'مراجعة شاملة لنقاط الاحتكاك في الرحلة الرقمية وتقديم تقرير توصيات عملي.', 'PAID', 'تصميم الرحلات', 'REMOTE', 150000),
+    ('noura@athar.cx.sa', 'بناء مؤشر جهد العميل CES', 'تطوير استبيانات قياس السهولة وربطها بلوحة قرارات أسبوعية.', 'PAID', 'قياس الأثر', 'HYBRID', 250000),
+    ('reem@athar.cx.sa', 'ساعة استشارية تطوعية لرواد الأعمال', 'جلسة تطوعية لمساعدة الشركات الناشئة على تصميم أول خريطة لرحلة العميل.', 'VOLUNTEER', 'استشارات', 'REMOTE', NULL),
+    ('lama@athar.cx.sa', 'تهيئة ثقافة تجربة العميل للمتطوعين', 'لقاء تطوعي تفاعلي لتأهيل الفرق الميدانية في مهارات التعامل مع المستفيد.', 'VOLUNTEER', 'التدريب والتيسير', 'IN_PERSON', NULL)
+) AS v(email, title, description, service_type, category, delivery_mode, price_halalas)
+JOIN member m ON m.email = v.email
+WHERE NOT EXISTS (SELECT 1 FROM member_service ms WHERE ms.title = v.title);
+
+-- 10b. Sample service request (pending inquiry)
+INSERT INTO member_service_request (service_id, requester_member_id, message, status)
+SELECT ms.id, req.id, 'نرغب في الاستفادة من تدقيق رحلة تسجيل المستفيدين في تطبيقنا خلال الشهر القادم.', 'PENDING'
+FROM member_service ms
+JOIN member req ON req.email = 'majed@athar.cx.sa'
+WHERE ms.title = 'تدقيق رحلة المستفيد الرقمية'
+  AND NOT EXISTS (
+      SELECT 1 FROM member_service_request r
+      WHERE r.service_id = ms.id AND r.requester_member_id = req.id
+  );
+
+-- 11. 1-on-1 Mentorship bookings
+INSERT INTO mentorship_booking (mentee_id, mentor_id, topic, scheduled_at, status)
+SELECT mentee.id, mentor.id, v.topic, v.scheduled_at, v.status
+FROM (VALUES
+    ('turki@athar.cx.sa', 'noura@athar.cx.sa', 'تحليل نتائج مؤشر CES في قطاع التجزئة', now() + interval '5 days', 'REQUESTED'),
+    ('reem@athar.cx.sa', 'lama@athar.cx.sa', 'تصميم برنامج صوت الموظف المرتبط بالعميل', now() + interval '9 days', 'CONFIRMED')
+) AS v(mentee_email, mentor_email, topic, scheduled_at, status)
+JOIN member mentee ON mentee.email = v.mentee_email
+JOIN member mentor ON mentor.email = v.mentor_email
+WHERE NOT EXISTS (SELECT 1 FROM mentorship_booking mb WHERE mb.topic = v.topic);
+
+-- 12. News & Editorial Announcements (published + 1 draft)
+INSERT INTO news_article (slug, title_ar, summary_ar, body_md, category, is_published, published_at, author_member_id)
+SELECT v.slug, v.title_ar, v.summary_ar, v.body_md, v.category, v.is_published,
+       CASE WHEN v.is_published THEN now() - make_interval(days => v.days_ago) ELSE NULL END,
+       staff.id
+FROM (VALUES
+    ('cxa-annual-forum-2026', 'انطلاق التسجيل في ملتقى تجربة العميل السنوي بالرياض',
+     'تفتح جمعية تجربة العميل السعودية باب التسجيل للملتقى السنوي بمشاركة نخبة من القادة والممارسين.',
+     E'## تفاصيل الملتقى\nتستعد جمعية تجربة العميل السعودية لإطلاق الملتقى السنوي في مدينة الرياض بمشاركة خبراء تجربة العميل والخدمات الرقمية.\n- جلسات حوارية مع قادة التحول\n- ورش عمل تطبيقية في قياس الأثر\n- تكريم أصحاب المبادرات التطوعية المتميزة',
+     'فعاليات', TRUE, 3),
+    ('mentorship-program-launch', 'إطلاق مسار الإرشاد المهني الفردي لأعضاء أثر',
+     'خدمة جديدة تربط الأعضاء بمرشدين معتمدين في تصميم الرحلات وقياس الرضا.',
+     E'## مسار الإرشاد 1-on-1\nأصبح بإمكان الأعضاء الفاعلين حجز جلسات إرشاد فردية مباشرة مع المرشدين المعتمدين في دليل الجمعية.\n- اختيار المرشد حسب التخصص\n- تحديد موضوع الجلسة والموعد المناسب',
+     'مبادرات', TRUE, 1),
+    ('qoyod-offers-update', 'تحديث حزمة مزايا الشركاء والخصومات التدريبية',
+     'إضافة خصومات جديدة لدورات وشهادات تجربة العميل المعتمدة لأعضاء الباقات الفردية والمؤسسية.',
+     E'## مزايا حصرية للأعضاء\nيمكنكم الآن استعراض أكواد الخصم المحدثة من خلال لوحة العضو في بوابة أثر.',
+     'أخبار الجمعية', TRUE, 7),
+    ('draft-q4-roadmap', 'مسودة: خطة برامج الربع الرابع للمتطوعين',
+     'مسودة داخلية لمراجعة جدول المبادرات التطوعية قبل النشر.',
+     E'مسودة أولية قيد المراجعة التحريرية من فريق الجمعية.',
+     'مسودات', FALSE, 0)
+) AS v(slug, title_ar, summary_ar, body_md, category, is_published, days_ago)
+LEFT JOIN member staff ON staff.email = 'staff@athar.cx.sa'
+ON CONFLICT (slug) DO NOTHING;
 SQL
 
 echo "[seed] Complete."

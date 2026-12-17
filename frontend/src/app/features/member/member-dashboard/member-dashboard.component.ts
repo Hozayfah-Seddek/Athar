@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { MemberDashboard, PartnerOffer } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { date, MEMBER_STATUS } from '../../admin/admin-format';
 import { MemberStatus } from '../../admin/admin.models';
 import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
@@ -225,19 +226,11 @@ function resolveImpactLevel(points: number): ImpactLevel {
       <div class="cxa-page-hero">
         <div class="mx-auto flex max-w-5xl flex-wrap items-end justify-between gap-4 sm:px-2">
           <div>
-            <span class="cxa-eyebrow">بوابة الأعضاء</span>
-            <h1 class="mt-3 text-3xl font-extrabold text-white sm:text-4xl">لوحة العضو</h1>
+            <h1 class="text-3xl font-extrabold text-white sm:text-4xl">لوحة العضو</h1>
             <p class="mt-1.5 text-sm text-white/75">بطاقة العضوية، نقاط الأثر، وتجديد الاشتراك السنوي.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             @if (canExportCard()) {
-              <button
-                type="button"
-                (click)="openHarvestDialog()"
-                class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
-              >
-                حصادك في الجمعية
-              </button>
               <button
                 type="button"
                 (click)="openCesDialog()"
@@ -536,6 +529,12 @@ function resolveImpactLevel(points: number): ImpactLevel {
                   <a routerLink="/checkin" class="text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline">
                     تسجيل حضور فعالية
                   </a>
+                  <a routerLink="/member/services" class="text-sm font-semibold text-[#3D3D96] underline-offset-4 hover:underline">
+                    إدارة خدماتي
+                  </a>
+                  <a routerLink="/mentorship" class="text-sm font-semibold text-[#3D3D96] underline-offset-4 hover:underline">
+                    الإرشاد المهني
+                  </a>
                 }
               </div>
             }
@@ -563,6 +562,46 @@ function resolveImpactLevel(points: number): ImpactLevel {
             </p>
           </aside>
         </div>
+
+        <!-- Partner Offers Section (Q9 & FAQ) -->
+        @if (canExportCard() && d.referralCode) {
+          <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900">دعوة الأصدقاء والمكافآت</h2>
+                <p class="mt-1 text-xs text-slate-500">
+                  شارك رابط الإحالة الخاص بك واحصل على <strong class="text-[#1E7A4D]">50 نقطة أثر</strong> عند تفعيل كل عضو جديد ينضم عبرك.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-3 text-xs">
+                <div class="rounded-xl bg-slate-50 px-3.5 py-2 text-center">
+                  <span class="block text-slate-500">الأعضاء المنضمون</span>
+                  <strong class="text-base font-extrabold text-slate-900 tabular-nums">{{ d.referredCount ?? 0 }}</strong>
+                </div>
+                <div class="rounded-xl bg-emerald-50 px-3.5 py-2 text-center">
+                  <span class="block text-emerald-800">نقاط الإحالات</span>
+                  <strong class="text-base font-extrabold text-[#1E7A4D] tabular-nums">+{{ d.referralPointsEarned ?? 0 }}</strong>
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <div class="min-w-0 flex-1">
+                <span class="text-xs font-semibold text-slate-500">رمز الإحالة:</span>
+                <code class="ms-2 rounded bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#3D3D96] ring-1 ring-slate-200" dir="ltr">
+                  {{ d.referralCode }}
+                </code>
+                <p class="mt-1.5 truncate font-mono text-xs text-slate-600" dir="ltr">{{ referralLink(d.referralCode) }}</p>
+              </div>
+              <button
+                type="button"
+                (click)="copyReferralLink(d.referralCode)"
+                class="rounded-xl bg-[#23224E] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#3D3D96]"
+              >
+                <span aria-live="polite">{{ copiedReferral() ? 'تم نسخ الرابط ✓' : 'نسخ رابط الإحالة' }}</span>
+              </button>
+            </div>
+          </section>
+        }
 
         <!-- Partner Offers Section (Q9 & FAQ) -->
         @if (canExportCard() && offers().length > 0) {
@@ -828,6 +867,7 @@ export class MemberDashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
   private readonly cesDialog = viewChild<ElementRef<HTMLDialogElement>>('cesDialog');
   private readonly cardDialog = viewChild<ElementRef<HTMLDialogElement>>('cardDialog');
   private readonly harvestDialog = viewChild<ElementRef<HTMLDialogElement>>('harvestDialog');
@@ -871,6 +911,7 @@ export class MemberDashboardComponent implements OnInit {
   protected readonly dashboard = signal<MemberDashboard | null>(null);
   protected readonly offers = signal<PartnerOffer[]>([]);
   protected readonly copiedCode = signal<string | null>(null);
+  protected readonly copiedReferral = signal(false);
   protected readonly upgradePanelOpen = signal(false);
   protected readonly upgrading = signal(false);
   protected upgradeLinkedinUrl = '';
@@ -982,9 +1023,13 @@ export class MemberDashboardComponent implements OnInit {
       this.upgradePanelOpen.set(false);
       await this.auth.loadMe();
       await this.load();
-      this.notice.set({ kind: 'ok', text: 'تمت ترقية عضويتك بنجاح!' });
+      const okText = 'تمت ترقية عضويتك بنجاح!';
+      this.notice.set({ kind: 'ok', text: okText });
+      this.toast.success('تمت الترقية', okText);
     } catch (err) {
-      this.notice.set({ kind: 'error', text: this.errorText(err, 'تعذر إتمام الترقية. تأكد من إدخال رابط LinkedIn صحيح.') });
+      const errText = this.errorText(err, 'تعذر إتمام الترقية. تأكد من إدخال رابط LinkedIn صحيح.');
+      this.notice.set({ kind: 'error', text: errText });
+      this.toast.error('تعذر إتمام الترقية', errText);
     } finally {
       this.upgrading.set(false);
     }
@@ -1008,11 +1053,15 @@ export class MemberDashboardComponent implements OnInit {
       this.bankRef = '';
       this.bankNote = '';
       this.bankTransferOpen.set(false);
-      this.notice.set({ kind: 'ok', text: 'تم إرسال مرجع التحويل البنكي وسيتم التحقق منه وتفعيل العضوية قريباً.' });
+      const okText = 'تم إرسال مرجع التحويل البنكي وسيتم التحقق منه وتفعيل العضوية قريباً.';
+      this.notice.set({ kind: 'ok', text: okText });
+      this.toast.success('تم إرسال المرجع', okText);
       await this.auth.loadMe().catch(() => undefined);
       await this.load();
     } catch (err) {
-      this.notice.set({ kind: 'error', text: this.errorText(err, 'تعذر إرسال مرجع التحويل البنكي.') });
+      const errText = this.errorText(err, 'تعذر إرسال مرجع التحويل البنكي.');
+      this.notice.set({ kind: 'error', text: errText });
+      this.toast.error('تعذر الإرسال', errText);
     } finally {
       this.bankSubmitting.set(false);
     }
@@ -1020,17 +1069,46 @@ export class MemberDashboardComponent implements OnInit {
 
   protected async copyOfferCode(code: string): Promise<void> {
     if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-      this.notice.set({ kind: 'error', text: 'تعذر نسخ رمز العرض؛ يرجى نسخه يدوياً.' });
+      const msg = 'تعذر نسخ رمز العرض؛ يرجى نسخه يدوياً.';
+      this.notice.set({ kind: 'error', text: msg });
+      this.toast.error('تعذر النسخ', msg);
       return;
     }
     try {
       await navigator.clipboard.writeText(code);
       this.copiedCode.set(code);
+      this.toast.success('تم النسخ', `تم نسخ رمز العرض (${code}).`);
       setTimeout(() => {
         if (this.copiedCode() === code) this.copiedCode.set(null);
       }, 2000);
     } catch {
-      this.notice.set({ kind: 'error', text: 'تعذر نسخ رمز العرض؛ يرجى نسخه يدوياً.' });
+      const msg = 'تعذر نسخ رمز العرض؛ يرجى نسخه يدوياً.';
+      this.notice.set({ kind: 'error', text: msg });
+      this.toast.error('تعذر النسخ', msg);
+    }
+  }
+
+  protected referralLink(code: string): string {
+    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+    return `${origin}/register?ref=${encodeURIComponent(code)}`;
+  }
+
+  protected async copyReferralLink(code: string): Promise<void> {
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      const msg = 'تعذر نسخ رابط الإحالة؛ يرجى نسخه يدوياً.';
+      this.notice.set({ kind: 'error', text: msg });
+      this.toast.error('تعذر النسخ', msg);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(this.referralLink(code));
+      this.copiedReferral.set(true);
+      this.toast.success('تم النسخ', 'تم نسخ رابط الإحالة بنجاح.');
+      setTimeout(() => this.copiedReferral.set(false), 2000);
+    } catch {
+      const msg = 'تعذر نسخ رابط الإحالة؛ يرجى نسخه يدوياً.';
+      this.notice.set({ kind: 'error', text: msg });
+      this.toast.error('تعذر النسخ', msg);
     }
   }
 
@@ -1080,17 +1158,22 @@ export class MemberDashboardComponent implements OnInit {
       await this.load();
       if (joining) {
         // No checkout URL means a zero-fee tier or mock payment; only claim success once the server says ACTIVE.
-        this.notice.set(
+        const text =
           this.dashboard()?.status === 'ACTIVE'
-            ? { kind: 'ok', text: 'تم السداد وتفعيل عضويتك بنجاح. أهلاً بك في الجمعية!' }
-            : { kind: 'ok', text: 'استلمنا طلب السداد، وستُحدَّث حالة عضويتك فور تأكيده.' },
-        );
+            ? 'تم السداد وتفعيل عضويتك بنجاح. أهلاً بك في الجمعية!'
+            : 'استلمنا طلب السداد، وستُحدَّث حالة عضويتك فور تأكيده.';
+        this.notice.set({ kind: 'ok', text });
+        this.toast.success('حالة السداد', text);
       } else {
-        this.notice.set({ kind: 'ok', text: 'تم تجديد العضوية بنجاح لسنة إضافية.' });
+        const text = 'تم تجديد العضوية بنجاح لسنة إضافية.';
+        this.notice.set({ kind: 'ok', text });
+        this.toast.success('تم التجديد', text);
         this.showRenewalCes.set(true);
       }
     } catch (err) {
-      this.notice.set({ kind: 'error', text: this.errorText(err, joining ? 'تعذر بدء السداد الآن، حاول مرة أخرى.' : 'تعذر تجديد العضوية الآن، حاول مرة أخرى.') });
+      const text = this.errorText(err, joining ? 'تعذر بدء السداد الآن، حاول مرة أخرى.' : 'تعذر تجديد العضوية الآن، حاول مرة أخرى.');
+      this.notice.set({ kind: 'error', text });
+      this.toast.error(joining ? 'تعذر السداد' : 'تعذر التجديد', text);
     } finally {
       this.renewing.set(false);
     }
@@ -1114,9 +1197,13 @@ export class MemberDashboardComponent implements OnInit {
       if (this.cesComment === sentComment) this.cesComment = '';
       this.cesDialog()?.nativeElement.close();
       await this.load();
+      const okText = 'شكراً لتقييمك! أُضيفت +5 نقاط إلى رصيدك.';
       this.notice.set({ kind: 'ok', text: 'شكراً لتقييمك! 🎉 أُضيفت +5 نقاط إلى رصيدك.' });
+      this.toast.success('شكراً لتقييمك', okText);
     } catch (err) {
-      this.cesError.set(this.errorText(err, 'تعذر إرسال التقييم، حاول مرة أخرى.'));
+      const errText = this.errorText(err, 'تعذر إرسال التقييم، حاول مرة أخرى.');
+      this.cesError.set(errText);
+      this.toast.error('تعذر إرسال التقييم', errText);
     } finally {
       this.cesSubmitting.set(false);
     }

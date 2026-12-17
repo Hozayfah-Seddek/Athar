@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
 
 interface NavLink {
   path: string;
@@ -10,8 +11,17 @@ interface NavLink {
   exact?: boolean;
 }
 
+const GUEST_LINKS: NavLink[] = [
+  { path: '/tiers', label: 'فئات العضوية', exact: true },
+  { path: '/services', label: 'سوق الخدمات' },
+  { path: '/news', label: 'الأخبار' },
+];
+
 const MEMBER_LINKS: NavLink[] = [
   { path: '/member', label: 'لوحة العضو', exact: true },
+  { path: '/services', label: 'سوق الخدمات' },
+  { path: '/mentorship', label: 'الإرشاد' },
+  { path: '/news', label: 'الأخبار' },
   { path: '/member/tickets', label: 'تذاكري' },
   { path: '/directory', label: 'دليل الأعضاء' },
   { path: '/studio', label: 'بطاقة العضوية' },
@@ -133,6 +143,7 @@ const LOCKED_MEMBER_LINKS: NavLink[] = [];
 export class NavbarComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -167,15 +178,22 @@ export class NavbarComponent {
   );
 
   protected readonly navLinks = computed<NavLink[]>(() =>
-    !this.auth.isLoggedIn() || this.auth.isStaff()
-      ? []
-      : this.auth.hasUnlockedPortal()
-        ? MEMBER_LINKS
-        : LOCKED_MEMBER_LINKS,
+    !this.auth.isLoggedIn()
+      ? GUEST_LINKS
+      : this.auth.isStaff()
+        ? []
+        : this.auth.hasUnlockedPortal()
+          ? MEMBER_LINKS
+          : LOCKED_MEMBER_LINKS,
   );
 
   protected async onLogout(): Promise<void> {
-    await this.auth.logout();
-    await this.router.navigateByUrl('/tiers');
+    try {
+      await this.auth.logout();
+      this.toast.info('تم تسجيل الخروج', 'تم إنهاء جلستك بنجاح.');
+      await this.router.navigateByUrl('/tiers');
+    } catch {
+      this.toast.error('تعذر تسجيل الخروج', 'حدث خطأ أثناء إنهاء الجلسة. حاول مرة أخرى.');
+    }
   }
 }
