@@ -44,7 +44,7 @@ public class TapClient {
         body.put("customer_initiated", true);
         body.put("threeDSecure", true);
         body.put("save_card", false);
-        body.put("description", "عضوية أثر — " + member.getTier().getCode() + " — " + payment.getPurpose().name());
+        body.put("description", "عضوية أثر - " + member.getTier().getCode() + " - " + payment.getPurpose().name());
         body.put("reference", Map.of(
                 "transaction", payment.getReference(),
                 "order", member.getMembershipNumber()));

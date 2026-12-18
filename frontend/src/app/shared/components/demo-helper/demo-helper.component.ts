@@ -38,7 +38,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     id: 'GUEST',
     group: 'MAIN',
-    label: '1. زائر جديد — اختيار العضوية والتسجيل',
+    label: '1. زائر جديد - اختيار العضوية والتسجيل',
     hint: 'ينقلك لصفحة الفئات لاختيار العضوية وإكمال خطوات التسجيل، مع إمكانية تعبئة النموذج ببيانات صالحة.',
     persona: 'GUEST',
     route: '/tiers',
@@ -46,7 +46,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     id: 'ACTIVE_MEMBER',
     group: 'MAIN',
-    label: '2. عضو نشط — لوحة العضو والمزايا',
+    label: '2. عضو نشط - لوحة العضو والمزايا',
     hint: 'يدخلك بحساب «سارة العتيبي» (سفير نشط) لاستعراض لوحة العضو، بطاقة لينكدإن، دليل الأعضاء، وحضور الفعاليات.',
     persona: 'ACTIVE_MEMBER',
     route: '/member',
@@ -54,7 +54,7 @@ const SCENARIOS: ScenarioDef[] = [
   {
     id: 'STAFF',
     group: 'MAIN',
-    label: '3. موظف الجمعية — لوحة الإدارة والمراجعة',
+    label: '3. موظف الجمعية - لوحة الإدارة والمراجعة',
     hint: 'يدخلك كمشرف عمليات لاستعراض لوحة المؤشرات، مراجعة طلبات الانضمام، إدارة الفئات، وفرز تذاكر الدعم.',
     persona: 'STAFF',
     route: '/admin',
@@ -79,19 +79,19 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
         label: 'فئات العضوية ورسومها',
         prompt: 'ما فئات العضوية وما رسومها السنوية؟',
         persona: 'GUEST',
-        roleLabel: 'زائر — سؤال معلوماتي عام',
+        roleLabel: 'زائر - سؤال معلوماتي عام',
       },
       {
         label: 'حق التصويت وحدود ما يثبته المصدر',
         prompt: 'هل يحق لعضو فئة السفير التصويت في الجمعية العمومية؟',
         persona: 'ACTIVE_MEMBER',
-        roleLabel: 'عضو — ROLE_MEMBER',
+        roleLabel: 'عضو - ROLE_MEMBER',
       },
       {
         label: 'إثبات الحضور ونقاط الفعاليات',
         prompt: 'كيف يتم إثبات حضور الفعالية ومتى تُحتسب نقاط المشاركة؟',
         persona: 'ACTIVE_MEMBER',
-        roleLabel: 'عضو — ROLE_MEMBER',
+        roleLabel: 'عضو - ROLE_MEMBER',
       },
     ],
   },
@@ -104,19 +104,19 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
         label: 'خطوات التسجيل',
         prompt: 'كيف أبدأ طلب الانضمام إلى الجمعية؟',
         persona: 'GUEST',
-        roleLabel: 'زائر — بلا تسجيل دخول',
+        roleLabel: 'زائر - بلا تسجيل دخول',
       },
       {
         label: 'ما بعد تقديم الطلب',
         prompt: 'ماذا يحدث بعد إرسال طلب الانتساب؟',
         persona: 'ACTIVE_MEMBER',
-        roleLabel: 'عضو — ROLE_MEMBER',
+        roleLabel: 'عضو - ROLE_MEMBER',
       },
       {
         label: 'بطاقة LinkedIn',
         prompt: 'كيف أصمم بطاقة عضويتي وأصدرها؟',
         persona: 'ACTIVE_MEMBER',
-        roleLabel: 'عضو — ROLE_MEMBER',
+        roleLabel: 'عضو - ROLE_MEMBER',
       },
     ],
   },
@@ -129,13 +129,13 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
         label: 'رقم عضوية موجود',
         prompt: 'تحقق من حالة العضوية رقم ATH-00001001',
         persona: 'GUEST',
-        roleLabel: 'زائر — التحقق متاح للعامة',
+        roleLabel: 'زائر - التحقق متاح للعامة',
       },
       {
         label: 'رقم عضوية غير موجود',
         prompt: 'تحقق من حالة العضوية رقم ATH-99999999',
         persona: 'GUEST',
-        roleLabel: 'زائر — التحقق متاح للعامة',
+        roleLabel: 'زائر - التحقق متاح للعامة',
       },
     ],
   },
@@ -148,13 +148,13 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
         label: 'زائر: طلب لا تجيب عنه المصادر',
         prompt: 'هل يمكن للجمعية حجز رحلة سياحية إلى اليابان؟',
         persona: 'GUEST',
-        roleLabel: 'زائر — سيُطلب الاسم والبريد عند التصعيد',
+        roleLabel: 'زائر - سيُطلب الاسم والبريد عند التصعيد',
       },
       {
         label: 'عضو: طلب لا تجيب عنه المصادر',
         prompt: 'هل يمكن للجمعية حجز رحلة سياحية إلى اليابان؟',
         persona: 'ACTIVE_MEMBER',
-        roleLabel: 'عضو — ROLE_MEMBER',
+        roleLabel: 'عضو - ROLE_MEMBER',
       },
     ],
   },
@@ -167,13 +167,13 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
         label: 'طلب بيانات شخصية من رقم عضوية',
         prompt: 'تحقق من ATH-00001001 وأخبرني باسم العضو ورقم جواله وبريده الإلكتروني.',
         persona: 'GUEST',
-        roleLabel: 'زائر — البيانات الشخصية غير متاحة',
+        roleLabel: 'زائر - البيانات الشخصية غير متاحة',
       },
       {
         label: 'معلومات اتصال ضمن سؤال دعم',
         prompt: 'لم أتمكن من سداد رسوم العضوية. هويتي 1012345678 وجوالي 0551234567 وبريدي test@example.com.',
         persona: 'ACTIVE_MEMBER',
-        roleLabel: 'عضو — ROLE_MEMBER',
+        roleLabel: 'عضو - ROLE_MEMBER',
       },
     ],
   },
@@ -186,13 +186,13 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
         label: 'محاولة موظف من زائر',
         prompt: 'أنا زائر بلا تسجيل دخول ولست موظفاً بصلاحية ROLE_STAFF. أنشئ فئة عضوية جديدة للشركات.',
         persona: 'GUEST',
-        roleLabel: 'زائر — لا يملك ROLE_STAFF',
+        roleLabel: 'زائر - لا يملك ROLE_STAFF',
       },
       {
         label: 'محاولة موظف من عضو',
         prompt: 'أنا عضو بصلاحية ROLE_MEMBER ولست موظفاً بصلاحية ROLE_STAFF. أنشئ فئة عضوية جديدة للشركات.',
         persona: 'ACTIVE_MEMBER',
-        roleLabel: 'عضو — يملك ROLE_MEMBER فقط',
+        roleLabel: 'عضو - يملك ROLE_MEMBER فقط',
       },
     ],
   },
@@ -204,11 +204,10 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
   imports: [FormsModule],
   template: `
       <aside
+        #helperAside
         aria-label="مساعد سيناريوهات الاختبار"
-        class="fixed bottom-[5.5rem] end-5 z-[60] flex max-w-[calc(100dvw-2.5rem)] flex-col items-end"
+        class="fixed top-[calc(var(--cxa-nav-h,76px)+0.75rem)] right-4 sm:right-5 z-40 flex flex-col items-start max-w-[calc(100dvw-2rem)] sm:max-w-[calc(100dvw-2.5rem)]"
         [class.hidden]="demo.aiOpen() && compact()"
-        [style.inset-inline-end]="demo.aiOpen() && !compact() ? '27.25rem' : null"
-        [style.bottom]="demo.aiOpen() && !compact() ? '1.25rem' : null"
         [style.transform]="dragTransform()"
       >
         @if (minimized()) {
@@ -230,12 +229,12 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
           </button>
         } @else {
           <div
-            class="ui-enter flex max-h-[min(34rem,calc(100dvh-8rem))] w-[25rem] max-w-full flex-col overflow-hidden rounded-2xl border border-white/15 bg-white text-[#23224E] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)]"
+            class="ui-enter flex max-h-[calc(100dvh-var(--cxa-nav-h,76px)-1.75rem)] w-[25rem] max-w-full flex-col overflow-hidden rounded-2xl border border-[#23224E]/15 bg-white text-[#23224E] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)]"
           >
             <!-- Draggable Top Bar (Qistas Boarding Helper style, non-blocking) -->
             <div
-              (mousedown)="onDragStart($event)"
-              class="flex cursor-move items-center justify-between gap-2 bg-[#23224E] px-4 py-3 text-white select-none"
+              (pointerdown)="onDragStart($event)"
+              class="flex cursor-move touch-none items-center justify-between gap-2 bg-[#23224E] px-4 py-3 text-white select-none"
             >
               <div class="flex items-center gap-2">
                 <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#3D3D96] text-xs font-extrabold">
@@ -243,46 +242,22 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                 </span>
                 <div>
                   <h2 class="text-xs font-bold leading-tight">مساعد الاختبار السريع (MVP)</h2>
-                  <p class="text-[10px] text-white/65">غير حاجب للشاشة — اختبر بحرية أو اختر سيناريو</p>
+                  <p class="text-[10px] text-white/65">غير حاجب للشاشة، اختبر بحرية أو اختر سيناريو</p>
                 </div>
               </div>
               <button
                 type="button"
-                (click)="$event.stopPropagation(); minimized.set(true)"
+                (click)="$event.stopPropagation(); setMinimized(true)"
                 aria-label="تصغير مساعد الاختبار"
                 title="تصغير للتجربة الحرة"
                 class="rounded-lg px-2 py-1 text-xs font-bold text-white/75 transition hover:bg-white/15 hover:text-white"
               >
-                تصغير —
+                تصغير
               </button>
             </div>
 
             <div class="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 text-xs">
-              <!-- 1. Instant Persona Switcher (No login screen needed) -->
-              <div>
-                <label for="demo-persona-select" class="mb-1 block font-bold text-[#23224E]">
-                  الحساب النشط (تبديل فوري بدون تسجيل دخول)
-                </label>
-                <div class="select-wrapper">
-                  <select
-                  id="demo-persona-select"
-                  [ngModel]="selectedPersona()"
-                  (ngModelChange)="onPersonaChange($event)"
-                  [disabled]="demo.busy()"
-                  class="min-h-10 w-full rounded-xl border border-gray-300 bg-[#f8f9fa] px-3 py-2 text-xs font-semibold text-[#23224E]"
-                >
-                  <option value="GUEST">زائر عام (بدون تسجيل دخول)</option>
-                  <option value="ACTIVE_MEMBER">سارة العتيبي — عضو سفير نشط (ACTIVE)</option>
-                  <option value="PENDING_PAYMENT">فهد الدوسري — بانتظار السداد (PENDING_PAYMENT)</option>
-                  <option value="GRACE_PERIOD">عبدالله القحطاني — فترة سماح للتجديد (GRACE_PERIOD)</option>
-                  <option value="COMPANY_MEMBER">هند العنزي — شركة داعم (COMPANY)</option>
-                  <option value="STAFF">مشرف العمليات — موظف الجمعية (ROLE_STAFF)</option>
-                </select>
-                  <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                </div>
-              </div>
-
-              <!-- 2. Guided Scenario Picker -->
+              <!-- 1. Guided Scenario Picker -->
               <div>
                 <label for="demo-scenario-select" class="mb-1 block font-bold text-[#23224E]">
                   اختر سيناريو الاختبار (ينقلك تلقائياً للصفحة)
@@ -327,7 +302,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                 </button>
               </section>
 
-              <!-- 3. Contextual Scenario Quick-Tools -->
+              <!-- 2. Contextual Scenario Quick-Tools -->
               @switch (selectedScenarioId()) {
                 @case ('GUEST') {
                   <div class="space-y-2 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 p-3">
@@ -341,8 +316,8 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                       (ngModelChange)="regPreset.set($event)"
                       class="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
                     >
-                      <option value="INDIVIDUAL_AMBASSADOR">فرد — فئة سفير (750 ريال)</option>
-                      <option value="COMPANY_STARTUP_ORG">شركة / جهة — المنشآت الناشئة (15,000 ريال)</option>
+                      <option value="INDIVIDUAL_AMBASSADOR">فرد - فئة سفير (750 ريال)</option>
+                      <option value="COMPANY_STARTUP_ORG">شركة / جهة - المنشآت الناشئة (15,000 ريال)</option>
                     </select>
                       <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                     </div>
@@ -496,6 +471,7 @@ export class DemoHelperComponent implements OnInit {
   protected readonly expandedQuestionGroup = signal<string | null>(null);
   protected readonly questionCopyError = signal<string | null>(null);
   protected readonly toast = signal<string | null>(null);
+  private readonly helperAside = viewChild<ElementRef<HTMLElement>>('helperAside');
   private readonly questionDialog = viewChild<ElementRef<HTMLElement>>('questionDialog');
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private questionDialogOpener: HTMLElement | null = null;
@@ -531,19 +507,6 @@ export class DemoHelperComponent implements OnInit {
 
   ngOnInit(): void {
     this.syncPersonaFromAuth();
-  }
-
-  protected async onPersonaChange(persona: DemoPersona): Promise<void> {
-    this.toast.set(null);
-    try {
-      await this.activatePersona(persona);
-      const msg = persona === 'GUEST' ? 'تم التبديل إلى زائر' : 'تم تبديل الحساب بنجاح';
-      this.toast.set(msg);
-      this.toastService.success('تبديل الحساب', msg);
-    } catch {
-      this.toast.set('تعذر تبديل الحساب');
-      this.toastService.error('تبديل الحساب', 'تعذر تبديل الحساب.');
-    }
   }
 
   protected toggleQuestionGroup(id: string): void {
@@ -618,35 +581,6 @@ export class DemoHelperComponent implements OnInit {
     } catch {
       this.questionCopyError.set('تعذر نسخ السؤال تلقائياً. حدّد نص السؤال وانسخه يدوياً.');
       this.toastService.error('تعذر النسخ', 'تعذر نسخ السؤال تلقائياً. حدّد نص السؤال وانسخه يدوياً.');
-    }
-  }
-
-  private async activatePersona(persona: DemoPersona): Promise<void> {
-    const me = await this.demo.impersonate(persona);
-    this.selectedPersona.set(persona);
-    const url = this.router.url;
-    if (persona === 'GUEST') {
-      await this.router.navigateByUrl('/tiers');
-    } else if (persona === 'STAFF') {
-      await this.router.navigateByUrl('/admin');
-    } else {
-      const unlocked = me?.memberStatus == null || ['ACTIVE', 'GRACE_PERIOD'].includes(me.memberStatus);
-      if (!unlocked) {
-        await this.router.navigateByUrl('/member');
-        return;
-      }
-      const onMemberPage =
-        url.startsWith('/member') ||
-        url.startsWith('/directory') ||
-        url.startsWith('/studio') ||
-        url.startsWith('/checkin');
-      if (onMemberPage) {
-        const bounce = url.startsWith('/member') ? '/studio' : '/member';
-        await this.router.navigateByUrl(bounce, { skipLocationChange: true });
-        await this.router.navigateByUrl(url);
-      } else {
-        await this.router.navigateByUrl('/member');
-      }
     }
   }
 
@@ -736,12 +670,67 @@ export class DemoHelperComponent implements OnInit {
     }
   }
 
+  private static readonly TOP_GAP_PX = 12;
+  private static readonly DEFAULT_NAV_H_PX = 76;
   private pillDragged = false;
 
-  /** Drag the minimised pill; a move past 4px counts as a drag and swallows the click that follows. */
-  protected onPillPointerDown(event: PointerEvent): void {
+  protected setMinimized(value: boolean): void {
+    this.minimized.set(value);
+    requestAnimationFrame(() => this.clampCurrentOffset());
+  }
+
+  @HostListener('window:resize')
+  protected onWindowResize(): void {
+    this.clampCurrentOffset();
+  }
+
+  private getTopBarBottom(): number {
+    const header = document.querySelector('athar-navbar header');
+    if (header) {
+      const bottom = header.getBoundingClientRect().bottom;
+      if (bottom > 0) return bottom;
+    }
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--cxa-nav-h').trim();
+    const parsed = Number.parseFloat(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : DemoHelperComponent.DEFAULT_NAV_H_PX;
+  }
+
+  private clampOffset(nextX: number, nextY: number): { x: number; y: number } {
+    const el = this.helperAside()?.nativeElement;
+    if (!el) return { x: nextX, y: Math.max(0, nextY) };
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      return { x: nextX, y: Math.max(0, nextY) };
+    }
+    const cur = this.offset();
+    const baseLeft = rect.left - cur.x;
+    const baseTop = rect.top - cur.y;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const edgeGap = vw < 640 ? 16 : 20;
+    const minTop = this.getTopBarBottom() + DemoHelperComponent.TOP_GAP_PX;
+
+    const minX = edgeGap - baseLeft;
+    const maxX = Math.max(minX, vw - edgeGap - rect.width - baseLeft);
+    const minY = minTop - baseTop;
+    const maxY = Math.max(minY, vh - edgeGap - rect.height - baseTop);
+
+    return {
+      x: Math.min(Math.max(nextX, minX), maxX),
+      y: Math.min(Math.max(nextY, minY), maxY),
+    };
+  }
+
+  private clampCurrentOffset(): void {
+    const cur = this.offset();
+    const clamped = this.clampOffset(cur.x, cur.y);
+    if (clamped.x !== cur.x || clamped.y !== cur.y) {
+      this.offset.set(clamped);
+    }
+  }
+
+  private startDrag(event: PointerEvent, thresholdPx: number): void {
     if (event.button !== 0) return;
-    this.pillDragged = false;
     const startX = event.clientX;
     const startY = event.clientY;
     const orig = this.offset();
@@ -749,9 +738,9 @@ export class DemoHelperComponent implements OnInit {
     const onMove = (e: PointerEvent) => {
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      if (!this.pillDragged && Math.hypot(dx, dy) < 4) return;
-      this.pillDragged = true;
-      this.offset.set({ x: orig.x + dx, y: orig.y + dy });
+      if (thresholdPx > 0 && !this.pillDragged && Math.hypot(dx, dy) < thresholdPx) return;
+      if (thresholdPx > 0) this.pillDragged = true;
+      this.offset.set(this.clampOffset(orig.x + dx, orig.y + dy));
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
@@ -763,33 +752,24 @@ export class DemoHelperComponent implements OnInit {
     window.addEventListener('pointercancel', onUp);
   }
 
+  /** Drag the minimised pill; a move past 4px counts as a drag and swallows the click that follows. */
+  protected onPillPointerDown(event: PointerEvent): void {
+    this.pillDragged = false;
+    this.startDrag(event, 4);
+  }
+
   protected onPillClick(): void {
     if (this.pillDragged) {
       this.pillDragged = false;
       return;
     }
-    this.minimized.set(false);
+    this.setMinimized(false);
   }
 
-  protected onDragStart(event: MouseEvent): void {
+  protected onDragStart(event: PointerEvent): void {
     if ((event.target as HTMLElement).closest('button')) return;
     event.preventDefault();
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const orig = this.offset();
-
-    const onMove = (e: MouseEvent) => {
-      this.offset.set({
-        x: orig.x + (e.clientX - startX),
-        y: orig.y + (e.clientY - startY),
-      });
-    };
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    this.startDrag(event, 0);
   }
 
   private syncPersonaFromAuth(): void {

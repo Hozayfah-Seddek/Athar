@@ -145,11 +145,11 @@ describe('TierComparisonComponent', () => {
   it('states the active category right before the cards and switches category cleanly', () => {
     const tabpanel = root.querySelector('#cxa-plans-tabpanel') as HTMLElement;
     expect(tabpanel.textContent).toContain('عضويات الأفراد والممارسين');
-    expect(tabpanel.textContent).toContain('3 فئات');
+    expect(tabpanel.textContent).not.toContain('3 فئات');
 
     clickButtonContaining('عضويات الجهات والشركات');
     expect(tabpanel.textContent).toContain('عضويات الجهات والشركات');
-    expect(tabpanel.textContent).toContain('3 فئات');
+    expect(tabpanel.textContent).not.toContain('3 فئات');
   });
 
   it('maps PRACTITIONER, STARTUP_ORG, GOLD_ORG, and DIAMOND_ORG to distinct card classes', () => {

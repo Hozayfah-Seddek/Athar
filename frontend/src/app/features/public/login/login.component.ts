@@ -210,7 +210,7 @@ export class LoginComponent {
   protected readonly forgotMailto = computed(() => {
     const subject = encodeURIComponent('استعادة كلمة المرور - منصة أثر');
     const body = encodeURIComponent(
-      `السلام عليكم،\nأرغب في استعادة كلمة المرور لحسابي في منصة أثر.\nالبريد المسجل: ${this.email() || '—'}`,
+      `السلام عليكم،\nأرغب في استعادة كلمة المرور لحسابي في منصة أثر.\nالبريد المسجل: ${this.email() || '-'}`,
     );
     return `mailto:Care@cxa.sa?subject=${subject}&body=${body}`;
   });

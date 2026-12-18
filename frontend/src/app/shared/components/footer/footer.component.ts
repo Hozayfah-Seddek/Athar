@@ -16,7 +16,7 @@ import { AuthService } from '../../../core/services/auth.service';
             class="mb-4 h-11 min-w-[120px] w-auto object-contain"
           />
           <p class="text-sm leading-relaxed text-[#C7C7E4]">
-            منصة أثر — البوابة الرقمية للعضويات والفعاليات وبطاقات الهوية المهنية لجمعية تجربة العميل السعودية.
+            منصة أثر: البوابة الرقمية للعضويات والفعاليات وبطاقات الهوية المهنية لجمعية تجربة العميل السعودية.
           </p>
         </div>
 
@@ -73,7 +73,7 @@ import { AuthService } from '../../../core/services/auth.service';
               <a href="https://www.linkedin.com/company/cxsaudi" target="_blank" rel="noopener" class="transition hover:text-white">LinkedIn</a>
               <a href="https://x.com/CXSaudi" target="_blank" rel="noopener" class="transition hover:text-white">X</a>
             </li>
-            <li>الرياض — المملكة العربية السعودية</li>
+            <li>الرياض، المملكة العربية السعودية</li>
             <li class="text-xs text-white/45">ترخيص المركز الوطني لتنمية القطاع غير الربحي رقم (2282)</li>
           </ul>
         </div>
@@ -81,7 +81,7 @@ import { AuthService } from '../../../core/services/auth.service';
 
       <div class="mx-auto mt-6 flex max-w-[1400px] flex-wrap items-center justify-between gap-4 text-xs text-[#C7C7E4]/80">
         <p>© جمعية تجربة العميل السعودية (CXA). جميع الحقوق محفوظة.</p>
-        <p>منصة أثر — Athar CX Platform</p>
+        <p>منصة أثر - Athar CX Platform</p>
       </div>
     </footer>
   `,

@@ -138,7 +138,7 @@ function toMonths(value: FormDataEntryValue | null): number {
 
             <div class="mt-5 flex w-full items-center justify-between gap-3 border-t border-[#f0f2f7] pt-3.5">
               <span class="text-xs font-bold" [class]="isLive(item.tier) ? 'text-[#1E7A4D]' : 'text-[#666666]'">
-                {{ isLive(item.tier) ? '● ظاهرة للعموم' : '○ ' + tierVisibility(item.tier) + ' — غير ظاهرة' }}
+                {{ isLive(item.tier) ? '● ظاهرة للعموم' : '○ ' + tierVisibility(item.tier) + ' - غير ظاهرة' }}
               </span>
               <span class="rounded-xl border border-[#e5e7eb] px-3.5 py-1.5 text-xs font-bold text-[#23224E] transition group-hover:border-[#3D3D96]/40 group-hover:bg-[#f4f6fb]">تحرير</span>
             </div>
@@ -279,7 +279,7 @@ function toMonths(value: FormDataEntryValue | null): number {
           <p class="mt-1 text-sm text-slate-600">تُنشأ كمسودة خاصة، ثم تنشرها من «تحرير» بعد المراجعة.</p>
           @if (prefill.fromAi) {
             <p class="mt-3 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/8 px-3.5 py-2 text-xs font-semibold text-[#3D3D96]">
-              تم تعبئة الحقول من مساعد أثر — راجعها وأكمل أي حقول ناقصة ثم اضغط «إنشاء المسودة».
+              تم تعبئة الحقول من مساعد أثر. راجعها وأكمل أي حقول ناقصة ثم اضغط «إنشاء المسودة».
             </p>
           }
           <div class="mt-5 space-y-4">
@@ -287,7 +287,7 @@ function toMonths(value: FormDataEntryValue | null): number {
               <label for="n-code" class="block text-sm font-semibold text-slate-800">رمز الفئة</label>
               <p class="text-xs text-slate-500">أحرف إنجليزية كبيرة وأرقام و _ فقط، مثل CORPORATE</p>
               <input id="n-code" name="code" required pattern="[A-Z][A-Z0-9_]{1,39}" dir="ltr" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" [value]="prefill.code" class="mt-1 w-full rounded-xl border border-slate-300 px-3 font-mono" />
-              <span class="error-msg">الرمز يبدأ بحرف كبير ويتكون من 2–40 حرفاً.</span>
+              <span class="error-msg">الرمز يبدأ بحرف كبير ويتكون من 2 إلى 40 حرفاً.</span>
             </div>
             <div>
               <label for="n-name-ar" class="block text-sm font-semibold text-slate-800">الاسم بالعربية</label>

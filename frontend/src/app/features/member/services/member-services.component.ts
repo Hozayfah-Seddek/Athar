@@ -145,7 +145,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
             </div>
             @if (serviceType === 'PAID') {
               <div class="sm:col-span-2">
-                <label for="svc-price" class="block text-xs font-bold text-[#23224E]">السعر التقديري بالريال (اختياري — اتركه فارغاً لـ «عند التواصل»)</label>
+                <label for="svc-price" class="block text-xs font-bold text-[#23224E]">السعر التقديري بالريال (اختياري، اتركه فارغاً لـ «عند التواصل»)</label>
                 <input
                   id="svc-price"
                   name="priceSar"

@@ -157,7 +157,7 @@ interface TierView extends Tier {
       </div>
 
       <div class="relative z-10 mx-auto flex w-full max-w-[1400px] flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5 text-xs text-white/60 sm:px-4">
-        <span>أبرز مبادرات جمعية تجربة العميل السعودية — رؤية 2030</span>
+        <span>أبرز مبادرات جمعية تجربة العميل السعودية - رؤية 2030</span>
         <span dir="ltr" class="font-semibold tracking-wider text-white/80">SAUDI CX ASSOCIATION · ATHAR</span>
       </div>
     </section>
@@ -183,22 +183,22 @@ interface TierView extends Tier {
         <h3 class="mb-10 text-sm font-medium text-[#63616E]">جمعية تجربة العميل السعودية بالأرقام</h3>
         <div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4">
           <div class="ui-reveal flex flex-col items-center">
-            <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M2 21v-2a4 4 0 0 1 3-3.9" /></svg></span>
+            <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M2 21v-2a4 4 0 0 1 3-3.9" /></svg></span>
             <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="7000"></span>+</div>
             <div class="mt-1.5 text-sm font-medium text-[#63616E]">المستفيدون</div>
           </div>
           <div class="ui-reveal flex flex-col items-center">
-            <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" /></svg></span>
+            <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" /></svg></span>
             <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="1000"></span>+</div>
             <div class="mt-1.5 text-sm font-medium text-[#63616E]">الأعضاء</div>
           </div>
           <div class="ui-reveal flex flex-col items-center">
-            <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg></span>
+            <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg></span>
             <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="18000"></span>+</div>
             <div class="mt-1.5 text-sm font-medium text-[#63616E]">المتابعون</div>
           </div>
           <div class="ui-reveal flex flex-col items-center">
-            <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
+            <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
             <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="24"></span>+</div>
             <div class="mt-1.5 text-sm font-medium text-[#63616E]">الفعاليات</div>
           </div>
@@ -377,9 +377,6 @@ interface TierView extends Tier {
                 }}
               </p>
             </div>
-            <span class="rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs font-bold text-white/85">
-              {{ visibleTiers().length === 1 ? 'فئة واحدة' : visibleTiers().length === 2 ? 'فئتان' : visibleTiers().length + ' فئات' }}
-            </span>
           </div>
 
           @if (visibleTiers().length === 0) {
@@ -396,7 +393,7 @@ interface TierView extends Tier {
               <div class="hidden flex-col justify-end pb-4 pe-4 text-start lg:flex">
                 <p class="text-xs font-bold tracking-wide text-[#9ca3af]">تفاصيل المزايا</p>
                 <p class="mt-1.5 text-xs leading-relaxed text-white/60">
-                  كل بطاقة تمثّل عمود مزاياها أدناه — اضغط على أي بطاقة للتسجيل.
+                  كل بطاقة تمثّل عمود مزاياها أدناه. اضغط على أي بطاقة للتسجيل.
                 </p>
               </div>
 
@@ -421,7 +418,7 @@ interface TierView extends Tier {
                 @for (feat of visibleFeatures(); track feat.label) {
                   <div
                     role="row"
-                    class="grid items-center gap-6 border-t border-white/10 py-3.5 transition hover:bg-white/[0.03]"
+                    class="grid items-center gap-6 border-t border-white/10 py-3.5"
                     [class.cxa-plan-matrix--2]="visibleTiers().length === 2"
                     [class.cxa-plan-matrix--3]="visibleTiers().length === 3"
                   >
@@ -438,7 +435,7 @@ interface TierView extends Tier {
                           </span>
                           <span class="sr-only">متاح</span>
                         } @else {
-                          <span class="text-white/25" aria-hidden="true">—</span>
+                          <span class="text-white/25" aria-hidden="true">-</span>
                           <span class="sr-only">غير متاح</span>
                         }
                       </div>
@@ -660,7 +657,7 @@ interface TierView extends Tier {
                 [class.bg-white/[0.03]]="draftQ2() !== 2"
               >
                 <div>
-                  <span class="block text-sm font-bold text-white">مهتم جداً — أخطط لحضور أغلبها</span>
+                  <span class="block text-sm font-bold text-white">مهتم جداً، أخطط لحضور أغلبها</span>
                   <span class="mt-0.5 block text-xs text-[#9ca3af]">أرغب بالمشاركة بانتظام في الملتقيات والورش الحصرية المتخصصة.</span>
                 </div>
               </button>

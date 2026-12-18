@@ -7,7 +7,7 @@ import { dateTime, num } from '../admin-format';
 import { BylawSummary } from '../admin.models';
 
 function formatArticles(n: number): string {
-  if (n === 0) return 'لا توجد مواد — راجع تنسيق العناوين';
+  if (n === 0) return 'لا توجد مواد، راجع تنسيق العناوين';
   if (n === 1) return 'مادة واحدة';
   if (n === 2) return 'مادتان';
   if (n >= 3 && n <= 10) return `${num(n)} مواد`;
@@ -221,7 +221,7 @@ export class AdminBylawsComponent implements OnInit {
         this.notice.set(msg);
         this.toast.success('تم التحديث', msg);
       } else if (updated.indexed && !updated.persisted) {
-        const msg = `تم تحديث «${updated.title}» (${formatArticles(updated.articles)}) وإعادة فهرسته في الذاكرة فقط — لن يُحفظ التعديل بعد إعادة تشغيل الخادم.`;
+        const msg = `تم تحديث «${updated.title}» (${formatArticles(updated.articles)}) وإعادة فهرسته في الذاكرة فقط؛ لن يُحفظ التعديل بعد إعادة تشغيل الخادم.`;
         this.notice.set(msg);
         this.toast.warning('حفظ مؤقت', msg);
       } else {

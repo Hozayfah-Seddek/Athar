@@ -196,7 +196,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
           </thead>
           <tbody class="divide-y divide-[#f0f2f7]">
             @for (row of rows(); track row.id) {
-              <tr class="transition hover:bg-[#f8f9fa]/80">
+              <tr>
                 <td class="px-4 py-3.5">
                   <p class="font-bold text-[#23224E]">{{ row.fullNameAr }}</p>
                   <p class="text-xs text-[#666666]" dir="ltr">{{ row.email }}</p>
@@ -455,7 +455,7 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
       this.rows.update((list) => list.map((r) => (r.id === updated.id ? updated : r)));
       if (this.inspecting()?.id === updated.id) this.inspecting.set(updated);
       const modeNote = res.mocked ? ' (وضع تجريبي)' : '';
-      const imgNote = res.hasCardImage ? ' مع بطاقة الترحيب المحفوظة' : ' (نص فقط — لم يحفظ العضو بطاقة بعد)';
+      const imgNote = res.hasCardImage ? ' مع بطاقة الترحيب المحفوظة' : ' (نص فقط، لم يحفظ العضو بطاقة بعد)';
       const msg = `تمت جدولة/نشر ترحيب السفير لـ ${row.fullNameAr} عبر Buffer${modeNote}${imgNote}.`;
       this.notice.set(msg);
       this.toast.success('تم إرسال الترحيب', msg);

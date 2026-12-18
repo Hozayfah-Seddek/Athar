@@ -432,7 +432,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 اسم العائلة (بالعربية) <span aria-hidden="true">*</span>
               </label>
               <span id="reg-last-name-ar-hint" class="mb-1 block text-xs text-slate-500">
-                مثال: الحربي — يظهر مع الاسم الأول في الشهادة.
+                مثال: الحربي (يظهر مع الاسم الأول في الشهادة).
               </span>
               <input
                 id="reg-last-name-ar"
@@ -460,7 +460,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 الاسم الأول بالإنجليزية (اختياري)
               </label>
               <span id="reg-first-name-en-hint" class="mb-1 block text-xs text-slate-500">
-                مثال: Khalid — لبطاقة لينكدإن
+                مثال: Khalid (لبطاقة لينكدإن)
               </span>
               <input
                 id="reg-first-name-en"
@@ -792,7 +792,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
 
                 <div class="sm:col-span-2">
                   <label for="reg-org-products" class="block text-sm font-semibold text-slate-800">
-                    ملخص منتجات وخدمات الجهة (اختياري — للذهبية والماسية)
+                    ملخص منتجات وخدمات الجهة (اختياري، للذهبية والماسية)
                   </label>
                   <input
                     id="reg-org-products"
@@ -1138,13 +1138,13 @@ export function isValidSaudiNationalId(raw: string): boolean {
               <p>
                 تم إنشاء طلب عضويتك مسبقاً برقم
                 <span class="font-mono font-bold text-slate-900" dir="ltr">{{ res.membershipNumber }}</span>
-                — لا تقم بإعادة التسجيل بالبريد نفسه. سجّل الدخول لإكمال الدفع من لوحة العضو.
+                لا تقم بإعادة التسجيل بالبريد نفسه. سجّل الدخول لإكمال الدفع من لوحة العضو.
               </p>
               <dl class="grid gap-2 rounded-lg bg-white/70 p-3 text-xs sm:grid-cols-2">
                 <div>
                   <dt class="text-slate-500">الفئة والحالة</dt>
                   <dd class="mt-0.5 font-bold text-slate-900">
-                    {{ confirmedTier()?.nameAr }} — {{ statusLabel() }}
+                    {{ confirmedTier()?.nameAr }} - {{ statusLabel() }}
                   </dd>
                 </div>
                 <div>
@@ -1556,7 +1556,7 @@ export class RegistrationWizardComponent implements OnInit {
       el.setCustomValidity('');
     } else if (!COMPLEX_PASSWORD_RE.test(el.value)) {
       el.setCustomValidity(
-        'كلمة المرور يجب أن تكون 8–72 حرفاً وتحتوي على حرف كبير وصغير ورقم ورمز خاص.',
+        'كلمة المرور يجب أن تكون 8 إلى 72 حرفاً وتحتوي على حرف كبير وصغير ورقم ورمز خاص.',
       );
     } else {
       el.setCustomValidity('');

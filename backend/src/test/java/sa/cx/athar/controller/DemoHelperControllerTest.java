@@ -88,6 +88,10 @@ class DemoHelperControllerTest {
                 .andExpect(jsonPath("$.username").value("member@athar.cx.sa"))
                 .andExpect(jsonPath("$.memberStatus").value("ACTIVE"));
 
+        mvc.perform(get("/api/member/services/catalog").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5));
+
         mvc.perform(post("/api/public/demo/checkin-link")
                         .session(session)
                         .with(csrf()))

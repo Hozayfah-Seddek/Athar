@@ -134,7 +134,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
               عضويتك بانتظار التفعيل
             </h1>
             <p class="mt-3 text-sm leading-relaxed text-[#666666]">
-              تم قبول طلبك — أكمل السداد إلكترونياً أو قدّم مرجع التحويل البنكي لتفعيل عضويتك وفتح بوابة الأعضاء.
+              تم قبول طلبك. أكمل السداد إلكترونياً أو قدّم مرجع التحويل البنكي لتفعيل عضويتك وفتح بوابة الأعضاء.
             </p>
 
             <div class="mt-5 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa] px-4 py-3 text-xs text-[#414651]">
@@ -240,7 +240,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                 (click)="openCesDialog()"
                 class="rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
               >
-                تقييم تجربة الخدمة (CES 1–7)
+                تقييم تجربة الخدمة (CES 1-7)
               </button>
               <a
                 routerLink="/directory/me"
@@ -424,133 +424,142 @@ function resolveImpactLevel(points: number): ImpactLevel {
           }
         }
         <div class="mt-8 grid gap-6 md:grid-cols-3">
-          <article class="ui-card ui-reveal rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:col-span-2">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 class="text-xl font-bold text-slate-900">{{ d.fullNameAr }}</h2>
-                @if (d.fullNameEn) {
-                  <p class="text-sm text-slate-500" dir="ltr">{{ d.fullNameEn }}</p>
-                }
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-800">
-                  {{ d.tierNameAr }}
-                </span>
-                <span class="rounded-full px-3 py-1 text-xs font-bold" [class]="statusBadge().tone">
-                  {{ statusBadge().label }}
-                </span>
-              </div>
-            </div>
-
-            <dl class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-                <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM7 9h4M7 13h6M15 9h2" /></svg></span>
-                <div class="min-w-0">
-                  <dt class="text-xs text-slate-500">رقم العضوية</dt>
-                  <dd class="mt-0.5 text-base font-bold tracking-wide whitespace-nowrap text-slate-900 tabular-nums"><bdi dir="ltr">{{ d.membershipNumber }}</bdi></dd>
-                </div>
-              </div>
-              <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-                <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg></span>
-                <div class="min-w-0">
-                  <dt class="text-xs text-slate-500">نقاط الأثر</dt>
-                  <dd class="mt-0.5 text-2xl font-extrabold tabular-nums text-[var(--cxa-success-text)]"><span [atharCountUp]="d.points"></span></dd>
-                </div>
-              </div>
-              <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-                <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
-                <div class="min-w-0">
-                  <dt class="text-xs text-slate-500">تاريخ الانتهاء (بتوقيت الرياض)</dt>
-                  <dd class="mt-0.5 text-sm font-semibold text-slate-800">{{ expiry() }}</dd>
-                </div>
-              </div>
-            </dl>
-
-            <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-              <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span class="font-bold text-slate-900">
-                  مستوى الأثر: المستوى {{ impactLevel().level }} من 4 — {{ impactLevel().title }}
-                </span>
-                <span class="text-xs font-semibold text-emerald-800">
-                  @if (impactLevel().nextPoints !== null) {
-                    متبقي {{ impactLevel().pointsToNext }} نقطة للمستوى التالي
-                  } @else {
-                    وصلت إلى أعلى مستوى
+          <article
+            class="ui-reveal relative overflow-hidden rounded-2xl border border-white/15 p-6 text-white shadow-sm md:col-span-2"
+            [class]="cardBgClass()"
+          >
+            <div
+              class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/35 to-black/60"
+              aria-hidden="true"
+            ></div>
+            <div class="relative z-[1]">
+              <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 class="text-xl font-bold text-white">{{ d.fullNameAr }}</h2>
+                  @if (d.fullNameEn) {
+                    <p class="text-sm text-white/75" dir="ltr">{{ d.fullNameEn }}</p>
                   }
-                </span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white ring-1 ring-white/20">
+                    {{ d.tierNameAr }}
+                  </span>
+                  <span class="rounded-full px-3 py-1 text-xs font-bold" [class]="statusBadge().tone">
+                    {{ statusBadge().label }}
+                  </span>
+                </div>
               </div>
-              <div
-                role="progressbar"
-                aria-label="تقدم مستوى الأثر"
-                [attr.aria-valuenow]="impactLevel().progressPercent"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                class="mt-2.5 h-2.5 overflow-hidden rounded-full bg-slate-200"
-              >
+
+              <dl class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <div class="ui-reveal flex items-center gap-3 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
+                  <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM7 9h4M7 13h6M15 9h2" /></svg></span>
+                  <div class="min-w-0">
+                    <dt class="text-xs text-white/70">رقم العضوية</dt>
+                    <dd class="mt-0.5 text-base font-bold tracking-wide whitespace-nowrap text-white tabular-nums"><bdi dir="ltr">{{ d.membershipNumber }}</bdi></dd>
+                  </div>
+                </div>
+                <div class="ui-reveal flex items-center gap-3 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
+                  <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg></span>
+                  <div class="min-w-0">
+                    <dt class="text-xs text-white/70">نقاط الأثر</dt>
+                    <dd class="mt-0.5 text-2xl font-extrabold tabular-nums text-emerald-300"><span [atharCountUp]="d.points"></span></dd>
+                  </div>
+                </div>
+                <div class="ui-reveal flex items-center gap-3 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
+                  <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
+                  <div class="min-w-0">
+                    <dt class="text-xs text-white/70">تاريخ الانتهاء (بتوقيت الرياض)</dt>
+                    <dd class="mt-0.5 text-sm font-semibold text-white">{{ expiry() }}</dd>
+                  </div>
+                </div>
+              </dl>
+
+              <div class="mt-6 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span class="font-bold text-white">
+                    مستوى الأثر: المستوى {{ impactLevel().level }} من 4 - {{ impactLevel().title }}
+                  </span>
+                  <span class="text-xs font-semibold text-emerald-300">
+                    @if (impactLevel().nextPoints !== null) {
+                      متبقي {{ impactLevel().pointsToNext }} نقطة للمستوى التالي
+                    } @else {
+                      وصلت إلى أعلى مستوى
+                    }
+                  </span>
+                </div>
                 <div
-                  class="ui-progress-fill h-full rounded-full bg-gradient-to-l from-[#3D3D96] to-[#1E7A4D] transition-all"
-                  [style.width.%]="impactLevel().progressPercent"
-                ></div>
+                  role="progressbar"
+                  aria-label="تقدم مستوى الأثر"
+                  [attr.aria-valuenow]="impactLevel().progressPercent"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  class="mt-2.5 h-2.5 overflow-hidden rounded-full bg-white/20"
+                >
+                  <div
+                    class="ui-progress-fill h-full rounded-full bg-gradient-to-l from-[#818cf8] to-emerald-300 transition-all"
+                    [style.width.%]="impactLevel().progressPercent"
+                  ></div>
+                </div>
               </div>
-            </div>
 
-            <div class="mt-6">
-              <h3 class="text-sm font-bold text-slate-800">شارات العضوية</h3>
-              @if (d.badges.length === 0) {
-                <p class="mt-2 text-xs text-slate-500">لم تُكتسب شارات بعد. شارك في الفعاليات لجمع النقاط والشارات.</p>
-              } @else {
-                <ul class="mt-2 flex flex-wrap gap-2">
-                  @for (badge of d.badges; track badge) {
-                    <li
-                      class="rounded-lg bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-200"
-                      [title]="badgeInfo(badge).hint"
+              <div class="mt-6">
+                <h3 class="text-sm font-bold text-white/90">شارات العضوية</h3>
+                @if (d.badges.length === 0) {
+                  <p class="mt-2 text-xs text-white/70">لم تُكتسب شارات بعد. شارك في الفعاليات لجمع النقاط والشارات.</p>
+                } @else {
+                  <ul class="mt-2 flex flex-wrap gap-2">
+                    @for (badge of d.badges; track badge) {
+                      <li
+                        class="rounded-lg bg-white/15 px-3 py-1 text-xs font-bold text-white ring-1 ring-white/20"
+                        [title]="badgeInfo(badge).hint"
+                      >
+                        {{ badgeInfo(badge).label }}
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+
+              @if (canRenew() || canExportCard()) {
+                <div class="mt-6 flex flex-wrap items-center gap-3">
+                  @if (canRenew()) {
+                    <button
+                      type="button"
+                      (click)="renew()"
+                      [disabled]="renewing()"
+                      class="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#23224E] transition hover:bg-white/90 disabled:opacity-50"
                     >
-                      {{ badgeInfo(badge).label }}
-                    </li>
+                      {{ renewing() ? 'جاري التجديد...' : 'تجديد العضوية لسنة إضافية' }}
+                    </button>
                   }
-                </ul>
+                  @if (canExportCard()) {
+                    <button
+                      type="button"
+                      (click)="openHarvestDialog()"
+                      class="rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
+                    >
+                      عرض حصاد العام
+                    </button>
+                  }
+                </div>
+                @if (canExportCard()) {
+                  <nav aria-label="إجراءات سريعة" class="mt-4 grid grid-cols-3 gap-2">
+                    <a routerLink="/checkin" class="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-black/25 p-3 text-center text-xs font-bold text-white backdrop-blur-xs transition hover:border-white/50 hover:bg-white/15">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10" /></svg>
+                      تسجيل حضور
+                    </a>
+                    <a routerLink="/member/services" class="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-black/25 p-3 text-center text-xs font-bold text-white backdrop-blur-xs transition hover:border-white/50 hover:bg-white/15">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white" aria-hidden="true"><path d="M20 7h-9M14 17H5M17 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM7 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /></svg>
+                      إدارة خدماتي
+                    </a>
+                    <a routerLink="/mentorship" class="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-black/25 p-3 text-center text-xs font-bold text-white backdrop-blur-xs transition hover:border-white/50 hover:bg-white/15">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5ZM6 12v5c3 3 9 3 12 0v-5" /></svg>
+                      الإرشاد المهني
+                    </a>
+                  </nav>
+                }
               }
             </div>
-
-            @if (canRenew() || canExportCard()) {
-              <div class="mt-6 flex flex-wrap items-center gap-3">
-                @if (canRenew()) {
-                  <button
-                    type="button"
-                    (click)="renew()"
-                    [disabled]="renewing()"
-                    class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    {{ renewing() ? 'جاري التجديد...' : 'تجديد العضوية لسنة إضافية' }}
-                  </button>
-                }
-                @if (canExportCard()) {
-                  <button
-                    type="button"
-                    (click)="openHarvestDialog()"
-                    class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
-                  >
-                    عرض حصاد العام
-                  </button>
-                }
-              </div>
-              @if (canExportCard()) {
-                <nav aria-label="إجراءات سريعة" class="mt-4 grid grid-cols-3 gap-2">
-                  <a routerLink="/checkin" class="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white p-3 text-center text-xs font-bold text-[var(--cxa-ink)] transition hover:border-[var(--cxa-indigo)] hover:bg-[var(--cxa-mist)]">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--cxa-indigo)]" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10" /></svg>
-                    تسجيل حضور
-                  </a>
-                  <a routerLink="/member/services" class="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white p-3 text-center text-xs font-bold text-[var(--cxa-ink)] transition hover:border-[var(--cxa-indigo)] hover:bg-[var(--cxa-mist)]">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--cxa-indigo)]" aria-hidden="true"><path d="M20 7h-9M14 17H5M17 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM7 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /></svg>
-                    إدارة خدماتي
-                  </a>
-                  <a routerLink="/mentorship" class="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white p-3 text-center text-xs font-bold text-[var(--cxa-ink)] transition hover:border-[var(--cxa-indigo)] hover:bg-[var(--cxa-mist)]">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--cxa-indigo)]" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5ZM6 12v5c3 3 9 3 12 0v-5" /></svg>
-                    الإرشاد المهني
-                  </a>
-                </nav>
-              }
-            }
           </article>
 
           <aside class="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
@@ -907,9 +916,21 @@ export class MemberDashboardComponent implements OnInit {
   protected readonly cesError = signal<string | null>(null);
   protected cesComment = '';
 
+  protected readonly cardBgClass = computed(() => {
+    switch (this.dashboard()?.tierCode) {
+      case 'AMBASSADOR': return 'cxa-v-card--ambassador';
+      case 'PRACTITIONER': return 'cxa-v-card--practitioner';
+      case 'GOLD_ORG': return 'cxa-v-card--gold-org';
+      case 'DIAMOND_ORG': return 'cxa-v-card--diamond-org';
+      case 'SUPPORTER': return 'cxa-v-card--supporter';
+      case 'STARTUP_ORG': return 'cxa-v-card--startup-org';
+      default: return 'cxa-v-card--affiliate';
+    }
+  });
+
   protected readonly statusBadge = computed(() => {
     const status = this.dashboard()?.status;
-    return (status && MEMBER_STATUS[status as MemberStatus]) || { label: status ?? '—', tone: 'bg-slate-100 text-slate-700' };
+    return (status && MEMBER_STATUS[status as MemberStatus]) || { label: status ?? '-', tone: 'bg-slate-100 text-slate-700' };
   });
 
   /**

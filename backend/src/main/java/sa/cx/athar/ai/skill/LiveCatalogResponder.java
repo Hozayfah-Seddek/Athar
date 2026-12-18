@@ -174,8 +174,8 @@ public class LiveCatalogResponder {
                     ? (isArabic ? "مجانية" : "Free")
                     : formatSar(a.getBasePriceHalalas()) + (isArabic ? " ر.س" : " SAR");
             sb.append("\n• ").append(a.getTitleAr())
-                    .append(" — ").append(DATE_FMT.format(a.getStartsAt()))
-                    .append(" — ").append(costText)
+                    .append(" - ").append(DATE_FMT.format(a.getStartsAt()))
+                    .append(" - ").append(costText)
                     .append(isArabic ? " (" + a.getPoints() + " نقطة)" : " (" + a.getPoints() + " pts)");
         }
         String redirectPath = null;
@@ -224,7 +224,7 @@ public class LiveCatalogResponder {
         StringBuilder sb = new StringBuilder();
         sb.append(isArabic ? "عروض الشركاء المتاحة حالياً:" : "Currently active partner offers:");
         for (PartnerOffer o : active) {
-            sb.append("\n• ").append(o.getPartnerNameAr()).append(" — ").append(o.getTitleAr());
+            sb.append("\n• ").append(o.getPartnerNameAr()).append(" - ").append(o.getTitleAr());
             if (signedIn && o.getDiscountCode() != null && !o.getDiscountCode().isBlank()) {
                 sb.append(isArabic ? " (كود الخصم: " + o.getDiscountCode() + ")" : " (Code: " + o.getDiscountCode() + ")");
             }

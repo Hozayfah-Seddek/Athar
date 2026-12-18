@@ -100,7 +100,7 @@ function buildDonutSegments(items: { label: string; count: number; color: string
             </div>
             <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
               <p class="whitespace-nowrap text-3xl font-extrabold tabular-nums" [class]="cesTone()">
-                {{ k.ces30dAverage !== null ? k.ces30dAverage.toFixed(1) : '—' }}<span class="text-base font-semibold text-[#666666]"> / 7</span>
+                {{ k.ces30dAverage !== null ? k.ces30dAverage.toFixed(1) : '-' }}<span class="text-base font-semibold text-[#666666]"> / 7</span>
                 @if (k.ces30dAverage !== null) {
                   <span class="ms-2 align-middle text-sm font-bold">{{ k.ces30dAverage >= 5.5 ? 'سهلة' : k.ces30dAverage >= 4 ? 'مقبولة' : 'صعبة' }}</span>
                 }

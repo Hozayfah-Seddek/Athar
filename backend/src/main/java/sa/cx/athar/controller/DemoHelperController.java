@@ -57,6 +57,7 @@ public class DemoHelperController {
     private final ActivityAttendanceRepository attendance;
     private final CESEvaluationRepository cesEvaluations;
     private final SupportTicketRepository supportTickets;
+    private final MemberServiceOfferingRepository memberServices;
     private final UserDetailsService userDetailsService;
     private final CheckInCodeService checkInCodeService;
     private final KpiService kpiService;
@@ -211,13 +212,13 @@ public class DemoHelperController {
                 120, now.minus(Duration.ofDays(370)), now.minus(Duration.ofDays(5)),
                 Set.of("WELCOME", "VOLUNTEER"), resetStatefulPersonas);
 
-        upsertMember("ATH-00001010", "هند", "العنزي", "Hind", "Al-Anazi",
+        Member hind = upsertMember("ATH-00001010", "هند", "العنزي", "Hind", "Al-Anazi",
                 "1112345671", "company.demo@athar.cx.sa", "+966552223344", Member.Gender.FEMALE,
                 Member.Role.MEMBER, supporter, Member.Status.ACTIVE, Member.AccountType.COMPANY, org1,
                 90, now.minus(Duration.ofDays(20)), now.plus(Duration.ofDays(345)),
                 Set.of("WELCOME", "VOICE_OF_CUSTOMER"), false);
 
-        upsertMember("ATH-00001005", "ماجد", "الزهراني", "Majed", "Al-Zahrani",
+        Member majed = upsertMember("ATH-00001005", "ماجد", "الزهراني", "Majed", "Al-Zahrani",
                 "1067890127", "majed@athar.cx.sa", "+966555678901", Member.Gender.MALE,
                 Member.Role.MEMBER, supporter, Member.Status.ACTIVE, Member.AccountType.COMPANY, org2,
                 40, now.minus(Duration.ofDays(45)), now.plus(Duration.ofDays(320)),
@@ -293,6 +294,51 @@ public class DemoHelperController {
             t3.setRequesterEmail(sara.getEmail());
             supportTickets.save(t3);
         }
+
+        if (memberServices.count() == 0) {
+            seedService(hind, "مراجعة وتصميم رحلة العميل الرقمية",
+                    "تحليل شامل لنقاط التماس الرقمية مع خريطة رحلة محدثة وتوصيات عملية قابلة للتنفيذ لرفع رضا المستفيدين.",
+                    MemberServiceOffering.ServiceType.PAID, "تصميم الرحلات", MemberServiceOffering.DeliveryMode.REMOTE,
+                    450000, MemberServiceOffering.ApprovalStatus.APPROVED, now.minus(Duration.ofDays(5)));
+            seedService(hind, "ورشة بناء برنامج صوت العميل (VoC)",
+                    "ورشة تطبيقية لفرق تجربة العميل لتأسيس قنوات الاستماع وتحليل الملاحظات وربط مؤشرات CES وNPS بالأهداف التشغيلية.",
+                    MemberServiceOffering.ServiceType.PAID, "قياس الأثر", MemberServiceOffering.DeliveryMode.HYBRID,
+                    850000, MemberServiceOffering.ApprovalStatus.APPROVED, now.minus(Duration.ofDays(3)));
+            seedService(hind, "جلسة تشخيص تطوعية للجهات غير الربحية",
+                    "جلسة استشارية مجانية مدتها 60 دقيقة لمراجعة تحديات تجربة المستفيد لدى الجمعيات والمبادرات غير الربحية الأعضاء.",
+                    MemberServiceOffering.ServiceType.VOLUNTEER, "استشارات", MemberServiceOffering.DeliveryMode.REMOTE,
+                    null, MemberServiceOffering.ApprovalStatus.APPROVED, now.minus(Duration.ofDays(2)));
+            seedService(majed, "تقييم سهولة التعامل ومؤشر جهد العميل (CES)",
+                    "اختبار عملي لمسارات الطلب والدعم مع تقرير يحدد مواطن الاحتكاك وأولويات التحسين السريعة خلال أسبوعين.",
+                    MemberServiceOffering.ServiceType.PAID, "قياس الأثر", MemberServiceOffering.DeliveryMode.REMOTE,
+                    300000, MemberServiceOffering.ApprovalStatus.APPROVED, now.minus(Duration.ofDays(4)));
+            seedService(majed, "تدريب فرق الصفوف الأمامية على معايير الخدمة",
+                    "برنامج تدريبي حضوري مخصص لرفع مهارات التواصل ومعالجة الشكاوى وتحسين جودة التفاعل اليومي مع العملاء.",
+                    MemberServiceOffering.ServiceType.PAID, "تدريب", MemberServiceOffering.DeliveryMode.IN_PERSON,
+                    null, MemberServiceOffering.ApprovalStatus.APPROVED, now.minus(Duration.ofDays(1)));
+            seedService(majed, "مراجعة تطوعية لسياسات ومعايير الشكاوى",
+                    "مبادرة تطوعية لمراجعة أدلة التعامل مع الشكاوى ومقترحات التصعيد للمنشآت الناشئة الأعضاء في الجمعية.",
+                    MemberServiceOffering.ServiceType.VOLUNTEER, "حوكمة الخدمة", MemberServiceOffering.DeliveryMode.REMOTE,
+                    null, MemberServiceOffering.ApprovalStatus.PENDING, null);
+        }
+    }
+
+    private void seedService(Member provider, String title, String description,
+                             MemberServiceOffering.ServiceType type, String category,
+                             MemberServiceOffering.DeliveryMode mode, Integer priceHalalas,
+                             MemberServiceOffering.ApprovalStatus status, Instant reviewedAt) {
+        MemberServiceOffering o = new MemberServiceOffering();
+        o.setProvider(provider);
+        o.setTitle(title);
+        o.setDescription(description);
+        o.setServiceType(type);
+        o.setCategory(category);
+        o.setDeliveryMode(mode);
+        o.setPriceHalalas(priceHalalas);
+        o.setActive(true);
+        o.setApprovalStatus(status);
+        o.setReviewedAt(reviewedAt);
+        memberServices.save(o);
     }
 
     private MembershipTier ensureTier(String code, String nameAr, String nameEn, int feeHalalas,

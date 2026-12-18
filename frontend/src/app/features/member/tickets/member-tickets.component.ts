@@ -228,7 +228,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                       </div>
                       <div>
                         <dt class="text-xs text-[#666666]">آخر تحديث</dt>
-                        <dd class="mt-1 font-semibold text-[#23224E]">{{ t.updatedAt ? dateTime(t.updatedAt) : '—' }}</dd>
+                        <dd class="mt-1 font-semibold text-[#23224E]">{{ t.updatedAt ? dateTime(t.updatedAt) : '-' }}</dd>
                       </div>
                       <div>
                         <dt class="text-xs text-[#666666]">رقم التذكرة</dt>

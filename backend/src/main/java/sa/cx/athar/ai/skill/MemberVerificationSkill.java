@@ -92,7 +92,7 @@ public class MemberVerificationSkill implements Skill {
     }
 
     private ChatResponseDTO buildVerificationResponse(MemberVerificationTool.Verification v, IntentClassificationDTO c) {
-        String validUntil = v.validUntil() == null ? "—" : v.validUntil().toString();
+        String validUntil = v.validUntil() == null ? "-" : v.validUntil().toString();
         String text = v.found()
                 ? "العضوية %s: الفئة %s، الحالة %s، سارية حتى %s.".formatted(
                         v.membershipNumber(), v.tierNameAr(), v.status(), validUntil)
@@ -127,8 +127,8 @@ public class MemberVerificationSkill implements Skill {
         }
         StringBuilder sb = new StringBuilder();
         sb.append(isArabic
-                ? "حالة عضويتك (%s — فئة %s): %s.".formatted(m.getMembershipNumber(), m.getTier().getNameAr(), statusAr(m.getStatus()))
-                : "Your membership (%s — %s): %s.".formatted(m.getMembershipNumber(), m.getTier().getNameEn(), m.getStatus().name()));
+                ? "حالة عضويتك (%s - فئة %s): %s.".formatted(m.getMembershipNumber(), m.getTier().getNameAr(), statusAr(m.getStatus()))
+                : "Your membership (%s - %s): %s.".formatted(m.getMembershipNumber(), m.getTier().getNameEn(), m.getStatus().name()));
 
         appendExpiryNotice(sb, m, isArabic);
         appendWelcomePostNotice(sb, m, isArabic);
@@ -158,8 +158,8 @@ public class MemberVerificationSkill implements Skill {
         if (m.getExpiresAt().isBefore(now)) {
             long daysExpired = ChronoUnit.DAYS.between(m.getExpiresAt(), now);
             sb.append(isArabic
-                    ? " انتهت الصلاحية منذ %d يوماً — يمكنك التجديد فوراً من لوحة العضو.".formatted(daysExpired)
-                    : " Expired %d days ago — renew in Member Dashboard.".formatted(daysExpired));
+                    ? " انتهت الصلاحية منذ %d يوماً. يمكنك التجديد فوراً من لوحة العضو.".formatted(daysExpired)
+                    : " Expired %d days ago. Renew in Member Dashboard.".formatted(daysExpired));
             return;
         }
         long daysLeft = ChronoUnit.DAYS.between(now, m.getExpiresAt());
@@ -234,7 +234,7 @@ public class MemberVerificationSkill implements Skill {
                 ? "ملخص تذاكرك (%d نشطة · %d مغلقة):".formatted(openCount, closedCount)
                 : "Your support tickets (%d active · %d closed):".formatted(openCount, closedCount));
         list.stream().limit(3).forEach(t -> {
-            String shortId = t.getId() != null ? t.getId().toString().substring(0, 8) : "—";
+            String shortId = t.getId() != null ? t.getId().toString().substring(0, 8) : "-";
             String status = isArabic ? ticketStatusAr(t.getStatus()) : t.getStatus().name();
             String title = t.getSummaryAr() != null ? t.getSummaryAr() : t.getQuestionRedacted();
             sb.append(System.lineSeparator()).append("• #").append(shortId).append(" (").append(status).append("): ").append(title);

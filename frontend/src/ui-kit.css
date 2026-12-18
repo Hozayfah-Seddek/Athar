@@ -25,8 +25,8 @@
     transform var(--cxa-dur-instant) var(--cxa-ease);
 }
 
-/* ── Cards: lift on hover (pointer devices only) ── */
-.ui-card {
+/* ── Cards: lift on hover (interactive pointer targets only) ── */
+:where(a, button, [role='button']).ui-card {
   transition:
     transform var(--cxa-dur-base) var(--cxa-ease),
     box-shadow var(--cxa-dur-base) var(--cxa-ease),
@@ -34,7 +34,7 @@
 }
 
 @media (hover: hover) {
-  .ui-card:hover {
+  :where(a, button, [role='button']).ui-card:hover {
     transform: translateY(-3px);
     box-shadow: var(--cxa-e3);
   }
@@ -209,7 +209,7 @@
   height: 1.25rem;
 }
 @media (hover: hover) {
-  :is(a, button, .ui-card):hover .ui-icon-chip {
+  :is(a, button, [role='button']):hover .ui-icon-chip {
     transform: translateY(-2px);
     background: var(--cxa-ink);
   }
@@ -263,8 +263,8 @@
   }
 
   /* !important: the normal-motion hover/focus rules are more specific than this reset. */
-  .ui-card:hover,
-  :is(a, button, .ui-card):hover .ui-icon-chip,
+  :where(a, button, [role='button']).ui-card:hover,
+  :is(a, button, [role='button']):hover .ui-icon-chip,
   :where(a, button, [role='button'], summary):is(:hover, :focus-visible) svg,
   :is(a, button):hover .ui-arrow,
   :where(button):not(:disabled):active {

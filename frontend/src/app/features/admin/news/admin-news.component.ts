@@ -46,7 +46,7 @@ import { NewsArticleInput } from '../admin.models';
 
       <div class="grid gap-3 sm:grid-cols-2">
         <div>
-          <label for="news-slug" class="block text-xs font-bold text-[#23224E]">الرابط المختصر (Slug بالإنجليزية — اختياري)</label>
+          <label for="news-slug" class="block text-xs font-bold text-[#23224E]">الرابط المختصر (Slug بالإنجليزية، اختياري)</label>
           <input id="news-slug" name="slug" dir="ltr" maxlength="160" pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$" placeholder="cxa-summit-2026" [(ngModel)]="slug" class="mt-1 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm" />
         </div>
         <div>

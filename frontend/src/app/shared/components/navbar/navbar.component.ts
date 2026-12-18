@@ -33,7 +33,7 @@ const GUEST_LINKS: NavLink[] = [
         <a [routerLink]="homeRoute()" class="flex shrink-0 items-center gap-3">
           <img
             src="/brand/cxa-logo-white.svg"
-            alt="جمعية تجربة العميل السعودية — Saudi CX Association"
+            alt="جمعية تجربة العميل السعودية - Saudi CX Association"
             class="h-10 min-w-[120px] w-auto object-contain"
           />
         </a>

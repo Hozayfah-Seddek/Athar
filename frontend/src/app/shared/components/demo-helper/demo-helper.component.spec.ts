@@ -122,17 +122,66 @@ describe('DemoHelperComponent question tests', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('تعذر نسخ السؤال تلقائياً');
   });
 
-  it('reloads the member profile page after switching the tester persona', async () => {
-    const select = (fixture.nativeElement as HTMLElement).querySelector(
-      '#demo-persona-select',
-    ) as HTMLSelectElement;
-    select.value = 'ACTIVE_MEMBER';
-    select.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
+  it('does not render the redundant users/persona selector', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('#demo-persona-select')).toBeNull();
+  });
 
-    expect(demo.impersonate).toHaveBeenCalledWith('ACTIVE_MEMBER');
-    expect(router.navigateByUrl).toHaveBeenNthCalledWith(1, '/member', { skipLocationChange: true });
-    expect(router.navigateByUrl).toHaveBeenNthCalledWith(2, '/directory/me');
+  it('anchors top-right below navbar and prevents dragging above top bar for panel and pill', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const aside = root.querySelector('aside') as HTMLElement;
+    expect(aside.className).toContain('right-4');
+    expect(aside.className).toContain('sm:right-5');
+    expect(aside.className).toContain('z-40');
+    expect(aside.className).toContain('top-[calc(var(--cxa-nav-h,76px)+0.75rem)]');
+
+    const navbar = document.createElement('athar-navbar');
+    const navHeader = document.createElement('header');
+    navHeader.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 76);
+    navbar.appendChild(navHeader);
+    document.body.appendChild(navbar);
+
+    const origWidth = window.innerWidth;
+    const origHeight = window.innerHeight;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+
+    const parseOffset = () => {
+      const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(aside.style.transform);
+      return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 0, y: 0 };
+    };
+    aside.getBoundingClientRect = () => {
+      const { x, y } = parseOffset();
+      return new DOMRect(1280 - 20 - 376 + x, 88 + y, 376, 400);
+    };
+
+    try {
+      const dragHandle = aside.querySelector('.cursor-move') as HTMLElement;
+      dragHandle.dispatchEvent(new MouseEvent('pointerdown', { button: 0, clientX: 1000, clientY: 100, bubbles: true }));
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 1000, clientY: -200 }));
+      window.dispatchEvent(new MouseEvent('pointerup'));
+      fixture.detectChanges();
+      expect(aside.style.transform).toBe('none');
+
+      dragHandle.dispatchEvent(new MouseEvent('pointerdown', { button: 0, clientX: 1000, clientY: 100, bubbles: true }));
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 1000, clientY: 200 }));
+      window.dispatchEvent(new MouseEvent('pointerup'));
+      fixture.detectChanges();
+      expect(parseOffset().y).toBe(100);
+
+      buttonContaining('تصغير').click();
+      fixture.detectChanges();
+      const pill = buttonContaining('مساعد الاختبار');
+      pill.dispatchEvent(new MouseEvent('pointerdown', { button: 0, clientX: 1000, clientY: 200, bubbles: true }));
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 1000, clientY: -300 }));
+      window.dispatchEvent(new MouseEvent('pointerup'));
+      fixture.detectChanges();
+      expect(parseOffset().y).toBe(0);
+    } finally {
+      navbar.remove();
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: origWidth });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origHeight });
+    }
   });
 
   it('exposes 3 main scenarios and 1 grace-period case scenario and reloads /member on switch', async () => {

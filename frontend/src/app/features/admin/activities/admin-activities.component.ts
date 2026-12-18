@@ -101,7 +101,7 @@ type ScanOutcome =
                   {{ checking() ? 'جارٍ التسجيل… (يمكنك متابعة المسح)' : 'تأكيد الحضور' }}
                 </button>
                 @if (queued() > 0) {
-                  <p class="text-xs text-slate-500" aria-live="polite">{{ num(queued()) }} في الانتظار — ستُسجَّل بالترتيب.</p>
+                  <p class="text-xs text-slate-500" aria-live="polite">{{ num(queued()) }} في الانتظار، ستُسجَّل بالترتيب.</p>
                 }
               </form>
             </div>
@@ -112,7 +112,7 @@ type ScanOutcome =
                   <div class="flex items-center gap-4 rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-2xl text-white" aria-hidden="true">✓</span>
                     <div class="min-w-0">
-                      <p class="font-bold text-emerald-900">أهلاً {{ o.result.fullNameAr }} — تم تسجيل الحضور</p>
+                      <p class="font-bold text-emerald-900">أهلاً {{ o.result.fullNameAr }}، تم تسجيل الحضور</p>
                       <p class="text-sm text-emerald-800">
                         <span class="font-mono" dir="ltr">{{ o.result.membershipNumber }}</span> · {{ o.result.tierNameAr }} ·
                         +{{ num(o.result.pointsAwarded) }} نقطة (المجموع {{ num(o.result.totalPoints) }})

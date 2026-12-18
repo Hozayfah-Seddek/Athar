@@ -29,11 +29,11 @@ export function num(n: number): string {
 }
 
 export function date(iso: string | null | undefined): string {
-  return iso ? dateFormat.format(new Date(iso)) : '—';
+  return iso ? dateFormat.format(new Date(iso)) : '-';
 }
 
 export function dateTime(iso: string | null | undefined): string {
-  return iso ? dateTimeFormat.format(new Date(iso)) : '—';
+  return iso ? dateTimeFormat.format(new Date(iso)) : '-';
 }
 
 /** ISO instant -> value for <input type="datetime-local"> in Riyadh time (UTC+3, no DST). */

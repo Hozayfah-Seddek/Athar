@@ -291,7 +291,7 @@ const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
                   }
                   <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                     <span class="text-[11px] text-[#666666]">
-                      {{ t.memberId ? 'تُنقّح البيانات الشخصية تلقائياً وتتحول الحالة إلى «بانتظار رد العضو».' : 'تذكرة زائر — يُسجّل الرد داخلياً ولا تتحول إلى «بانتظار رد العضو».' }}
+                      {{ t.memberId ? 'تُنقّح البيانات الشخصية تلقائياً وتتحول الحالة إلى «بانتظار رد العضو».' : 'تذكرة زائر: يُسجّل الرد داخلياً ولا تتحول إلى «بانتظار رد العضو».' }}
                     </span>
                     <button
                       type="button"
@@ -526,7 +526,7 @@ export class AdminTicketsComponent implements OnInit {
         this.active.set(updated);
       }
       const msg = updated.memberId
-        ? `تم إرسال الرد على التذكرة #${ticketId} — بانتظار رد العضو.`
+        ? `تم إرسال الرد على التذكرة #${ticketId}، بانتظار رد العضو.`
         : `تم تسجيل الرد على التذكرة #${ticketId}.`;
       this.notice.set(msg);
       this.toast.success('تم إرسال الرد', msg);

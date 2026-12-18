@@ -435,7 +435,7 @@ public class StaffDraftMembershipSkill implements Skill {
                 ? payments.countByPaymentMethodAndStatus(Payment.PaymentMethod.BANK_TRANSFER, Payment.Status.INITIATED)
                 : 0L;
         long revenueSar = snap.annualRevenueHalalas() / 100L;
-        String cesDisplay = snap.ces30dAverage() == null ? "—" : String.format(Locale.ROOT, "%.1f / 7", snap.ces30dAverage());
+        String cesDisplay = snap.ces30dAverage() == null ? "-" : String.format(Locale.ROOT, "%.1f / 7", snap.ces30dAverage());
         return """
                 ملخص المؤشرات التنفيذية الحية (وكيل الإدارة والرؤى):
                 • الأعضاء النشطون: %d عضو (بانتظار المراجعة: %d · بانتظار السداد: %d)
