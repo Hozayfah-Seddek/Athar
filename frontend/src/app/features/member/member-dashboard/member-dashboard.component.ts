@@ -451,7 +451,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                 </div>
               </div>
               <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-                <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg></span>
+                <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg></span>
                 <div class="min-w-0">
                   <dt class="text-xs text-slate-500">نقاط الأثر</dt>
                   <dd class="mt-0.5 text-2xl font-extrabold tabular-nums text-[var(--cxa-success-text)]"><span [atharCountUp]="d.points"></span></dd>

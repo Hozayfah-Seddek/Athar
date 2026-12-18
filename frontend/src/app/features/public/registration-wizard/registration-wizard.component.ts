@@ -144,7 +144,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
         <div class="mb-1 sm:hidden" aria-hidden="true">
           <p class="flex items-center justify-between text-xs font-semibold text-[var(--cxa-slate)]">
             <span>الخطوة {{ step() }} من 3</span>
-            <span class="font-bold text-[var(--cxa-ink)]">{{ step() === 1 ? 'البيانات الشخصية' : step() === 2 ? 'فئة العضوية' : 'التأكيد والعضوية' }}</span>
+            <span class="font-bold text-[var(--cxa-ink)]">{{ step() === 1 ? 'فئة العضوية' : step() === 2 ? 'البيانات الشخصية' : 'التأكيد والعضوية' }}</span>
           </p>
           <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--cxa-line)]">
             <div class="h-full rounded-full bg-[var(--cxa-indigo)] transition-[width] duration-300" [style.width.%]="(step() / 3) * 100"></div>
@@ -581,12 +581,12 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 pattern="^(\\+9665|05)\\d{8}$"
                 aria-describedby="reg-phone-hint"
                 [ngModel]="phone()"
-                (ngModelChange)="phone.set($event)"
+                (ngModelChange)="phone.set(cleanPhone($event))"
                 (input)="onFieldInput($event)"
                 class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
               />
               <div class="error-msg">
-                <span aria-hidden="true">✕</span> أدخل رقم جوال سعودي يبدأ بـ 05 أو +9665 متبوعاً بـ 8 أرقام.
+                <span aria-hidden="true">✕</span> رقم الجوال يبدأ بـ 05 (10 أرقام) أو +9665 (13 خانة).
               </div>
             </div>
           </div>
@@ -749,12 +749,12 @@ export function isValidSaudiNationalId(raw: string): boolean {
                     inputmode="tel"
                     pattern="^(\\+9665|05)\\d{8}$"
                     [ngModel]="representativeMobile()"
-                    (ngModelChange)="representativeMobile.set($event)"
+                    (ngModelChange)="representativeMobile.set(cleanPhone($event))"
                     (input)="onFieldInput($event)"
                     class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
                   />
                   <div class="error-msg">
-                    <span aria-hidden="true">✕</span> أدخل رقم جوال سعودي صحيحاً للممثل.
+                    <span aria-hidden="true">✕</span> رقم جوال الممثل يبدأ بـ 05 (10 أرقام) أو +9665 (13 خانة).
                   </div>
                 </div>
 
@@ -1584,6 +1584,14 @@ export class RegistrationWizardComponent implements OnInit {
     } else {
       el.setCustomValidity('');
     }
+  }
+
+  /** Phone fields: Arabic-Indic digits become 0-9; spaces, dashes and brackets are dropped. */
+  protected cleanPhone(value: string | null | undefined): string {
+    return (value ?? '')
+      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+      .replace(/[\s\-()]/g, '');
   }
 
   protected onFieldInput(event: Event): void {

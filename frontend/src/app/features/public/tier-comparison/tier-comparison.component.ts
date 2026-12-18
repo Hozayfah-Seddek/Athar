@@ -183,22 +183,22 @@ interface TierView extends Tier {
         <h3 class="mb-10 text-sm font-medium text-[#63616E]">جمعية تجربة العميل السعودية بالأرقام</h3>
         <div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4">
           <div class="ui-reveal flex flex-col items-center">
-            <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M2 21v-2a4 4 0 0 1 3-3.9" /></svg></span>
+            <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M2 21v-2a4 4 0 0 1 3-3.9" /></svg></span>
             <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="7000"></span>+</div>
             <div class="mt-1.5 text-sm font-medium text-[#63616E]">المستفيدون</div>
           </div>
           <div class="ui-reveal flex flex-col items-center">
-            <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" /></svg></span>
+            <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" /></svg></span>
             <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="1000"></span>+</div>
             <div class="mt-1.5 text-sm font-medium text-[#63616E]">الأعضاء</div>
           </div>
           <div class="ui-reveal flex flex-col items-center">
-            <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg></span>
+            <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg></span>
             <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="18000"></span>+</div>
             <div class="mt-1.5 text-sm font-medium text-[#63616E]">المتابعون</div>
           </div>
           <div class="ui-reveal flex flex-col items-center">
-            <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
+            <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
             <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="24"></span>+</div>
             <div class="mt-1.5 text-sm font-medium text-[#63616E]">الفعاليات</div>
           </div>

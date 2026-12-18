@@ -85,7 +85,7 @@ function buildDonutSegments(items: { label: string; count: number; color: string
           </article>
 
           <article class="ui-card ui-reveal rounded-2xl border border-[#e5e7eb] bg-white p-5">
-            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span><h3 class="text-sm font-semibold text-[#666666]">الإيراد السنوي للعضويات النشطة</h3></div>
+            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span><h3 class="text-sm font-semibold text-[#666666]">الإيراد السنوي للعضويات النشطة</h3></div>
             <p class="mt-3 flex items-center gap-1.5 text-3xl font-extrabold text-[#23224E] tabular-nums">
               <span dir="ltr">{{ sar(k.annualRevenueHalalas) }}</span>
               <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="h-5 w-auto" />
@@ -137,13 +137,13 @@ function buildDonutSegments(items: { label: string; count: number; color: string
           </a>
 
           <a routerLink="/admin/applications" [queryParams]="{ status: 'PENDING_PAYMENT' }" class="ui-card ui-reveal group rounded-2xl border border-[#e5e7eb] bg-white p-5">
-            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-warning-soft);color:var(--cxa-warning-text)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h20v10H2zM2 11h20" /></svg></span><h3 class="text-sm font-bold text-[#23224E]">طلبات بانتظار السداد</h3></div>
+            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-warning);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h20v10H2zM2 11h20" /></svg></span><h3 class="text-sm font-bold text-[#23224E]">طلبات بانتظار السداد</h3></div>
             <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums"><span [atharCountUp]="k.pendingApplications"></span></p>
             <p class="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-[#3D3D96]">متابعة السداد <svg class="ui-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg></p>
           </a>
 
           <a routerLink="/admin/tickets" class="ui-card ui-reveal group rounded-2xl border border-[#e5e7eb] bg-white p-5" style="border-inline-start:4px solid var(--cxa-error)">
-            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-error-soft);color:var(--cxa-error)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.9 4.9l4.3 4.3M14.8 14.8l4.3 4.3M14.8 9.2l4.3-4.3M4.9 19.1l4.3-4.3" /></svg></span><h3 class="text-sm font-bold text-[#23224E]">تذاكر الدعم غير المحلولة</h3></div>
+            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-error);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.9 4.9l4.3 4.3M14.8 14.8l4.3 4.3M14.8 9.2l4.3-4.3M4.9 19.1l4.3-4.3" /></svg></span><h3 class="text-sm font-bold text-[#23224E]">تذاكر الدعم غير المحلولة</h3></div>
             <div class="mt-3 flex flex-wrap items-baseline gap-2.5">
               <p class="text-3xl font-extrabold text-red-700 tabular-nums"><span [atharCountUp]="unresolvedTicketsTotal()"></span></p>
               @if (k.highPriorityTickets > 0) {
@@ -168,7 +168,7 @@ function buildDonutSegments(items: { label: string; count: number; color: string
         </div>
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <article class="ui-card ui-reveal rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70 p-5">
-            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg></span><h3 class="text-sm font-semibold text-[#666666]">حضور آخر 30 يوماً</h3></div>
+            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg></span><h3 class="text-sm font-semibold text-[#666666]">حضور آخر 30 يوماً</h3></div>
             <p class="mt-3 text-3xl font-extrabold text-[#23224E] tabular-nums"><span [atharCountUp]="k.attendance30d"></span></p>
             <p class="mt-2 text-xs text-[#666666]">تسجيل حضور في الفعاليات والتطوع</p>
           </article>
