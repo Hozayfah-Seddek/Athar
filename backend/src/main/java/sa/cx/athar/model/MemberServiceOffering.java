@@ -20,9 +20,14 @@ public class MemberServiceOffering {
 
     public enum DeliveryMode { REMOTE, IN_PERSON, HYBRID }
 
+    public enum ApprovalStatus { PENDING, APPROVED, REJECTED }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Version
+    private long version;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "provider_member_id", nullable = false)
@@ -49,6 +54,16 @@ public class MemberServiceOffering {
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "approval_status", nullable = false, length = 20)
+    private ApprovalStatus approvalStatus = ApprovalStatus.PENDING;
+
+    @Column(name = "rejection_reason")
+    private String rejectionReason;
+
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;

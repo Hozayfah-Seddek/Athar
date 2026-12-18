@@ -69,21 +69,6 @@ const SCENARIOS: ScenarioDef[] = [
   },
 ];
 
-const AI_PROMPTS: { label: string; text: string }[] = [
-  {
-    label: 'استفسار لائحة (استرجاع RAG موثّق)',
-    text: 'ما هي شروط العضوية وحقوق التصويت في الجمعية العمومية حسب اللائحة؟',
-  },
-  {
-    label: 'التحقق الفوري من شهادة عضوية (ATH-00001001)',
-    text: 'تحقق من حالة العضوية رقم ATH-00001001',
-  },
-  {
-    label: 'اختبار حجب PII وتصعيد تذكرة للمالية',
-    text: 'دفعت رسوم العضوية ولم تتفعل، رقم هويتي 1023456781 وجوالي 0551234567 وبريدي test@example.com',
-  },
-];
-
 const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
   {
     id: 'bylaws',
@@ -328,33 +313,8 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                 </p>
               </div>
 
-              <!-- Standalone AI Bot Tester -->
+              <!-- Standalone AI Question Tests -->
               <section class="space-y-2 border-t border-gray-100 pt-3">
-                <div class="space-y-2 rounded-xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 p-3">
-                  <label for="demo-ai-prompt" class="block font-bold text-[#3D3D96]">
-                    اختبار المساعد الذكي (رسائل جاهزة)
-                  </label>
-                  <div class="select-wrapper">
-                    <select
-                      id="demo-ai-prompt"
-                      [ngModel]="selectedPromptIdx()"
-                      (ngModelChange)="selectedPromptIdx.set(+$event)"
-                      class="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
-                    >
-                      @for (p of aiPrompts; track p.label; let idx = $index) {
-                        <option [value]="idx">{{ p.label }}</option>
-                      }
-                    </select>
-                    <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="sendAiTestPrompt()"
-                    class="w-full rounded-lg bg-[#3D3D96] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#32327D]"
-                  >
-                    فتح المساعد وإرسال السؤال
-                  </button>
-                </div>
                 <button
                   type="button"
                   (click)="openQuestionTests()"
@@ -382,8 +342,7 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
                       class="min-h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
                     >
                       <option value="INDIVIDUAL_AMBASSADOR">فرد — فئة سفير (750 ريال)</option>
-                      <option value="INDIVIDUAL_AFFILIATE">فرد — فئة منتسب (250 ريال)</option>
-                      <option value="COMPANY_SUPPORTER">شركة / جهة — فئة داعم (100,000 ريال)</option>
+                      <option value="COMPANY_STARTUP_ORG">شركة / جهة — المنشآت الناشئة (15,000 ريال)</option>
                     </select>
                       <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                     </div>
@@ -527,14 +486,12 @@ export class DemoHelperComponent implements OnInit {
 
   protected readonly mainScenarios = SCENARIOS.filter((s) => s.group === 'MAIN');
   protected readonly caseScenarios = SCENARIOS.filter((s) => s.group === 'CASE');
-  protected readonly aiPrompts = AI_PROMPTS;
   protected readonly aiQuestionGroups = AI_QUESTION_GROUPS;
 
   protected readonly minimized = signal(true);
   protected readonly selectedPersona = signal<DemoPersona>('GUEST');
   protected readonly selectedScenarioId = signal<string>('GUEST');
   protected readonly regPreset = signal<RegistrationPreset>('INDIVIDUAL_AMBASSADOR');
-  protected readonly selectedPromptIdx = signal(0);
   protected readonly questionTestsOpen = signal(false);
   protected readonly expandedQuestionGroup = signal<string | null>(null);
   protected readonly questionCopyError = signal<string | null>(null);
@@ -742,13 +699,6 @@ export class DemoHelperComponent implements OnInit {
       this.toast.set('تعذر توليد رابط الحضور');
       this.toastService.error('تسجيل الحضور', 'تعذر توليد رابط الحضور.');
     }
-  }
-
-  protected sendAiTestPrompt(): void {
-    const prompt = AI_PROMPTS[this.selectedPromptIdx()]?.text ?? AI_PROMPTS[0].text;
-    this.demo.requestAiPrompt(prompt, true);
-    this.toast.set('أُرسل السؤال للمساعد الذكي');
-    this.toastService.info('المساعد الذكي', 'أُرسل السؤال للمساعد الذكي.');
   }
 
   protected resetSeedData(): void {

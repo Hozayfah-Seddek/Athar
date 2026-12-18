@@ -2,6 +2,7 @@ package sa.cx.athar.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 import sa.cx.athar.dto.CreateMemberServiceRequest;
 import sa.cx.athar.dto.MemberServiceDTO;
 import sa.cx.athar.dto.MemberServiceRequestDTO;
@@ -44,7 +45,9 @@ class MemberServiceMarketplaceServiceTest {
 
         MembershipTier tier = Fixtures.tier("AMBASSADOR", 75000);
         provider = Fixtures.member(1, Member.Status.ACTIVE, tier);
+        provider.setAccountType(Member.AccountType.COMPANY);
         requester = Fixtures.member(2, Member.Status.ACTIVE, tier);
+        requester.setAccountType(Member.AccountType.INDIVIDUAL);
 
         offering = new MemberServiceOffering();
         offering.setId(Fixtures.id(10));
@@ -54,6 +57,7 @@ class MemberServiceMarketplaceServiceTest {
         offering.setDeliveryMode(MemberServiceOffering.DeliveryMode.REMOTE);
         offering.setPriceHalalas(150000);
         offering.setActive(true);
+        offering.setApprovalStatus(MemberServiceOffering.ApprovalStatus.APPROVED);
 
         when(members.findById(provider.getId())).thenReturn(Optional.of(provider));
         when(members.findById(requester.getId())).thenReturn(Optional.of(requester));
@@ -62,6 +66,7 @@ class MemberServiceMarketplaceServiceTest {
             if (o.getId() == null) o.setId(Fixtures.id(11));
             return o;
         });
+        when(offerings.saveAndFlush(any(MemberServiceOffering.class))).thenAnswer(inv -> inv.getArgument(0));
         when(requests.save(any(MemberServiceRequest.class))).thenAnswer(inv -> {
             MemberServiceRequest r = inv.getArgument(0);
             if (r.getId() == null) r.setId(Fixtures.id(20));
@@ -76,6 +81,7 @@ class MemberServiceMarketplaceServiceTest {
                 "استشارات", MemberServiceOffering.DeliveryMode.HYBRID, 99900));
         assertThat(created.priceHalalas()).isNull();
         assertThat(created.deliveryMode()).isEqualTo("HYBRID");
+        assertThat(created.approvalStatus()).isEqualTo("PENDING");
 
         UUID foreignId = Fixtures.id(999);
         when(offerings.findByIdAndProviderId(foreignId, provider.getId())).thenReturn(Optional.empty());
@@ -132,5 +138,45 @@ class MemberServiceMarketplaceServiceTest {
                 provider.getId(), created.id(), MemberServiceRequest.Status.ACCEPTED);
         assertThat(accepted.status()).isEqualTo("ACCEPTED");
         assertThat(accepted.myRole()).isEqualTo("PROVIDER");
+    }
+
+    @Test
+    void orgOnlyAndStaffApprovalWorkflow() {
+        CreateMemberServiceRequest req = new CreateMemberServiceRequest(
+                "خدمة اختبار", "وصف", MemberServiceOffering.ServiceType.PAID,
+                "استشارات", MemberServiceOffering.DeliveryMode.REMOTE, 100000);
+
+        // Individual member cannot create service
+        assertThatThrownBy(() -> service.create(requester.getId(), req))
+                .isInstanceOf(AccessDeniedException.class);
+
+        // Unapproved service cannot be requested
+        offering.setApprovalStatus(MemberServiceOffering.ApprovalStatus.PENDING);
+        when(offerings.findWithProviderById(offering.getId())).thenReturn(Optional.of(offering));
+        assertThatThrownBy(() -> service.createRequest(requester.getId(), offering.getId(),
+                new MemberServiceRequestDTO.Create("طلب")))
+                .isInstanceOf(NoSuchElementException.class);
+
+        // Stale version rejected for approve and reject
+        offering.setVersion(3L);
+        assertThatThrownBy(() -> service.approve(offering.getId(), 2L))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.reject(offering.getId(), "سبب", 2L))
+                .isInstanceOf(IllegalStateException.class);
+
+        // Staff approves and rejects with matching version
+        MemberServiceDTO approved = service.approve(offering.getId(), 3L);
+        assertThat(approved.approvalStatus()).isEqualTo("APPROVED");
+        assertThat(approved.reviewedAt()).isNotNull();
+
+        MemberServiceDTO rejected = service.reject(offering.getId(), "يرجى توضيح النطاق", 3L);
+        assertThat(rejected.approvalStatus()).isEqualTo("REJECTED");
+        assertThat(rejected.rejectionReason()).isEqualTo("يرجى توضيح النطاق");
+
+        // Updating resets approval to PENDING
+        when(offerings.findByIdAndProviderId(offering.getId(), provider.getId())).thenReturn(Optional.of(offering));
+        MemberServiceDTO updated = service.update(provider.getId(), offering.getId(), req);
+        assertThat(updated.approvalStatus()).isEqualTo("PENDING");
+        assertThat(updated.rejectionReason()).isNull();
     }
 }

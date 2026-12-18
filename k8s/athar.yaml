@@ -95,6 +95,24 @@ spec:
                   name: athar-secret
                   key: TAP_SECRET_KEY
                   optional: true
+            - name: BUFFER_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: athar-secret
+                  key: BUFFER_ACCESS_TOKEN
+                  optional: true
+            - name: BUFFER_CHANNEL_IDS
+              valueFrom:
+                secretKeyRef:
+                  name: athar-secret
+                  key: BUFFER_CHANNEL_IDS
+                  optional: true
+            - name: ATHAR_MOCK_BUFFER
+              valueFrom:
+                secretKeyRef:
+                  name: athar-secret
+                  key: ATHAR_MOCK_BUFFER
+                  optional: true
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:+UseG1GC -XX:G1PeriodicGCInterval=60000 -XX:MaxGCPauseMillis=200"
           resources:

@@ -22,7 +22,11 @@ This guide enables Saudi CX Association staff and volunteers to run, configure, 
 | `ATHAR_AI_ENABLED` | Optional (`true`) | Set `false` to disable all AI beans and assistant endpoints |
 | `ATHAR_MOCK_PAYMENTS` | Optional (`true`) | Set `false` only after connecting Tap Payments (`TAP_SECRET_KEY` and `ATHAR_PUBLIC_BASE_URL`) |
 | `TAP_SECRET_KEY` | Required if live payments | Tap Secret API Key (`sk_test_...` / `sk_live_...`); used for Charges API auth and webhook `hashstring` HMAC-SHA256 |
-| `ATHAR_PUBLIC_BASE_URL` | Required if live payments | Public HTTPS origin (e.g. `https://<app>.replit.app`) for Tap `redirect.url` and `post.url` |
+| `ATHAR_PUBLIC_BASE_URL` | Required if live payments or Buffer | Public HTTPS origin (e.g. `https://<app>.replit.app`) for Tap redirects/webhooks and Buffer welcome-card image URLs |
+| `ATHAR_MOCK_BUFFER` | Optional (`true`) | Set `false` to publish/queue welcome posts via Buffer instead of logging a mock post ID |
+| `BUFFER_ACCESS_TOKEN` | Required if live Buffer | Buffer GraphQL API Bearer token (from `developers.buffer.com`) |
+| `BUFFER_CHANNEL_IDS` | Required if live Buffer | Comma-separated Buffer channel IDs to publish to (e.g. LinkedIn Company Page, X) |
+| `BUFFER_BASE_URL` | Optional (`https://api.buffer.com`) | Buffer GraphQL API endpoint (leave default unless testing against a custom endpoint) |
 
 ## 3. Updating Association Bylaws (No Code Changes Needed)
 1. In the Replit file tree, open `backend/src/main/resources/ai/bylaws/`.

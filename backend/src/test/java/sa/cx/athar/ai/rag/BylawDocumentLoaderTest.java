@@ -79,4 +79,16 @@ class BylawDocumentLoaderTest {
         assertThat(docs.getFirst().getMetadata())
                 .containsEntry(BylawDocumentLoader.META_ARTICLE, "المادة 1");
     }
+
+    @Test
+    void skipsReadmeWhenIndexingClasspathBylaws() {
+        var props = new sa.cx.athar.ai.config.ModelClientProperties(
+                true, 0.68, new sa.cx.athar.ai.config.ModelClientProperties.Rag("classpath:ai/bylaws/*.md", 4),
+                new sa.cx.athar.ai.config.ModelClientProperties.Groq("", "", ""), null);
+        BylawDocumentLoader loader = new BylawDocumentLoader(
+                new org.springframework.core.io.support.PathMatchingResourcePatternResolver(), null, props);
+        loader.reindex();
+        assertThat(loader.summaries()).isNotEmpty();
+        assertThat(loader.summaries()).noneMatch(s -> s.file().equalsIgnoreCase("README.md"));
+    }
 }

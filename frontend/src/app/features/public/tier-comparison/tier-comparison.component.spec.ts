@@ -213,9 +213,10 @@ describe('TierComparisonComponent', () => {
       return recText;
     };
 
-    expect(runWizard('لنفسي', 'لا / نادراً', 'لا')).toContain('منتسب');
-    expect(runWizard('لنفسي', 'أحياناً', 'لا')).toContain('ممارس');
-    expect(runWizard('لنفسي', 'دائماً', 'نعم، دائماً')).toContain('سفير');
+    expect(runWizard('لنفسي', 'نادراً / غير مهتم حالياً', 'بداية بسيطة بأقل تكلفة')).toContain('منتسب');
+    expect(runWizard('لنفسي', 'مهتم أحياناً', 'الفعاليات الحصرية دون ظهور إعلامي')).toContain('ممارس');
+    expect(runWizard('لنفسي', 'مهتم جداً', 'الفعاليات الحصرية دون ظهور إعلامي')).toContain('ممارس');
+    expect(runWizard('لنفسي', 'مهتم جداً', 'ترحيب رسمي وبروز مهني باسمي')).toContain('سفير');
     expect(runWizard('باسم جهة أو شركة', 'لا', 'لا')).toContain('المنشآت الناشئة');
     expect(runWizard('باسم جهة أو شركة', 'أحياناً', 'أحياناً')).toContain('المنشآت الذهبية');
     expect(runWizard('باسم جهة أو شركة', 'دائماً', 'دائماً')).toContain('المنشآت الماسية');
@@ -239,8 +240,8 @@ describe('TierComparisonComponent', () => {
     clickButtonContaining('ابدأ مرشّح العضوية');
     clickButtonContaining('لنفسي', dialog);
     expect(document.activeElement?.getAttribute('data-wizard-step-heading')).not.toBeNull();
-    clickButtonContaining('أحياناً', dialog);
-    clickButtonContaining('لا', dialog);
+    clickButtonContaining('مهتم أحياناً', dialog);
+    clickButtonContaining('الفعاليات الحصرية دون ظهور إعلامي', dialog);
     clickButtonContaining('إغلاق', dialog);
     expect(root.textContent).toContain('الفئة المقترحة: ممارس');
 

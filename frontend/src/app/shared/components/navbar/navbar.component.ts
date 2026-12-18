@@ -13,21 +13,8 @@ interface NavLink {
 
 const GUEST_LINKS: NavLink[] = [
   { path: '/tiers', label: 'فئات العضوية', exact: true },
-  { path: '/services', label: 'سوق الخدمات' },
   { path: '/news', label: 'الأخبار' },
 ];
-
-const MEMBER_LINKS: NavLink[] = [
-  { path: '/member', label: 'لوحة العضو', exact: true },
-  { path: '/services', label: 'سوق الخدمات' },
-  { path: '/mentorship', label: 'الإرشاد' },
-  { path: '/news', label: 'الأخبار' },
-  { path: '/member/tickets', label: 'تذاكري' },
-  { path: '/directory', label: 'دليل الأعضاء' },
-  { path: '/studio', label: 'بطاقة العضوية' },
-];
-
-const LOCKED_MEMBER_LINKS: NavLink[] = [];
 
 @Component({
   selector: 'athar-navbar',
@@ -178,13 +165,7 @@ export class NavbarComponent {
   );
 
   protected readonly navLinks = computed<NavLink[]>(() =>
-    !this.auth.isLoggedIn()
-      ? GUEST_LINKS
-      : this.auth.isStaff()
-        ? []
-        : this.auth.hasUnlockedPortal()
-          ? MEMBER_LINKS
-          : LOCKED_MEMBER_LINKS,
+    !this.auth.isLoggedIn() ? GUEST_LINKS : [],
   );
 
   protected async onLogout(): Promise<void> {

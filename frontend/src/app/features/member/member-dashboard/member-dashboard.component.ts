@@ -10,7 +10,6 @@ import { ToastService } from '../../../core/services/toast.service';
 import { date, MEMBER_STATUS } from '../../admin/admin-format';
 import { MemberStatus } from '../../admin/admin.models';
 import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
-import { LinkedinCardStudioComponent } from '../../../shared/components/linkedin-card-studio/linkedin-card-studio.component';
 import { encodeQr } from '../../../shared/components/linkedin-card-studio/qr-matrix';
 import { CountUpDirective } from '../../../shared/directives/count-up.directive';
 
@@ -74,7 +73,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
 @Component({
   selector: 'athar-member-dashboard',
   standalone: true,
-  imports: [FormsModule, RouterLink, LinkedinCardStudioComponent, CesPulseComponent, CountUpDirective],
+  imports: [FormsModule, RouterLink, CesPulseComponent, CountUpDirective],
   template: `
     @if (dashboard()?.status === 'PENDING_REVIEW') {
       <section class="flex min-h-[calc(100dvh-var(--cxa-nav-h))] items-center justify-center bg-[#f8f9fa] px-4 py-16">
@@ -86,13 +85,17 @@ function resolveImpactLevel(points: number): ImpactLevel {
             </svg>
           </div>
           <span class="mt-5 inline-flex rounded-full bg-indigo-50 px-3.5 py-1 text-xs font-bold text-[#3D3D96]">
-            قيد المراجعة والتفعيل
+            قيد المراجعة والموافقة
           </span>
           <h1 class="mt-4 text-2xl font-extrabold text-[#23224E] sm:text-3xl">
-            عضويتك بانتظار التفعيل
+            طلبك قيد المراجعة حالياً
           </h1>
           <p class="mt-3 text-sm leading-relaxed text-[#666666]">
-            يقوم فريق جمعية تجربة العميل السعودية حالياً بمراجعة طلبك، وسيتم تحديد النتيجة وإشعارك في أقرب وقت ممكن.
+            @if (dashboard()?.annualFeeHalalas === 0) {
+              يقوم فريق جمعية تجربة العميل السعودية حالياً بمراجعة طلبك، وعند الموافقة سيتم تفعيل عضويتك مباشرةً دون الحاجة للسداد.
+            } @else {
+              يقوم فريق جمعية تجربة العميل السعودية حالياً بمراجعة طلبك قبل الانتقال لمرحلة السداد. بعد الموافقة ستتمكن من إتمام الدفع ليتم تفعيل عضويتك فوراً.
+            }
           </p>
 
           @if (dashboard(); as d) {
@@ -245,13 +248,6 @@ function resolveImpactLevel(points: number): ImpactLevel {
               >
                 ملفي في دليل الأعضاء
               </a>
-              <button
-                type="button"
-                (click)="openCardDialog()"
-                class="rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#23224E] shadow-sm transition hover:bg-white/90"
-              >
-                بطاقة لينكدإن
-              </button>
             }
           </div>
         </div>
@@ -759,36 +755,6 @@ function resolveImpactLevel(points: number): ImpactLevel {
       </dialog>
 
       <dialog
-        #cardDialog
-        closedby="any"
-        aria-label="بطاقة لينكدإن"
-        class="m-auto w-full max-w-6xl rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl"
-        (close)="cardOpen.set(false)"
-      >
-        <div class="flex justify-end p-4 pb-0">
-          <button
-            type="button"
-            (click)="cardDialog.close()"
-            aria-label="إغلاق نافذة البطاقة"
-            title="إغلاق"
-            class="inline-grid h-10 w-10 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-          </button>
-        </div>
-        @if (cardOpen() && canExportCard() && dashboard(); as d) {
-          <athar-linkedin-card-studio
-            [membershipNumber]="d.membershipNumber"
-            [tierCode]="d.tierCode"
-            [tierNameAr]="d.tierNameAr"
-            [fullNameAr]="d.fullNameAr"
-            [fullNameEn]="d.fullNameEn"
-            headlineAr=""
-          />
-        }
-      </dialog>
-
-      <dialog
         #cesDialog
         closedby="any"
         aria-labelledby="ces-dialog-title"
@@ -887,7 +853,6 @@ export class MemberDashboardComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly cesDialog = viewChild<ElementRef<HTMLDialogElement>>('cesDialog');
-  private readonly cardDialog = viewChild<ElementRef<HTMLDialogElement>>('cardDialog');
   private readonly harvestDialog = viewChild<ElementRef<HTMLDialogElement>>('harvestDialog');
   private didInitSessionSync = false;
   private loadSeq = 0;
@@ -904,7 +869,6 @@ export class MemberDashboardComponent implements OnInit {
         this.showRenewalCes.set(false);
         this.bankTransferOpen.set(false);
         this.upgradePanelOpen.set(false);
-        this.cardOpen.set(false);
         this.bankRef = '';
         this.bankNote = '';
         this.upgradeLinkedinUrl = '';
@@ -913,7 +877,6 @@ export class MemberDashboardComponent implements OnInit {
         this.cesError.set(null);
         this.copiedCode.set(null);
         if (this.cesDialog()?.nativeElement.open) this.cesDialog()?.nativeElement.close();
-        if (this.cardDialog()?.nativeElement.open) this.cardDialog()?.nativeElement.close();
         if (this.harvestDialog()?.nativeElement.open) this.harvestDialog()?.nativeElement.close();
         void this.load();
       });
@@ -939,7 +902,6 @@ export class MemberDashboardComponent implements OnInit {
   protected bankNote = '';
   protected readonly notice = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   protected readonly showRenewalCes = signal(false);
-  protected readonly cardOpen = signal(false);
   protected readonly cesScore = signal(7);
   protected readonly cesSubmitting = signal(false);
   protected readonly cesError = signal<string | null>(null);
@@ -1138,12 +1100,6 @@ export class MemberDashboardComponent implements OnInit {
     if (n === 1) return `1 (${CES_MIN_LABEL})`;
     if (n === 7) return `7 (${CES_MAX_LABEL})`;
     return String(n);
-  }
-
-  protected openCardDialog(): void {
-    if (!this.canExportCard()) return;
-    this.cardOpen.set(true);
-    this.cardDialog()?.nativeElement.showModal();
   }
 
   protected openCesDialog(): void {

@@ -303,24 +303,35 @@ WHERE r.email = 'noura@athar.cx.sa'
   AND d.email = 'turki@athar.cx.sa'
 ON CONFLICT (referred_member_id) DO NOTHING;
 
--- 10. Member Services Marketplace offerings (PAID & VOLUNTEER with metadata & halalas pricing)
-INSERT INTO member_service (provider_member_id, title, description, service_type, category, delivery_mode, price_halalas, is_active)
-SELECT m.id, v.title, v.description, v.service_type, v.category, v.delivery_mode, v.price_halalas, TRUE
+-- 10. Organization Services Directory offerings (org-owned; APPROVED + PENDING for staff review demo)
+DELETE FROM member_service
+WHERE title IN (
+    'تدقيق رحلة المستفيد الرقمية',
+    'بناء مؤشر جهد العميل CES',
+    'ساعة استشارية تطوعية لرواد الأعمال',
+    'تهيئة ثقافة تجربة العميل للمتطوعين'
+);
+
+INSERT INTO member_service (provider_member_id, title, description, service_type, category, delivery_mode, price_halalas, is_active, approval_status, reviewed_at)
+SELECT m.id, v.title, v.description, v.service_type, v.category, v.delivery_mode, v.price_halalas, TRUE, v.approval_status,
+       CASE WHEN v.approval_status = 'APPROVED' THEN now() - interval '2 days' ELSE NULL END
 FROM (VALUES
-    ('member@athar.cx.sa', 'تدقيق رحلة المستفيد الرقمية', 'مراجعة شاملة لنقاط الاحتكاك في الرحلة الرقمية وتقديم تقرير توصيات عملي.', 'PAID', 'تصميم الرحلات', 'REMOTE', 150000),
-    ('noura@athar.cx.sa', 'بناء مؤشر جهد العميل CES', 'تطوير استبيانات قياس السهولة وربطها بلوحة قرارات أسبوعية.', 'PAID', 'قياس الأثر', 'HYBRID', 250000),
-    ('reem@athar.cx.sa', 'ساعة استشارية تطوعية لرواد الأعمال', 'جلسة تطوعية لمساعدة الشركات الناشئة على تصميم أول خريطة لرحلة العميل.', 'VOLUNTEER', 'استشارات', 'REMOTE', NULL),
-    ('lama@athar.cx.sa', 'تهيئة ثقافة تجربة العميل للمتطوعين', 'لقاء تطوعي تفاعلي لتأهيل الفرق الميدانية في مهارات التعامل مع المستفيد.', 'VOLUNTEER', 'التدريب والتيسير', 'IN_PERSON', NULL)
-) AS v(email, title, description, service_type, category, delivery_mode, price_halalas)
+    ('company.demo@athar.cx.sa', 'تدقيق رحلة المستفيد الرقمية للمنشآت', 'مراجعة شاملة لنقاط الاحتكاك في القنوات الرقمية وتقديم خارطة تحسين تنفيذية معتمدة.', 'PAID', 'تصميم الرحلات', 'REMOTE', 450000, 'APPROVED'),
+    ('company.demo@athar.cx.sa', 'تأسيس لوحة مؤشرات CES و NPS', 'تصميم منظومة قياس صوت العميل وربطها بتقارير تنفيذية شهرية ومؤشرات أداء.', 'PAID', 'قياس الأثر', 'HYBRID', 650000, 'APPROVED'),
+    ('majed@athar.cx.sa', 'إعداد روبوت محادثة عربي لخدمة العملاء', 'تهيئة مساعد رقمي باللغة العربية وتدريبه على الأسئلة الشائعة وربطه بنظام التذاكر.', 'PAID', 'التحول الرقمي', 'REMOTE', 380000, 'APPROVED'),
+    ('majed@athar.cx.sa', 'جلسة تشخيص تطوعية للشركات الناشئة', 'جلسة استشارية مجانية لتقييم جاهزية قنوات خدمة العملاء لدى المنشآت الناشئة.', 'VOLUNTEER', 'استشارات', 'REMOTE', NULL, 'APPROVED'),
+    ('company.demo@athar.cx.sa', 'ورشة عمل حضورية في حوكمة تجربة العميل', 'برنامج تدريبي مكثف للقيادات حول بناء سياسات ومعايير تجربة المستفيد.', 'PAID', 'التدريب والتيسير', 'IN_PERSON', 850000, 'PENDING'),
+    ('majed@athar.cx.sa', 'اختبار قابلية الاستخدام لتطبيقات الجوال', 'جلسات اختبار عملية مع شريحة مستخدمين لتحديد العوائق قبل الإطلاق.', 'PAID', 'تصميم الرحلات', 'HYBRID', 320000, 'PENDING')
+) AS v(email, title, description, service_type, category, delivery_mode, price_halalas, approval_status)
 JOIN member m ON m.email = v.email
 WHERE NOT EXISTS (SELECT 1 FROM member_service ms WHERE ms.title = v.title);
 
--- 10b. Sample service request (pending inquiry)
+-- 10b. Sample service request (pending inquiry from individual member to approved org service)
 INSERT INTO member_service_request (service_id, requester_member_id, message, status)
 SELECT ms.id, req.id, 'نرغب في الاستفادة من تدقيق رحلة تسجيل المستفيدين في تطبيقنا خلال الشهر القادم.', 'PENDING'
 FROM member_service ms
-JOIN member req ON req.email = 'majed@athar.cx.sa'
-WHERE ms.title = 'تدقيق رحلة المستفيد الرقمية'
+JOIN member req ON req.email = 'member@athar.cx.sa'
+WHERE ms.title = 'تدقيق رحلة المستفيد الرقمية للمنشآت'
   AND NOT EXISTS (
       SELECT 1 FROM member_service_request r
       WHERE r.service_id = ms.id AND r.requester_member_id = req.id

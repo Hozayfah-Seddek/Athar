@@ -19,9 +19,13 @@ import java.util.List;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    public record Me(boolean authenticated, String username, List<String> roles, String memberStatus) {
+    public record Me(boolean authenticated, String username, List<String> roles, String memberStatus, String accountType) {
         public Me(boolean authenticated, String username, List<String> roles) {
-            this(authenticated, username, roles, null);
+            this(authenticated, username, roles, null, null);
+        }
+
+        public Me(boolean authenticated, String username, List<String> roles, String memberStatus) {
+            this(authenticated, username, roles, memberStatus, null);
         }
     }
 
@@ -45,7 +49,7 @@ public class AuthController {
     public Me me(Authentication auth, CsrfToken csrf) {
         csrf.getToken();
         if (auth == null || auth instanceof AnonymousAuthenticationToken) {
-            return new Me(false, null, List.of(), null);
+            return new Me(false, null, List.of(), null, null);
         }
         List<String> roles = new ArrayList<>();
         for (GrantedAuthority ga : auth.getAuthorities()) {
@@ -53,9 +57,11 @@ public class AuthController {
                 roles.add(ga.getAuthority());
             }
         }
-        String memberStatus = members != null
-                ? members.findByEmailIgnoreCase(auth.getName()).map(m -> m.getStatus().name()).orElse(null)
-                : null;
-        return new Me(true, auth.getName(), List.copyOf(roles), memberStatus);
+        var memberOpt = members != null
+                ? members.findByEmailIgnoreCase(auth.getName())
+                : java.util.Optional.<sa.cx.athar.model.Member>empty();
+        String memberStatus = memberOpt.map(m -> m.getStatus().name()).orElse(null);
+        String accountType = memberOpt.map(m -> m.getAccountType() != null ? m.getAccountType().name() : null).orElse(null);
+        return new Me(true, auth.getName(), List.copyOf(roles), memberStatus, accountType);
     }
 }

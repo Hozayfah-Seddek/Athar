@@ -238,6 +238,7 @@ export interface ChatRequest {
   requesterName?: string;
   requesterEmail?: string;
   escalate?: boolean;
+  department?: string;
 }
 
 export interface ChatResponse {
@@ -259,6 +260,7 @@ export interface AuthMe {
   username: string | null;
   roles: string[];
   memberStatus?: string | null;
+  accountType?: AccountType | null;
 }
 
 export interface SupportTicket {
@@ -280,12 +282,14 @@ export interface BylawSummary {
 
 export type MemberServiceType = 'PAID' | 'VOLUNTEER';
 export type ServiceDeliveryMode = 'REMOTE' | 'IN_PERSON' | 'HYBRID';
+export type ServiceApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type ServiceRequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
 
 export interface MemberServiceItem {
   id: string;
   providerNameAr: string;
   providerNameEn: string | null;
+  providerOrganizationName?: string | null;
   providerTierNameAr: string;
   providerLinkedinUrl: string | null;
   title: string;
@@ -295,7 +299,11 @@ export interface MemberServiceItem {
   deliveryMode: ServiceDeliveryMode;
   priceHalalas: number | null;
   active: boolean;
+  approvalStatus?: ServiceApprovalStatus;
+  rejectionReason?: string | null;
+  reviewedAt?: string | null;
   createdAt: string | null;
+  version?: number;
 }
 
 export interface CreateMemberServiceRequest {

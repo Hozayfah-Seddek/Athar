@@ -206,7 +206,7 @@ describe('AiWidgetComponent redirect confirmation', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
-    expect(apiMock.chat).toHaveBeenNthCalledWith(2, 'سؤال غامض', undefined, undefined, true);
+    expect(apiMock.chat).toHaveBeenNthCalledWith(2, 'سؤال غامض', undefined, undefined, true, 'MEMBERSHIP');
     expect(root.textContent).toContain('#t-123');
     expect(root.textContent).toContain('صفحة التذاكر');
 
@@ -286,8 +286,8 @@ describe('AiWidgetComponent redirect confirmation', () => {
     await comp.send();
     fixture.detectChanges();
 
-    expect(apiMock.chat).toHaveBeenNthCalledWith(2, 'سؤال يحتاج دعم', undefined, undefined, true);
-    expect(apiMock.chat).toHaveBeenNthCalledWith(3, 'سؤال يحتاج دعم', undefined, undefined, true);
+    expect(apiMock.chat).toHaveBeenNthCalledWith(2, 'سؤال يحتاج دعم', undefined, undefined, true, 'MEMBERSHIP');
+    expect(apiMock.chat).toHaveBeenNthCalledWith(3, 'سؤال يحتاج دعم', undefined, undefined, true, 'MEMBERSHIP');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('#t-429');
   });
 

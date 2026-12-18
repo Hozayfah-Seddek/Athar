@@ -135,6 +135,7 @@ class SkillDispatcherTest {
                 Intent.MEMBER_VERIFICATION, Department.MEMBERSHIP, "تحقق من ATH-00001001");
         UUID ticketId = UUID.fromString("00000000-0000-0000-0000-000000000042");
         when(classifier.classify(any())).thenReturn(dto);
+        when(classifier.classifyForEscalation(any(), any())).thenReturn(dto);
 
         ChatResponseDTO response = faultyDispatcher.dispatch("تحقق من ATH-00001001", null);
         assertThat(response.handoffTicketId()).isNull();

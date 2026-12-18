@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { BankTransferPayment, CxDomain, NewsArticle } from '../../core/models/athar.models';
+import { BankTransferPayment, CxDomain, MemberServiceItem, NewsArticle, ServiceApprovalStatus } from '../../core/models/athar.models';
 import {
   ActivityInput,
   AdminActivity,
@@ -51,6 +51,15 @@ export class AdminApiService {
 
   updateWelcomePost(id: string, status: 'NOT_APPLICABLE' | 'SCHEDULED' | 'PUBLISHED'): Promise<ApplicationRow> {
     return firstValueFrom(this.http.patch<ApplicationRow>(`/api/admin/applications/${id}/welcome-post`, { status }));
+  }
+
+  publishWelcomePost(id: string): Promise<{ member: ApplicationRow; mocked: boolean; postIds: string[]; hasCardImage: boolean }> {
+    return firstValueFrom(
+      this.http.post<{ member: ApplicationRow; mocked: boolean; postIds: string[]; hasCardImage: boolean }>(
+        `/api/admin/applications/${id}/welcome-post/publish`,
+        {},
+      ),
+    );
   }
 
   bankTransfers(): Promise<BankTransferPayment[]> {
@@ -186,6 +195,28 @@ export class AdminApiService {
 
   deleteNews(id: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`/api/admin/news/${id}`));
+  }
+
+  services(status: ServiceApprovalStatus | null = null): Promise<MemberServiceItem[]> {
+    let params = new HttpParams();
+    if (status) params = params.set('status', status);
+    return firstValueFrom(this.http.get<MemberServiceItem[]>('/api/admin/services', { params }));
+  }
+
+  approveService(id: string, version?: number): Promise<MemberServiceItem> {
+    return firstValueFrom(
+      this.http.post<MemberServiceItem>(
+        `/api/admin/services/${id}/approve`,
+        version != null ? { version } : {},
+      ),
+    );
+  }
+
+  rejectService(id: string, reason?: string, version?: number): Promise<MemberServiceItem> {
+    const body: { reason?: string; version?: number } = {};
+    if (reason) body.reason = reason;
+    if (version != null) body.version = version;
+    return firstValueFrom(this.http.post<MemberServiceItem>(`/api/admin/services/${id}/reject`, body));
   }
 }
 

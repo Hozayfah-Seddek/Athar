@@ -171,7 +171,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
               } @else {
                 <span aria-hidden="true" class="font-mono">01</span>
               }
-              <span>البيانات الشخصية</span>
+              <span>فئة العضوية</span>
             </button>
           </li>
           <li
@@ -192,7 +192,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
             } @else {
               <span aria-hidden="true" class="font-mono">02</span>
             }
-            <span>فئة العضوية</span>
+            <span>البيانات الشخصية</span>
           </li>
           <li
             class="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 transition"
@@ -210,24 +210,22 @@ export function isValidSaudiNationalId(raw: string): boolean {
         </ol>
       </nav>
 
-      <!-- Step 1: Personal & Organization Info -->
+      <!-- Step 1: Account Type & Membership Tier Selection -->
       @if (step() === 1) {
         <p class="mt-5 text-sm text-[var(--cxa-slate)]">
           لديك عضوية بالفعل؟
           <a routerLink="/login" class="font-bold text-[var(--cxa-indigo)] underline underline-offset-4 hover:text-[var(--cxa-ink)]">سجّل الدخول</a>
         </p>
         <form
-          #step1Form
-          (submit)="continueToTierStep($event, step1Form)"
-          novalidate
-          class="registration-fields mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          (submit)="continueToPersonalStep($event)"
+          class="mt-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
         >
           <div class="border-b border-slate-100 pb-3">
             <h2 #step1Heading tabindex="-1" class="text-lg font-bold text-slate-900">
-              1. البيانات الشخصية للمتقدم
+              1. اختيار نوع التسجيل وفئة العضوية
             </h2>
             <p class="mt-0.5 text-xs text-slate-500">
-              الحقول المميزة بعلامة <span aria-hidden="true">*</span> مطلوبة لإصدار العضوية.
+              اختر نوع الحساب والفئة المناسبة أولاً، ثم أكمل بياناتك في الخطوة التالية.
             </p>
           </div>
 
@@ -277,6 +275,130 @@ export function isValidSaudiNationalId(raw: string): boolean {
               </label>
             </div>
           </fieldset>
+
+          <fieldset [disabled]="submitting()" class="space-y-3">
+            <legend class="mb-2 text-base font-bold text-slate-900">فئة العضوية السنوية</legend>
+            @if (filteredTiers().length === 0) {
+              <div role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                لا توجد فئات عضوية متاحة للتسجيل حالياً. يرجى المحاولة لاحقاً.
+              </div>
+            }
+            @for (tier of filteredTiers(); track tier.code) {
+              <label
+                class="block cursor-pointer rounded-xl border p-4 transition"
+                [class.border-emerald-700]="selectedTier() === tier.code"
+                [class.bg-emerald-50]="selectedTier() === tier.code"
+                [class.ring-1]="selectedTier() === tier.code"
+                [class.ring-emerald-700]="selectedTier() === tier.code"
+                [class.border-slate-200]="selectedTier() !== tier.code"
+                [class.hover:border-slate-300]="selectedTier() !== tier.code"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <span class="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="tierCode"
+                      [value]="tier.code"
+                      [checked]="selectedTier() === tier.code"
+                      [disabled]="submitting()"
+                      (change)="selectTier(tier.code)"
+                      class="accent-emerald-700"
+                    />
+                    <span class="font-bold text-slate-900">{{ tier.nameAr }}</span>
+                    <span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                      {{ tier.nameEn }}
+                    </span>
+                    @if (tier.code === 'AMBASSADOR') {
+                      <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                        الأكثر شيوعاً
+                      </span>
+                    }
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-800 tabular-nums">
+                    @if (tier.annualFeeHalalas === 0) {
+                      <span>مجاناً</span>
+                    } @else {
+                      <span dir="ltr">{{ tier.annualFeeHalalas / 100 }}</span>
+                      <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
+                      <span>/ سنوياً</span>
+                    }
+                  </span>
+                </div>
+
+                @if (tierBenefits()[tier.code]?.length) {
+                  <ul class="mt-2.5 space-y-1 ps-7 text-xs text-slate-600">
+                    @for (benefit of tierBenefits()[tier.code]; track benefit) {
+                      <li class="flex items-start gap-1.5">
+                        <span aria-hidden="true" class="text-emerald-700">✓</span>
+                        <span>{{ benefit }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </label>
+            }
+          </fieldset>
+
+          <button
+            type="submit"
+            [disabled]="!selectedTierObj()"
+            class="w-full rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+          >
+            التالي: البيانات الشخصية
+          </button>
+        </form>
+      }
+
+      <!-- Step 2: Personal & Organization Info -->
+      @if (step() === 2) {
+        <form
+          #step1Form
+          (submit)="submitPersonalStep($event, step1Form)"
+          novalidate
+          class="registration-fields mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        >
+          <div class="border-b border-slate-100 pb-3">
+            <h2 #step2Heading tabindex="-1" class="text-lg font-bold text-slate-900">
+              2. البيانات الشخصية للمتقدم
+            </h2>
+            <p class="mt-0.5 text-xs text-slate-500">
+              الحقول المميزة بعلامة <span aria-hidden="true">*</span> مطلوبة لتقديم طلب العضوية.
+            </p>
+          </div>
+
+          @if (selectedTierObj(); as tier) {
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs">
+              <div class="flex flex-wrap items-center gap-2 text-emerald-950">
+                <span class="font-semibold">{{ accountType() === 'COMPANY' ? 'منشأة / جهة' : 'عضوية فردية' }}</span>
+                <span aria-hidden="true" class="text-emerald-300">•</span>
+                <strong class="font-bold">{{ tier.nameAr }}</strong>
+                <span aria-hidden="true" class="text-emerald-300">•</span>
+                <span class="font-bold tabular-nums">
+                  @if (tier.annualFeeHalalas === 0) {
+                    مجاناً
+                  } @else {
+                    {{ (tier.proratedFeeHalalas ?? tier.annualFeeHalalas) / 100 }} ر.س
+                  }
+                </span>
+              </div>
+              <button
+                type="button"
+                [disabled]="submitting()"
+                (click)="goToStep(1)"
+                class="font-bold text-emerald-800 hover:underline disabled:opacity-50"
+              >
+                تغيير الفئة
+              </button>
+            </div>
+          }
+
+          @if (errorMsg()) {
+            <div role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
+              {{ errorMsg() }}
+            </div>
+          }
+
+          <fieldset [disabled]="submitting()" class="space-y-5">
 
           <!-- Arabic First & Last Name -->
           <div class="grid gap-5 sm:grid-cols-2">
@@ -857,104 +979,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
             </div>
           </fieldset>
 
-          <button
-            type="submit"
-            class="w-full rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-800"
-          >
-            التالي: مراجعة واختيار الفئة
-          </button>
-          <p class="text-center text-sm text-[var(--cxa-slate)]">
-            لديك عضوية بالفعل؟
-            <a routerLink="/login" class="font-bold text-[var(--cxa-indigo)] underline underline-offset-4 hover:text-[var(--cxa-ink)]">سجّل الدخول</a>
-          </p>
-        </form>
-      }
-
-      <!-- Step 2: Tier Selection Cards & Review Summary -->
-      @if (step() === 2) {
-        <form
-          (submit)="submitRegistration($event)"
-          class="mt-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-        >
-          <div class="border-b border-slate-100 pb-3">
-            <h2 #step2Heading tabindex="-1" class="text-lg font-bold text-slate-900">
-              2. مراجعة البيانات واختيار فئة العضوية
-            </h2>
-            <p class="mt-0.5 text-xs text-slate-500">
-              اختر الفئة المناسبة وراجع ملخص طلبك قبل التأكيد أو الدفع.
-            </p>
-          </div>
-
-          @if (errorMsg()) {
-            <div role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
-              {{ errorMsg() }}
-            </div>
-          }
-
-          <fieldset [disabled]="submitting()" class="space-y-3">
-            <legend class="mb-2 text-base font-bold text-slate-900">فئة العضوية السنوية</legend>
-            @if (filteredTiers().length === 0) {
-              <div role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                لا توجد فئات عضوية متاحة للتسجيل حالياً. يرجى المحاولة لاحقاً.
-              </div>
-            }
-            @for (tier of filteredTiers(); track tier.code) {
-              <label
-                class="block cursor-pointer rounded-xl border p-4 transition"
-                [class.border-emerald-700]="selectedTier() === tier.code"
-                [class.bg-emerald-50]="selectedTier() === tier.code"
-                [class.ring-1]="selectedTier() === tier.code"
-                [class.ring-emerald-700]="selectedTier() === tier.code"
-                [class.border-slate-200]="selectedTier() !== tier.code"
-                [class.hover:border-slate-300]="selectedTier() !== tier.code"
-              >
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                  <span class="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="tierCode"
-                      [value]="tier.code"
-                      [checked]="selectedTier() === tier.code"
-                      [disabled]="submitting()"
-                      (change)="selectTier(tier.code)"
-                      class="accent-emerald-700"
-                    />
-                    <span class="font-bold text-slate-900">{{ tier.nameAr }}</span>
-                    <span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                      {{ tier.nameEn }}
-                    </span>
-                    @if (tier.code === 'AMBASSADOR') {
-                      <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                        الأكثر شيوعاً
-                      </span>
-                    }
-                  </span>
-                  <span class="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-800 tabular-nums">
-                    @if (tier.annualFeeHalalas === 0) {
-                      <span>مجاناً</span>
-                    } @else {
-                      <span dir="ltr">{{ tier.annualFeeHalalas / 100 }}</span>
-                      <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" />
-                      <span>/ سنوياً</span>
-                    }
-                  </span>
-                </div>
-
-                @if (tierBenefits()[tier.code]?.length) {
-                  <ul class="mt-2.5 space-y-1 ps-7 text-xs text-slate-600">
-                    @for (benefit of tierBenefits()[tier.code]; track benefit) {
-                      <li class="flex items-start gap-1.5">
-                        <span aria-hidden="true" class="text-emerald-700">✓</span>
-                        <span>{{ benefit }}</span>
-                      </li>
-                    }
-                  </ul>
-                }
-              </label>
-            }
-          </fieldset>
-
-          <!-- Ambassador required LinkedIn & photo fields (Q6) -->
+          <!-- Ambassador required LinkedIn & photo fields -->
           @if (selectedTier() === 'AMBASSADOR') {
             <fieldset class="space-y-4 rounded-xl border border-[#3D3D96]/25 bg-[#3D3D96]/5 p-4">
               <legend class="px-1 text-sm font-bold text-[#3D3D96]">متطلبات عضوية السفير (ترحيب القنوات)</legend>
@@ -1002,74 +1027,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
             </fieldset>
           }
 
-          <!-- Applicant & Order Review Summary -->
-          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-              <h3 class="text-sm font-bold text-slate-900">ملخص الطلب</h3>
-              <button
-                type="button"
-                [disabled]="submitting()"
-                (click)="goToStep(1)"
-                class="text-xs font-semibold text-emerald-700 hover:underline disabled:opacity-50"
-              >
-                تعديل البيانات
-              </button>
-            </div>
-            <dl class="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-              <div>
-                <dt class="text-slate-500">المتقدم</dt>
-                <dd class="font-semibold text-slate-900">{{ fullNameArDisplay() }}</dd>
-              </div>
-              <div>
-                <dt class="text-slate-500">نوع العضوية</dt>
-                <dd class="font-semibold text-slate-900">
-                  @if (accountType() === 'COMPANY') {
-                    شركة: {{ companyName() }} ({{ unifiedNumber() }})
-                  } @else {
-                    فردية
-                  }
-                </dd>
-              </div>
-              <div>
-                <dt class="text-slate-500">البريد الإلكتروني</dt>
-                <dd class="font-mono text-slate-900" dir="ltr">{{ email() }}</dd>
-              </div>
-              <div>
-                <dt class="text-slate-500">رقم الجوال</dt>
-                <dd class="font-mono text-slate-900" dir="ltr">{{ phone() }}</dd>
-              </div>
-              <div class="sm:col-span-2">
-                <dt class="text-slate-500">الرسوم المستحقة</dt>
-                <dd class="mt-1">
-                  @if (selectedTierObj(); as tier) {
-                    @if (tier.annualFeeHalalas === 0) {
-                      <span class="text-base font-extrabold text-[var(--cxa-ink)]">مجاناً</span>
-                    } @else {
-                      <div class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
-                        @if (tier.proratedFeeHalalas && tier.proratedFeeHalalas < tier.annualFeeHalalas) {
-                          <p class="flex items-center justify-between px-3 py-2 text-slate-600">
-                            <span>الرسوم السنوية لفئة {{ tier.nameAr }}</span>
-                            <span class="inline-flex items-center gap-1 tabular-nums"><span dir="ltr">{{ tier.annualFeeHalalas / 100 }}</span> <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" /></span>
-                          </p>
-                          <p class="flex items-center justify-between px-3 py-2 text-slate-600">
-                            <span>تخفيض نسبي حتى نهاية السنة المالية</span>
-                            <span class="inline-flex items-center gap-1 tabular-nums text-[var(--cxa-success-text)]"><span dir="ltr">−{{ (tier.annualFeeHalalas - tier.proratedFeeHalalas) / 100 }}</span> <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-3.5 w-auto" /></span>
-                          </p>
-                        }
-                        <p class="flex items-center justify-between px-3 py-2.5">
-                          <span class="font-bold text-[var(--cxa-ink)]">الإجمالي المستحق</span>
-                          <span class="inline-flex items-center gap-1.5 text-lg font-extrabold tabular-nums text-[var(--cxa-ink)]"><span dir="ltr">{{ (tier.proratedFeeHalalas ?? tier.annualFeeHalalas) / 100 }}</span> <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="inline-block h-4 w-auto" /></span>
-                        </p>
-                      </div>
-                      <p class="mt-1.5 text-xs text-slate-500">{{ accountType() === 'COMPANY' ? 'تُدفع إلكترونياً أو بالتحويل البنكي بعد المراجعة.' : 'تتفعّل العضوية فوراً بعد السداد الإلكتروني.' }}</p>
-                    }
-                  } @else {
-                    <span class="font-bold text-slate-500">غير محددة</span>
-                  }
-                </dd>
-              </div>
-            </dl>
-          </div>
+          </fieldset>
 
           <div class="flex flex-col-reverse gap-3 pt-1 sm:flex-row">
             <button
@@ -1085,72 +1043,74 @@ export function isValidSaudiNationalId(raw: string): boolean {
               [disabled]="submitting() || photoSelectionPending() || !selectedTierObj()"
               class="flex-1 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
             >
-              @if (submitting()) {
-                جاري إرسال الطلب...
-              } @else if (accountType() === 'COMPANY') {
-                إرسال طلب المنشأة للمراجعة
-              } @else {
-                تأكيد التسجيل والسداد الفوري
-              }
+              {{ submitting() ? 'جاري إرسال الطلب...' : 'تأكيد وإرسال الطلب للمراجعة' }}
             </button>
           </div>
         </form>
       }
 
-      <!-- Step 3: Confirmation / Tap Checkout Redirect -->
+      <!-- Step 3: Confirmation / Review in Progress -->
       @if (step() === 3 && result(); as res) {
-        <div class="mt-6 space-y-5 rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
+        <div class="mt-6">
           @if (res.status === 'PENDING_REVIEW') {
-            <div class="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-lg font-bold text-indigo-700"
-              >
-                ✓
+            <div class="mx-auto w-full max-w-xl rounded-3xl border border-[#e5e7eb] bg-white p-8 text-center shadow-sm sm:p-10">
+              <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#3D3D96]/10 text-[#3D3D96]" aria-hidden="true">
+                <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+              </div>
+              <span class="mt-5 inline-flex rounded-full bg-indigo-50 px-3.5 py-1 text-xs font-bold text-[#3D3D96]">
+                قيد المراجعة والموافقة
               </span>
-              <div>
-                <h2 #step3Heading tabindex="-1" class="text-xl font-bold text-slate-900">
-                  تم استلام طلبك وهو قيد المراجعة
-                </h2>
-                <p class="text-xs text-slate-600">
-                  تم استلام طلبك وهو الآن قيد المراجعة من فريق الجمعية. بعد القبول، سجّل دخولك لإتمام سداد الرسوم.
+              <h2 #step3Heading tabindex="-1" class="mt-4 text-2xl font-extrabold text-[#23224E] sm:text-3xl">
+                طلبك قيد المراجعة حالياً
+              </h2>
+              <p class="mt-3 text-sm leading-relaxed text-[#666666]">
+                @if (confirmedTier()?.annualFeeHalalas === 0) {
+                  تم استلام طلب انضمامك بنجاح. يقوم فريق جمعية تجربة العميل السعودية حالياً بمراجعة الطلب، وعند الموافقة سيتم تفعيل عضويتك مباشرةً دون الحاجة للسداد.
+                } @else {
+                  تم استلام طلب انضمامك بنجاح. يقوم فريق جمعية تجربة العميل السعودية حالياً بمراجعة الطلب قبل الانتقال لمرحلة السداد؛ وبعد الموافقة يمكنك تسجيل الدخول لإتمام الدفع والتفعيل الفوري للعضوية.
+                }
+              </p>
+
+              <div class="mt-6 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa] px-4 py-3 text-xs text-[#414651]">
+                <span class="font-bold text-[#23224E]">{{ fullNameArDisplay() }}</span>
+                <span class="text-slate-300" aria-hidden="true">•</span>
+                <span>فئة {{ confirmedTier()?.nameAr }}</span>
+                <span class="text-slate-300" aria-hidden="true">•</span>
+                <span class="font-mono font-bold text-[#23224E]" dir="ltr">{{ res.membershipNumber }}</span>
+              </div>
+
+              <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <a
+                  routerLink="/login"
+                  [queryParams]="{ returnUrl: '/member' }"
+                  class="rounded-xl bg-[#1E7A4D] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#23224E]"
+                >
+                  تسجيل الدخول لمتابعة الطلب
+                </a>
+                <a
+                  routerLink="/tiers"
+                  class="rounded-xl border border-[#e5e7eb] bg-white px-5 py-3 text-sm font-bold text-[#23224E] transition hover:bg-[#f8f9fa]"
+                >
+                  العودة لفئات العضوية
+                </a>
+              </div>
+
+              <div class="mt-7 border-t border-[#e5e7eb] pt-6 text-sm text-[#666666]">
+                <p class="font-semibold text-[#23224E]">هل لديك استفسار؟</p>
+                <p class="mt-1">
+                  تواصل معنا عبر البريد الإلكتروني:
+                  <a href="mailto:pr@cxa.sa" dir="ltr" class="font-bold text-[#3D3D96] underline-offset-4 hover:underline">
+                    pr&#64;cxa.sa
+                  </a>
                 </p>
               </div>
             </div>
 
-            <dl class="grid gap-3 rounded-xl bg-indigo-50 p-4 text-sm sm:grid-cols-2">
-              <div>
-                <dt class="text-slate-500">رقم العضوية</dt>
-                <dd class="mt-0.5 font-mono text-base font-bold text-slate-900" dir="ltr">
-                  {{ res.membershipNumber }}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-slate-500">الفئة والحالة</dt>
-                <dd class="mt-0.5 font-bold text-indigo-900">
-                  {{ confirmedTier()?.nameAr }} — {{ statusLabel() }}
-                </dd>
-              </div>
-            </dl>
-
-            <div class="flex flex-wrap gap-3">
-              <a
-                routerLink="/login"
-                [queryParams]="{ returnUrl: '/member' }"
-                class="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800"
-              >
-                تسجيل الدخول لمتابعة الطلب
-              </a>
-              <a
-                routerLink="/tiers"
-                class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-              >
-                العودة لفئات العضوية
-              </a>
-            </div>
-
             <athar-ces-pulse
-              class="block pt-2"
+              class="mt-6 block"
               touchpoint="ONBOARDING"
               mode="public"
               prompt="ما مدى سهولة تقديم طلب العضوية؟"
@@ -1503,13 +1463,8 @@ export class RegistrationWizardComponent implements OnInit {
       return;
     }
     const rand = Math.floor(1000 + Math.random() * 9000);
-    const isCompany = preset === 'COMPANY_SUPPORTER';
-    const tierCode =
-      preset === 'COMPANY_SUPPORTER'
-        ? 'GOLD_ORG'
-        : preset === 'INDIVIDUAL_AFFILIATE'
-          ? 'AFFILIATE'
-          : 'AMBASSADOR';
+    const isCompany = preset === 'COMPANY_STARTUP_ORG';
+    const tierCode = isCompany ? 'STARTUP_ORG' : 'AMBASSADOR';
 
     this.errorMsg.set(null);
     this.result.set(null);
@@ -1679,7 +1634,16 @@ export class RegistrationWizardComponent implements OnInit {
     }
   }
 
-  protected continueToTierStep(event: Event, formEl: HTMLFormElement): void {
+  protected continueToPersonalStep(event: Event): void {
+    event.preventDefault();
+    if (!this.selectedTierObj()) {
+      this.errorMsg.set('يرجى اختيار فئة عضوية للمتابعة.');
+      return;
+    }
+    this.goToStep(2);
+  }
+
+  protected async submitPersonalStep(event: Event, formEl: HTMLFormElement): Promise<void> {
     event.preventDefault();
     this.errorMsg.set(null);
     this.step1Submitted.set(true);
@@ -1707,7 +1671,7 @@ export class RegistrationWizardComponent implements OnInit {
       return;
     }
 
-    this.goToStep(2);
+    await this.submitRegistration(event);
   }
 
   protected goToStep(next: 1 | 2 | 3): void {
@@ -1830,7 +1794,7 @@ export class RegistrationWizardComponent implements OnInit {
       this.submittedTier.set(tierSnapshot);
       this.result.set(res);
       this.step.set(3);
-      this.toast.success('تم تقديم الطلب', 'تم استلام طلب العضوية بنجاح.');
+      this.toast.success('تم تقديم الطلب بنجاح', 'طلبك الآن قيد المراجعة من فريق الجمعية.');
       const safeUrl = this.resolveSafeCheckoutUrl(res.checkoutUrl);
       if (safeUrl) {
         this.redirectToCheckout(safeUrl);

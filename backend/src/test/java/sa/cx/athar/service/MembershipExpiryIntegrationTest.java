@@ -357,10 +357,8 @@ class MembershipExpiryIntegrationTest {
     }
 
     @Test
-    void onboard_individualPaidTier_startsPaymentDirectly_andCompanyWaitsForApproval() {
+    void onboard_individualPaidTier_waitsForStaffApprovalBeforePayment() {
         when(passwordEncoder.encode("StrongPass2026!")).thenReturn("{bcrypt}hashed");
-        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull()))
-                .thenReturn(new PaymentCheckoutDTO("ref-ind-1", "INITIATED", "https://checkout.tap.company/pay/ind"));
 
         OnboardingDTO req = new OnboardingDTO(
                 "سارة", "العتيبي", "Sara", "Al-Otaibi",
@@ -369,11 +367,22 @@ class MembershipExpiryIntegrationTest {
                 Member.AccountType.INDIVIDUAL, null, "GOLD");
 
         OnboardingDTO.Result res = membershipService.onboard(req);
-        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
-        assertThat(res.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/ind");
+        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
+        assertThat(res.checkoutUrl()).isNull();
 
         Member persisted = members.findByEmailIgnoreCase("review-flow@athar.cx.sa").orElseThrow();
-        assertThat(persisted.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
+        assertThat(persisted.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+        assertThat(members.search(Member.Role.MEMBER, java.util.EnumSet.of(Member.Status.PENDING_REVIEW),
+                "%", org.springframework.data.domain.PageRequest.of(0, 20)).getContent())
+                .anyMatch(m -> m.getId().equals(persisted.getId()));
+
+        Member approved = membershipService.approve(persisted.getId());
+        assertThat(approved.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
+
+        when(paymentService.start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull()))
+                .thenReturn(new PaymentCheckoutDTO("ref-ind-after-approve", "INITIATED", "https://checkout.tap.company/pay/ind"));
+        PaymentCheckoutDTO checkout = membershipService.startRenewal(persisted.getId());
+        assertThat(checkout.checkoutUrl()).isEqualTo("https://checkout.tap.company/pay/ind");
     }
 
     @Test

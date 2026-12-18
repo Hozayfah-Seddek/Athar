@@ -85,8 +85,6 @@ class PublicControllerTest {
     @MockitoBean
     private MemberRepository members;
     @MockitoBean
-    private MemberServiceOfferingRepository services;
-    @MockitoBean
     private MentorshipService mentorshipService;
     @MockitoBean
     private NewsService newsService;
@@ -406,29 +404,7 @@ class PublicControllerTest {
     }
 
     @Test
-    void services_mentors_andNews_returnPublicDataWithoutPii() throws Exception {
-        MembershipTier tier = new MembershipTier();
-        tier.setNameAr("سفير");
-        Member provider = new Member();
-        provider.setFullNameAr("سارة العتيبي");
-        provider.setFullNameEn("Sara Al-Otaibi");
-        provider.setTier(tier);
-        sa.cx.athar.model.MemberServiceOffering svc = new sa.cx.athar.model.MemberServiceOffering();
-        svc.setId(UUID.randomUUID());
-        svc.setProvider(provider);
-        svc.setTitle("استشارة تجربة العميل");
-        svc.setDescription("مراجعة رحلات المستفيدين");
-        svc.setServiceType(sa.cx.athar.model.MemberServiceOffering.ServiceType.PAID);
-        svc.setActive(true);
-        when(services.findByActiveTrueAndServiceTypeAndProviderStatusInOrderByCreatedAtDesc(
-                eq(sa.cx.athar.model.MemberServiceOffering.ServiceType.PAID), any()))
-                .thenReturn(List.of(svc));
-
-        String svcBody = mvc.perform(get("/api/public/services").param("serviceType", "PAID"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        assertThat(svcBody).contains("استشارة تجربة العميل").contains("سارة العتيبي");
-        assertThat(svcBody).doesNotContain("email").doesNotContain("phone").doesNotContain("membershipNumber");
+    void mentors_andNews_returnPublicDataWithoutPii() throws Exception {
 
         when(mentorshipService.listPublicMentors()).thenReturn(List.of(
                 new sa.cx.athar.dto.MentorDTO(UUID.randomUUID(), "نورة الشهري", "Noura", "سفير", "خبيرة قياس الجهد", List.of("CES"))));

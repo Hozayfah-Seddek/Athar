@@ -197,34 +197,12 @@ public class MembershipService {
         String ref = UUID.randomUUID().toString();
         m.setPaymentReference(ref);
 
-        // Q6: Companies go through association review first; Individuals proceed straight to payment/instant activation.
-        if (accountType == Member.AccountType.COMPANY) {
-            m.setStatus(Member.Status.PENDING_REVIEW);
-            Member saved = members.save(m);
-            recordReferralIfValid(saved, req.referralCode());
-            evictKpisAfterCommit();
-            return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), ref, null);
-        }
-
-        m.setStatus(Member.Status.PENDING_PAYMENT);
-        if (tier.getAnnualFeeHalalas() == 0) {
-            Instant now = Instant.now();
-            m.activate(now);
-            scheduleAmbassadorWelcomePost(m);
-            Member saved = members.save(m);
-            recordReferralIfValid(saved, req.referralCode());
-            bus.publish(new MemberJoinedEvent(saved.getId(), tier.getCode(), now));
-            evictKpisAfterCommit();
-            return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), ref, null);
-        }
-
+        // All new registrations go through staff review first; payment follows approval with instant activation on capture.
+        m.setStatus(Member.Status.PENDING_REVIEW);
         Member saved = members.save(m);
         recordReferralIfValid(saved, req.referralCode());
-        int proratedHalalas = calculateProratedFeeHalalas(tier.getAnnualFeeHalalas(), LocalDate.now(RIYADH));
-        PaymentCheckoutDTO checkout = payments.start(saved, Payment.Purpose.JOIN, proratedHalalas, null);
-        m.setPaymentReference(checkout.reference());
         evictKpisAfterCommit();
-        return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), checkout.reference(), checkout.checkoutUrl());
+        return new OnboardingDTO.Result(m.getMembershipNumber(), m.getStatus().name(), ref, null);
     }
 
     private void recordReferralIfValid(Member referred, String rawCode) {

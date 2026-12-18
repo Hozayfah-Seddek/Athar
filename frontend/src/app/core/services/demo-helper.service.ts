@@ -14,8 +14,7 @@ export type DemoPersona =
 
 export type RegistrationPreset =
   | 'INDIVIDUAL_AMBASSADOR'
-  | 'INDIVIDUAL_AFFILIATE'
-  | 'COMPANY_SUPPORTER';
+  | 'COMPANY_STARTUP_ORG';
 
 export interface CheckInLinkResponse {
   activityId: string;

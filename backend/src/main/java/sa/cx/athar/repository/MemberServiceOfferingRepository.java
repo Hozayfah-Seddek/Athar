@@ -12,21 +12,30 @@ import java.util.UUID;
 
 public interface MemberServiceOfferingRepository extends JpaRepository<MemberServiceOffering, UUID> {
 
-    @EntityGraph(attributePaths = {"provider", "provider.tier"})
-    List<MemberServiceOffering> findByActiveTrueAndProviderStatusInOrderByCreatedAtDesc(
+    @EntityGraph(attributePaths = {"provider", "provider.tier", "provider.organization"})
+    List<MemberServiceOffering> findByActiveTrueAndApprovalStatusAndProviderStatusInOrderByCreatedAtDesc(
+            MemberServiceOffering.ApprovalStatus approvalStatus,
             Collection<Member.Status> statuses);
 
-    @EntityGraph(attributePaths = {"provider", "provider.tier"})
-    List<MemberServiceOffering> findByActiveTrueAndServiceTypeAndProviderStatusInOrderByCreatedAtDesc(
+    @EntityGraph(attributePaths = {"provider", "provider.tier", "provider.organization"})
+    List<MemberServiceOffering> findByActiveTrueAndApprovalStatusAndServiceTypeAndProviderStatusInOrderByCreatedAtDesc(
+            MemberServiceOffering.ApprovalStatus approvalStatus,
             MemberServiceOffering.ServiceType serviceType,
             Collection<Member.Status> statuses);
 
-    @EntityGraph(attributePaths = {"provider", "provider.tier"})
+    @EntityGraph(attributePaths = {"provider", "provider.tier", "provider.organization"})
+    List<MemberServiceOffering> findAllByOrderByCreatedAtDesc();
+
+    @EntityGraph(attributePaths = {"provider", "provider.tier", "provider.organization"})
+    List<MemberServiceOffering> findByApprovalStatusOrderByCreatedAtDesc(
+            MemberServiceOffering.ApprovalStatus approvalStatus);
+
+    @EntityGraph(attributePaths = {"provider", "provider.tier", "provider.organization"})
     List<MemberServiceOffering> findByProviderIdOrderByCreatedAtDesc(UUID providerId);
 
-    @EntityGraph(attributePaths = {"provider", "provider.tier"})
+    @EntityGraph(attributePaths = {"provider", "provider.tier", "provider.organization"})
     Optional<MemberServiceOffering> findByIdAndProviderId(UUID id, UUID providerId);
 
-    @EntityGraph(attributePaths = {"provider", "provider.tier"})
+    @EntityGraph(attributePaths = {"provider", "provider.tier", "provider.organization"})
     Optional<MemberServiceOffering> findWithProviderById(UUID id);
 }

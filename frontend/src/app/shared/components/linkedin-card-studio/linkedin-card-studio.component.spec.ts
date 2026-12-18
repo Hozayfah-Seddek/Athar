@@ -214,7 +214,26 @@ describe('LinkedinCardStudioComponent', () => {
     expect(honorificSelect.value).toBe('الاستاذ');
 
     const inputs = Array.from(host.querySelectorAll('form input'));
-    expect(inputs.map((el) => el.getAttribute('name'))).toEqual(['fullNameAr', 'photo']);
+    expect(inputs.map((el) => el.getAttribute('name'))).toEqual(['fullNameAr', 'noPhoto', 'photo']);
+  });
+
+  it('hides photo uploader and avatar placeholder when no-photo checkbox is checked', async () => {
+    const fixture = TestBed.createComponent(LinkedinCardStudioComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('svg circle')).not.toBeNull();
+    expect(host.querySelector('#card-photo')).not.toBeNull();
+
+    const checkbox = host.querySelector('#card-no-photo') as HTMLInputElement;
+    checkbox.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host.querySelector('#card-photo')).toBeNull();
+    expect(host.querySelector('svg ellipse')).toBeNull();
   });
 
   it('accepts MemberDashboard-compatible inputs including custom tierCode and female default honorific', async () => {
