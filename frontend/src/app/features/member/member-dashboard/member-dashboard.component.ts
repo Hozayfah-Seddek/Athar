@@ -447,7 +447,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                 <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM7 9h4M7 13h6M15 9h2" /></svg></span>
                 <div class="min-w-0">
                   <dt class="text-xs text-slate-500">رقم العضوية</dt>
-                  <dd class="mt-0.5 whitespace-nowrap font-mono text-base font-bold text-slate-900" dir="ltr">{{ d.membershipNumber }}</dd>
+                  <dd class="mt-0.5 text-base font-bold tracking-wide whitespace-nowrap text-slate-900 tabular-nums"><bdi dir="ltr">{{ d.membershipNumber }}</bdi></dd>
                 </div>
               </div>
               <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
