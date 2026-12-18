@@ -423,9 +423,9 @@ function resolveImpactLevel(points: number): ImpactLevel {
             </div>
           }
         }
-        <div class="mt-8 grid gap-6 md:grid-cols-3">
+        <div class="mt-8 grid gap-6 md:grid-cols-[minmax(0,1fr)_16rem] xl:grid-cols-[minmax(0,1fr)_17rem]">
           <article
-            class="ui-reveal relative overflow-hidden rounded-2xl border border-white/15 p-6 text-white shadow-sm md:col-span-2"
+            class="ui-reveal relative min-w-0 overflow-hidden rounded-2xl border border-white/15 p-6 text-white shadow-sm"
             [class]="cardBgClass()"
           >
             <div
@@ -451,21 +451,21 @@ function resolveImpactLevel(points: number): ImpactLevel {
               </div>
 
               <dl class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <div class="ui-reveal flex items-center gap-3 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
+                <div class="ui-reveal flex min-w-0 items-center gap-3 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
                   <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM7 9h4M7 13h6M15 9h2" /></svg></span>
                   <div class="min-w-0">
                     <dt class="text-xs text-white/70">رقم العضوية</dt>
-                    <dd class="mt-0.5 text-base font-bold tracking-wide whitespace-nowrap text-white tabular-nums"><bdi dir="ltr">{{ d.membershipNumber }}</bdi></dd>
+                    <dd class="mt-0.5 text-sm font-bold whitespace-nowrap text-white tabular-nums xl:text-[0.95rem]"><bdi dir="ltr">{{ d.membershipNumber }}</bdi></dd>
                   </div>
                 </div>
-                <div class="ui-reveal flex items-center gap-3 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
+                <div class="ui-reveal flex min-w-0 items-center gap-3 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
                   <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg></span>
                   <div class="min-w-0">
                     <dt class="text-xs text-white/70">نقاط الأثر</dt>
                     <dd class="mt-0.5 text-2xl font-extrabold tabular-nums text-emerald-300"><span [atharCountUp]="d.points"></span></dd>
                   </div>
                 </div>
-                <div class="ui-reveal flex items-center gap-3 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
+                <div class="ui-reveal flex min-w-0 items-center gap-3 rounded-xl border border-white/15 bg-black/25 p-4 backdrop-blur-xs">
                   <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
                   <div class="min-w-0">
                     <dt class="text-xs text-white/70">تاريخ الانتهاء (بتوقيت الرياض)</dt>

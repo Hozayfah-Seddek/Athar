@@ -1,0 +1,234 @@
+@if (boarding.isOpen()) {
+  @if (boarding.view() === 'hub') {
+    <div class="boarding-backdrop" (click)="boarding.close()">
+      <section
+        #hubCard
+        class="boarding-hub"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="boarding-hub-title"
+        tabindex="-1"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="boarding-header">
+          <div class="boarding-header-main">
+            <span class="boarding-badge" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+              </svg>
+            </span>
+            <div>
+              <h2 id="boarding-hub-title" class="boarding-title">
+                {{ auth.isStaff() ? 'دليل الاستخدام — فريق العمليات' : 'مرحباً بك في منصة أثر' }}
+              </h2>
+              <p class="boarding-subtitle">
+                اختر الصفحة أو السيناريو الذي تريد شرحه في جولة سريعة ومباشرة.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="boarding-icon-btn"
+            (click)="boarding.close()"
+            aria-label="إغلاق دليل الاستخدام"
+            title="إغلاق"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </header>
+
+        <div class="boarding-progress-bar">
+          <div class="boarding-progress-meta">
+            <span>تقدّمك في الجولات: <strong>{{ boarding.completedCount() }}</strong> من {{ boarding.totalCount() }}</span>
+            <span class="boarding-progress-pct">{{ boarding.progressPercent() }}%</span>
+          </div>
+          <div class="boarding-track" role="progressbar" [attr.aria-valuenow]="boarding.progressPercent()" aria-valuemin="0" aria-valuemax="100" aria-label="نسبة إنجاز الجولات">
+            <span class="boarding-fill" [style.width.%]="boarding.progressPercent()"></span>
+          </div>
+        </div>
+
+        @if (boarding.allCompleted()) {
+          <div class="boarding-complete-banner" role="status">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span>أحسنت! أكملت جميع جولات التعريف. يمكنك إعادة أي جولة وقتما تشاء.</span>
+          </div>
+        }
+
+        <div class="boarding-grid">
+          @for (scenario of boarding.scenarios(); track scenario.id) {
+            @let done = boarding.isCompleted(scenario.id);
+            @let celebrating = boarding.justCompletedId() === scenario.id;
+            <button
+              type="button"
+              class="boarding-scenario"
+              [class.is-done]="done"
+              [class.is-celebrating]="celebrating"
+              (click)="boarding.startScenario(scenario.id)"
+            >
+              <span class="boarding-check" [class.is-checked]="done" aria-hidden="true">
+                @if (done) {
+                  <svg class="boarding-check-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <path class="boarding-check-path" d="M5 13l4 4L19 7" />
+                  </svg>
+                }
+              </span>
+
+              <span class="boarding-scenario-body">
+                <span class="boarding-scenario-top">
+                  <svg class="boarding-scenario-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path [attr.d]="scenario.icon" />
+                  </svg>
+                  <span class="boarding-scenario-title">{{ scenario.title }}</span>
+                </span>
+                <span class="boarding-scenario-desc">{{ scenario.description }}</span>
+                <span class="boarding-scenario-meta">
+                  {{ formatStepCount(scenario.steps.length) }}
+                  @if (done) {
+                    <span class="boarding-done-tag">مكتملة</span>
+                  }
+                </span>
+              </span>
+            </button>
+          }
+        </div>
+
+        <footer class="boarding-footer">
+          <div class="boarding-footer-start">
+            <button type="button" class="boarding-btn-ghost" (click)="boarding.close()">
+              تخطي الآن
+            </button>
+            @if (boarding.completedCount() > 0) {
+              <button type="button" class="boarding-btn-link" (click)="boarding.resetProgress()">
+                إعادة ضبط التقدم
+              </button>
+            }
+          </div>
+          <button type="button" class="boarding-btn-primary" (click)="boarding.startNextIncomplete()">
+            {{ boarding.allCompleted() ? 'إعادة الجولة الأولى' : 'ابدأ الجولة التالية' }}
+          </button>
+        </footer>
+      </section>
+    </div>
+  } @else if (boarding.activeScenario(); as scenario) {
+    @if (boarding.activeStep(); as step) {
+      @if (spotlight(); as rect) {
+        <div
+          class="boarding-spotlight"
+          aria-hidden="true"
+          [style.top.px]="rect.top"
+          [style.left.px]="rect.left"
+          [style.width.px]="rect.width"
+          [style.height.px]="rect.height"
+        ></div>
+      } @else {
+        <div class="boarding-tour-scrim" aria-hidden="true"></div>
+      }
+
+      <section
+        #tourCard
+        class="boarding-tour-card"
+        [class.is-docked]="!cardPosition()"
+        [style.top.px]="cardPosition()?.top ?? null"
+        [style.left.px]="cardPosition()?.left ?? null"
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby="boarding-step-title"
+        tabindex="-1"
+      >
+        <header class="boarding-tour-header">
+          <div class="boarding-tour-meta">
+            <span class="boarding-tour-scenario">{{ scenario.title }}</span>
+            <span class="boarding-tour-counter">
+              خطوة {{ boarding.stepIndex() + 1 }} من {{ scenario.steps.length }}
+            </span>
+          </div>
+          <div class="boarding-tour-header-actions">
+            <button
+              type="button"
+              class="boarding-icon-btn"
+              (click)="boarding.backToHub()"
+              aria-label="العودة لقائمة الجولات"
+              title="قائمة الجولات"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="boarding-icon-btn"
+              (click)="boarding.close()"
+              aria-label="إغلاق الجولة"
+              title="إغلاق"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="boarding-steps-dots" aria-hidden="true">
+          @for (_ of scenario.steps; track $index) {
+            <span
+              class="boarding-step-seg"
+              [class.is-active]="$index === boarding.stepIndex()"
+              [class.is-passed]="$index < boarding.stepIndex()"
+            ></span>
+          }
+        </div>
+
+        <div class="boarding-tour-body">
+          <h3 id="boarding-step-title" class="boarding-step-title">{{ step.title }}</h3>
+          <p class="boarding-step-text">{{ step.body }}</p>
+          @if (step.tip) {
+            <p class="boarding-step-tip">
+              <strong aria-hidden="true">ملاحظة:</strong> {{ step.tip }}
+            </p>
+          }
+        </div>
+
+        <footer class="boarding-tour-footer">
+          <button type="button" class="boarding-btn-link" (click)="boarding.skipScenario()">
+            تخطي
+          </button>
+          <div class="boarding-tour-nav">
+            <button
+              type="button"
+              class="boarding-btn-ghost boarding-btn-sm"
+              [disabled]="boarding.stepIndex() === 0"
+              (click)="boarding.prevStep()"
+            >
+              السابق
+            </button>
+            <button
+              type="button"
+              class="boarding-btn-sm"
+              [class.boarding-btn-primary]="!boarding.isLastStep()"
+              [class.boarding-btn-success]="boarding.isLastStep()"
+              (click)="boarding.nextStep()"
+            >
+              @if (boarding.isLastStep()) {
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 13l4 4L19 7" />
+                </svg>
+                <span>إنهاء وإكمال</span>
+              } @else {
+                <span>التالي</span>
+              }
+            </button>
+          </div>
+        </footer>
+      </section>
+    }
+  }
+}

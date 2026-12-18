@@ -650,3 +650,334 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+/* Boarding Assistant */
+.boarding-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--cxa-scrim);
+  backdrop-filter: blur(4px);
+  animation: b-fade 180ms ease-out both;
+}
+
+.boarding-hub {
+  display: flex;
+  flex-direction: column;
+  width: min(44rem, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid rgb(35 34 78 / 0.14);
+  background: var(--cxa-surface-overlay);
+  color: var(--cxa-ink-text);
+  box-shadow: var(--cxa-e4);
+  animation: b-pop 260ms var(--cxa-ease) both;
+}
+
+.boarding-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: linear-gradient(135deg, var(--cxa-ink) 0%, #2d2c6b 100%);
+  color: #fff;
+}
+
+.boarding-header-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+
+.boarding-badge {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(255 255 255 / 0.2);
+}
+
+.boarding-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.boarding-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.78);
+}
+
+.boarding-icon-btn {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.9);
+  cursor: pointer;
+}
+.boarding-icon-btn:hover { background: rgb(255 255 255 / 0.2); color: #fff; }
+.boarding-icon-btn:focus-visible { outline: 2px solid var(--cxa-lavender); outline-offset: 2px; }
+
+.boarding-progress-bar {
+  padding: 0.9rem 1.5rem 0.75rem;
+  background: var(--cxa-surface);
+  border-bottom: 1px solid var(--cxa-line);
+}
+
+.boarding-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--cxa-slate);
+  margin-bottom: 0.45rem;
+}
+.boarding-progress-meta strong { color: var(--cxa-ink); font-weight: 800; }
+.boarding-progress-pct { font-weight: 700; color: var(--cxa-indigo); font-variant-numeric: tabular-nums; }
+
+.boarding-track {
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: var(--cxa-line);
+  overflow: hidden;
+}
+
+.boarding-fill {
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--cxa-indigo), var(--cxa-success));
+  transition: width 360ms var(--cxa-ease);
+}
+
+.boarding-complete-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 1rem 1.5rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--cxa-success-soft);
+  border: 1px solid color-mix(in srgb, var(--cxa-success) 30%, transparent);
+  color: var(--cxa-success-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.boarding-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem;
+  overflow-y: auto;
+}
+
+.boarding-scenario {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--cxa-line);
+  background: var(--cxa-surface-overlay);
+  color: var(--cxa-ink);
+  text-align: start;
+  cursor: pointer;
+}
+.boarding-scenario:hover {
+  border-color: var(--cxa-indigo);
+  background: var(--cxa-mist);
+  transform: translateY(-1px);
+  box-shadow: var(--cxa-e2);
+}
+.boarding-scenario.is-done {
+  border-color: color-mix(in srgb, var(--cxa-success) 35%, var(--cxa-line));
+  background: color-mix(in srgb, var(--cxa-success-soft) 48%, #fff);
+}
+.boarding-scenario.is-done:hover { border-color: var(--cxa-success); }
+.boarding-scenario.is-celebrating { animation: b-glow 1s ease-out both; }
+
+.boarding-check {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin-top: 0.1rem;
+  border-radius: 0.42rem;
+  border: 2px solid var(--cxa-line-strong);
+  background: #fff;
+  color: #fff;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+.boarding-check.is-checked { border-color: var(--cxa-success); background: var(--cxa-success); }
+.is-celebrating .boarding-check { animation: b-chk-pop 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.is-celebrating .boarding-check::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 0.65rem;
+  border: 2px solid var(--cxa-success);
+  pointer-events: none;
+  animation: b-ring 750ms ease-out both;
+}
+
+.boarding-check-path { stroke-dasharray: 24; stroke-dashoffset: 0; }
+.is-celebrating .boarding-check-path { stroke-dashoffset: 24; animation: b-draw 380ms 120ms ease-out forwards; }
+
+.boarding-scenario-body { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; flex: 1; }
+.boarding-scenario-top { display: flex; align-items: center; gap: 0.45rem; }
+.boarding-scenario-icon { flex-shrink: 0; color: var(--cxa-indigo); }
+.is-done .boarding-scenario-icon { color: var(--cxa-success); }
+.boarding-scenario-title { font-size: 0.92rem; font-weight: 700; line-height: 1.35; }
+.boarding-scenario-desc { font-size: 0.78rem; line-height: 1.5; color: var(--cxa-slate); }
+.boarding-scenario-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--cxa-slate);
+}
+.boarding-done-tag {
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background: var(--cxa-success-soft);
+  color: var(--cxa-success-text);
+  font-weight: 700;
+}
+
+.boarding-footer,
+.boarding-tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid var(--cxa-line);
+  background: var(--cxa-surface-base);
+}
+.boarding-footer { flex-wrap: wrap; gap: 0.75rem; padding: 1rem 1.5rem; }
+.boarding-tour-footer { padding: 0.75rem 1rem; }
+.boarding-footer-start,
+.boarding-tour-nav,
+.boarding-tour-header-actions { display: flex; align-items: center; gap: 0.45rem; }
+
+.boarding-spotlight {
+  position: fixed;
+  z-index: 59;
+  border-radius: 0.9rem;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--cxa-indigo), 0 0 0 9999px rgb(20 20 43 / 0.52);
+  pointer-events: none;
+  transition: top 240ms var(--cxa-ease), left 240ms var(--cxa-ease), width 240ms var(--cxa-ease), height 240ms var(--cxa-ease);
+}
+.boarding-tour-scrim { position: fixed; inset: 0; z-index: 59; background: rgb(20 20 43 / 0.36); pointer-events: none; }
+
+.boarding-tour-card {
+  position: fixed;
+  z-index: 60;
+  width: min(23.5rem, calc(100vw - 2rem));
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid rgb(35 34 78 / 0.16);
+  background: var(--cxa-surface-overlay);
+  color: var(--cxa-ink-text);
+  box-shadow: var(--cxa-e4);
+  animation: b-pop 220ms var(--cxa-ease) both;
+}
+.boarding-tour-card.is-docked { bottom: 1.5rem; left: 50%; translate: -50% 0; }
+
+.boarding-tour-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: var(--cxa-ink);
+  color: #fff;
+}
+.boarding-tour-meta { display: flex; flex-direction: column; min-width: 0; }
+.boarding-tour-scenario { font-size: 0.8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boarding-tour-counter { font-size: 0.7rem; color: var(--cxa-lavender); font-variant-numeric: tabular-nums; }
+
+.boarding-steps-dots { display: flex; gap: 0.3rem; padding: 0.55rem 1rem 0; }
+.boarding-step-seg { flex: 1; height: 0.25rem; border-radius: 9999px; background: var(--cxa-line); transition: background-color 200ms ease; }
+.boarding-step-seg.is-passed { background: var(--cxa-success); }
+.boarding-step-seg.is-active { background: var(--cxa-indigo); }
+
+.boarding-tour-body { padding: 0.9rem 1rem 1rem; }
+.boarding-step-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--cxa-ink); line-height: 1.35; }
+.boarding-step-text { margin: 0.45rem 0 0; font-size: 0.87rem; line-height: 1.65; color: var(--cxa-slate); }
+.boarding-step-tip {
+  margin: 0.7rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--cxa-mist);
+  border-inline-start: 3px solid var(--cxa-indigo);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--cxa-ink);
+}
+
+.boarding-btn-primary,
+.boarding-btn-success,
+.boarding-btn-ghost,
+.boarding-btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: 0.625rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.55rem 1rem;
+  cursor: pointer;
+}
+.boarding-btn-sm { font-size: 0.8rem; padding: 0.45rem 0.85rem; }
+.boarding-btn-primary { border: 1px solid transparent; background: var(--cxa-indigo); color: #fff; }
+.boarding-btn-primary:hover { background: var(--cxa-indigo-hover); }
+.boarding-btn-success { border: 1px solid transparent; background: var(--cxa-success); color: #fff; }
+.boarding-btn-success:hover { filter: brightness(0.94); }
+.boarding-btn-ghost { border: 1px solid var(--cxa-line-strong); background: #fff; color: var(--cxa-ink); }
+.boarding-btn-ghost:hover:not(:disabled) { background: var(--cxa-surface); }
+.boarding-btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
+.boarding-btn-link { border: 0; background: transparent; color: var(--cxa-slate); padding-inline: 0.5rem; font-weight: 600; }
+.boarding-btn-link:hover { color: var(--cxa-ink); text-decoration: underline; }
+
+@keyframes b-fade { from { opacity: 0; } }
+@keyframes b-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+@keyframes b-chk-pop { 0% { transform: scale(0.75); } 50% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes b-draw { to { stroke-dashoffset: 0; } }
+@keyframes b-ring { 0% { opacity: 0.7; transform: scale(0.9); } 100% { opacity: 0; transform: scale(1.9); } }
+@keyframes b-glow { 0% { box-shadow: 0 0 0 0 rgb(30 122 77 / 0.35); } 60% { box-shadow: 0 0 0 8px rgb(30 122 77 / 0); } }
+
+@media (max-width: 640px) {
+  .boarding-grid { grid-template-columns: 1fr; padding: 1rem; }
+  .boarding-header, .boarding-progress-bar, .boarding-footer { padding-inline: 1rem; }
+  .boarding-tour-card, .boarding-tour-card.is-docked { left: 1rem !important; right: 1rem; top: auto !important; bottom: 1rem; width: auto; translate: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boarding-backdrop, .boarding-hub, .boarding-tour-card,
+  .boarding-scenario.is-celebrating, .boarding-scenario.is-celebrating .boarding-check, .boarding-scenario.is-celebrating .boarding-check::after, .boarding-scenario.is-celebrating .boarding-check-path { animation: none; }
+  .is-celebrating .boarding-check-path { stroke-dashoffset: 0; }
+  .boarding-spotlight, .boarding-fill { transition: none; }
+}

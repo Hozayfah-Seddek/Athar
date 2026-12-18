@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { BoardingAssistantService } from '../../../core/services/boarding-assistant.service';
 import { ToastService } from '../../../core/services/toast.service';
 
 interface NavLink {
@@ -63,6 +64,23 @@ const GUEST_LINKS: NavLink[] = [
         <div class="flex items-center gap-3">
           @if (auth.isLoggedIn()) {
             <span class="hidden text-xs text-white/75 lg:inline" dir="ltr">{{ auth.me().username }}</span>
+            <button
+              type="button"
+              (click)="boarding.toggle()"
+              [attr.aria-expanded]="boarding.isOpen()"
+              aria-label="فتح دليل الاستخدام السريع"
+              title="دليل الاستخدام السريع"
+              class="relative inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20 sm:px-3"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+              </svg>
+              <span class="hidden sm:inline">دليل الاستخدام</span>
+              @if (boarding.hasIncomplete()) {
+                <span class="h-2 w-2 rounded-full bg-[#34d399]" aria-hidden="true"></span>
+              }
+            </button>
             <button
               type="button"
               (click)="onLogout()"
@@ -129,6 +147,7 @@ const GUEST_LINKS: NavLink[] = [
 })
 export class NavbarComponent {
   protected readonly auth = inject(AuthService);
+  protected readonly boarding = inject(BoardingAssistantService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 

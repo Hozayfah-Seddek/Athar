@@ -41,7 +41,7 @@ export class ToastComponent {
 
     if (wasInsideRemoved && el) {
       queueMicrotask(() => {
-        const nextBtn = el.querySelector<HTMLButtonElement>('.toast-close');
+        const nextBtn = el.querySelector<HTMLButtonElement>('.toast-close-subtle');
         nextBtn?.focus();
       });
     }

@@ -117,7 +117,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
               <label class="flex items-center gap-2 text-xs font-bold text-[#23224E]">
                 <span>التصنيف:</span>
                 <select
-                  [ngModel]="filterCategory()"
+                  [ngModel]="filterCategory() ?? ''"
                   (ngModelChange)="filterCategory.set($event || null)"
                   class="!min-h-9 rounded-lg border border-[#dfe3ee] bg-white px-2.5 text-xs font-semibold"
                 >

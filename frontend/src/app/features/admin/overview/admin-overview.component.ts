@@ -85,7 +85,7 @@ function buildDonutSegments(items: { label: string; count: number; color: string
           </article>
 
           <article class="ui-card ui-reveal rounded-2xl border border-[#e5e7eb] bg-white p-5">
-            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></span><h3 class="text-sm font-semibold text-[#666666]">الإيراد السنوي للعضويات النشطة</h3></div>
+            <div class="flex items-center gap-3"><span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><img src="/cxa/Currency-Symbol.svg" alt="" class="h-5 w-auto brightness-0 invert" /></span><h3 class="text-sm font-semibold text-[#666666]">الإيراد السنوي للعضويات النشطة</h3></div>
             <p class="mt-3 flex items-center gap-1.5 text-3xl font-extrabold text-[#23224E] tabular-nums">
               <span dir="ltr">{{ sar(k.annualRevenueHalalas) }}</span>
               <img src="/cxa/Currency-Symbol.svg" alt="ريال سعودي" class="h-5 w-auto" />

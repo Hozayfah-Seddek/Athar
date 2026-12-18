@@ -16,6 +16,7 @@ interface CheckInResult {
 }
 
 type State =
+  | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'ok'; result: CheckInResult }
   | { kind: 'error'; message: string };
@@ -33,6 +34,23 @@ type State =
     <div class="cxa-page-shell flex items-center justify-center px-4 py-12">
       <main dir="rtl" class="w-full max-w-md rounded-3xl border border-[#e5e7eb] bg-white p-8 text-center shadow-lg">
         @switch (state().kind) {
+          @case ('idle') {
+            <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#3D3D96]/10 text-[#3D3D96]" aria-hidden="true">
+              <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6M20 20v-1" />
+              </svg>
+            </div>
+            <h1 class="mt-5 text-2xl font-extrabold text-[#23224E]">تسجيل حضور الفعاليات</h1>
+            <p class="mt-2 text-sm leading-relaxed text-[#666666]">
+              عند حضورك لأي فعالية، وجّه كاميرا جوالك نحو رمز QR المعروض على الشاشة ليُفتح هذا الرابط تلقائياً وتُحتسب نقاط الأثر في رصيدك.
+            </p>
+            <p class="mt-4 rounded-2xl border border-[#3D3D96]/15 bg-[#EDEDF7]/70 px-4 py-3 text-xs leading-relaxed text-[#23224E]">
+              يتجدد رمز الحضور كل 30 ثانية ويُفتح التسجيل قبل بداية الفعالية بساعتين.
+            </p>
+          }
           @case ('loading') {
             <div class="mx-auto h-16 w-16 animate-spin rounded-full border-4 border-[#3D3D96]/20 border-t-[#3D3D96]" aria-hidden="true"></div>
             <p class="mt-4 font-semibold text-slate-700" aria-live="polite">جارٍ تسجيل حضورك…</p>
@@ -95,6 +113,10 @@ export class MemberCheckInComponent implements OnInit {
     const params = this.route.snapshot.queryParamMap;
     const activityId = params.get('a')?.trim() ?? '';
     const token = params.get('t') ?? '';
+    if (!activityId && !token) {
+      this.state.set({ kind: 'idle' });
+      return;
+    }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activityId) || !token) {
       const message = 'الرابط غير مكتمل. امسح رمز الفعالية المعروض على الشاشة مرة أخرى.';
       this.state.set({ kind: 'error', message });
