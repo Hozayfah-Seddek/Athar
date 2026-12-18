@@ -64,6 +64,7 @@ export class AdminShellComponent {
     { path: '/admin/activities', label: 'الفعاليات والحضور', exact: false, icon: 'M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M9 14l2 2 4-4' },
     { path: '/admin/tickets', label: 'تذاكر الدعم', exact: false, icon: 'M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4V6M10 6v12' },
     { path: '/admin/news', label: 'الأخبار والإعلانات', exact: false, icon: 'M4 5h16v14H4V5M8 9h8M8 13h8M8 17h5' },
+    { path: '/admin/services', label: 'خدمات المنشآت', exact: false, icon: 'M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' },
     { path: '/admin/bylaws', label: 'فهرس اللوائح', exact: false, icon: 'M6 4h9l3 3v13H6V4M14 4v4h4M9 12h6M9 16h6' },
   ];
 }

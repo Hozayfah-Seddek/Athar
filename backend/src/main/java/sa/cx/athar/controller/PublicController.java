@@ -2,26 +2,26 @@ package sa.cx.athar.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import sa.cx.athar.dto.CESScoreDTO;
 import sa.cx.athar.dto.CxDomainDTO;
 import sa.cx.athar.dto.DirectoryEntryDTO;
-import sa.cx.athar.dto.MemberServiceDTO;
 import sa.cx.athar.dto.MentorDTO;
 import sa.cx.athar.dto.NewsArticleDTO;
 import sa.cx.athar.dto.OnboardingDTO;
 import sa.cx.athar.dto.OrgDirectoryEntryDTO;
 import sa.cx.athar.dto.TierDTO;
 import sa.cx.athar.model.Member;
-import sa.cx.athar.model.MemberServiceOffering;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.Payment;
 import sa.cx.athar.repository.CxDomainRepository;
 import sa.cx.athar.repository.MemberProfileRepository;
-import sa.cx.athar.repository.MemberServiceOfferingRepository;
+import sa.cx.athar.repository.MemberRepository;
 import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.OrganizationRepository;
 import sa.cx.athar.service.CesService;
@@ -49,9 +49,9 @@ public class PublicController {
     private final MembershipService membership;
     private final CesService ces;
     private final PaymentWebhookService webhooks;
-    private final MemberServiceOfferingRepository services;
     private final MentorshipService mentorshipService;
     private final NewsService newsService;
+    private final ObjectProvider<MemberRepository> membersProvider;
 
     @GetMapping("/tiers")
     public List<TierDTO> tiers() {
@@ -80,18 +80,6 @@ public class PublicController {
                 EnumSet.of(Member.Status.ACTIVE, Member.Status.GRACE_PERIOD));
     }
 
-    @GetMapping("/services")
-    @Transactional(readOnly = true)
-    public List<MemberServiceDTO> services(
-            @RequestParam(required = false) MemberServiceOffering.ServiceType serviceType) {
-        var activeStatuses = EnumSet.of(Member.Status.ACTIVE, Member.Status.GRACE_PERIOD);
-        List<MemberServiceOffering> items = serviceType == null
-                ? services.findByActiveTrueAndProviderStatusInOrderByCreatedAtDesc(activeStatuses)
-                : services.findByActiveTrueAndServiceTypeAndProviderStatusInOrderByCreatedAtDesc(
-                        serviceType, activeStatuses);
-        return items.stream().map(MemberServiceDTO::of).toList();
-    }
-
     @GetMapping("/mentors")
     public List<MentorDTO> mentors() {
         return mentorshipService.listPublicMentors();
@@ -105,6 +93,22 @@ public class PublicController {
     @GetMapping("/news/{slug}")
     public NewsArticleDTO newsBySlug(@PathVariable String slug) {
         return newsService.getPublishedBySlug(slug);
+    }
+
+    /** Public, unguessable-token endpoint so Buffer (and social previews) can fetch the saved welcome card PNG. */
+    @GetMapping(value = "/welcome-cards/{token}.png", produces = MediaType.IMAGE_PNG_VALUE)
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public ResponseEntity<byte[]> welcomeCardImage(@PathVariable java.util.UUID token) {
+        MemberRepository repo = membersProvider.getIfAvailable();
+        if (repo == null) return ResponseEntity.notFound().build();
+        return repo.findByWelcomeCardToken(token)
+                .map(Member::getWelcomeCardPng)
+                .filter(bytes -> bytes != null && bytes.length > 0)
+                .map(bytes -> ResponseEntity.ok()
+                        .contentType(MediaType.IMAGE_PNG)
+                        .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePublic())
+                        .body(bytes))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PostMapping("/onboarding")

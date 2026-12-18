@@ -2,6 +2,7 @@ package sa.cx.athar.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import sa.cx.athar.service.PaymentGatewayException;
@@ -30,6 +31,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(SecurityException.class)
     ProblemDetail unauthorized(SecurityException e) {
         return ProblemDetail.forStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail forbidden(AccessDeniedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
     }
 
     @ExceptionHandler(PaymentGatewayException.class)

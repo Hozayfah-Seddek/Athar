@@ -178,7 +178,67 @@ public class MemberController {
                 .map(PartnerOfferDTO::of).toList();
     }
 
+    private static final int MAX_WELCOME_CARD_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_WELCOME_CARD_DIM = 4096;
+    private static final byte[] PNG_MAGIC = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+
+    /** Saves the browser-rendered welcome card PNG on confirmation so Buffer can fetch it via an unguessable URL. */
+    @PostMapping(value = "/welcome-card", consumes = org.springframework.http.MediaType.IMAGE_PNG_VALUE)
+    @Transactional
+    public java.util.Map<String, String> saveWelcomeCard(Authentication auth, @RequestBody byte[] png) {
+        validatePngImage(png);
+        Member m = current(auth);
+        UUID token = UUID.randomUUID();
+        m.setWelcomeCardToken(token);
+        m.setWelcomeCardPng(png);
+        members.save(m);
+        return java.util.Map.of("imageUrl", "/api/public/welcome-cards/" + token + ".png");
+    }
+
+    private static void validatePngImage(byte[] png) {
+        if (png == null || png.length < PNG_MAGIC.length || png.length > MAX_WELCOME_CARD_BYTES) {
+            throw new IllegalArgumentException("Welcome card PNG must be between 8 bytes and 2 MB");
+        }
+        for (int i = 0; i < PNG_MAGIC.length; i++) {
+            if (png[i] != PNG_MAGIC[i]) {
+                throw new IllegalArgumentException("Invalid PNG image");
+            }
+        }
+        javax.imageio.ImageIO.setUseCache(false);
+        try (javax.imageio.stream.ImageInputStream iis =
+                     javax.imageio.ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(png))) {
+            var readers = javax.imageio.ImageIO.getImageReadersByFormatName("png");
+            if (iis == null || !readers.hasNext()) {
+                throw new IllegalArgumentException("Invalid PNG image");
+            }
+            javax.imageio.ImageReader reader = readers.next();
+            try {
+                reader.setInput(iis, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width <= 0 || height <= 0 || width > MAX_WELCOME_CARD_DIM || height > MAX_WELCOME_CARD_DIM) {
+                    throw new IllegalArgumentException("PNG dimensions out of allowed range");
+                }
+                if (reader.read(0) == null) {
+                    throw new IllegalArgumentException("Malformed or truncated PNG image");
+                }
+            } finally {
+                reader.dispose();
+            }
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Malformed or truncated PNG image", e);
+        }
+    }
+
     // ---------------------------------------------------------------- Member Services Marketplace
+
+    @GetMapping("/services/catalog")
+    public List<MemberServiceDTO> servicesCatalog(
+            @RequestParam(required = false) sa.cx.athar.model.MemberServiceOffering.ServiceType serviceType) {
+        return marketplace.listApprovedCatalog(serviceType);
+    }
 
     @GetMapping("/services")
     public List<MemberServiceDTO> myServices(Authentication auth) {

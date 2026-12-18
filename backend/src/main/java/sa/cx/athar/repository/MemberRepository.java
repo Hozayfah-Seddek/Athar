@@ -22,6 +22,8 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
     @EntityGraph(attributePaths = {"tier", "badges"})
     Optional<Member> findByEmailIgnoreCase(String email);
 
+    Optional<Member> findByWelcomeCardToken(UUID token);
+
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByNationalId(String nationalId);

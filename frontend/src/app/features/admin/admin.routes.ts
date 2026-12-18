@@ -54,6 +54,11 @@ export const ADMIN_ROUTES: Routes = [
         title: 'الأخبار والإعلانات | أثر',
         loadComponent: () => import('./news/admin-news.component').then((m) => m.AdminNewsComponent),
       },
+      {
+        path: 'services',
+        title: 'مراجعة خدمات المنشآت | أثر',
+        loadComponent: () => import('./services/admin-services.component').then((m) => m.AdminServicesComponent),
+      },
     ],
   },
 ];

@@ -15,7 +15,7 @@ describe('ServicesMarketplaceComponent', () => {
     const httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
 
-    const initReq = httpMock.expectOne('/api/public/services');
+    const initReq = httpMock.expectOne('/api/member/services/catalog');
     initReq.flush([
       {
         id: '1',
@@ -49,7 +49,7 @@ describe('ServicesMarketplaceComponent', () => {
     volunteerBtn.click();
     fixture.detectChanges();
 
-    const filteredReq = httpMock.expectOne('/api/public/services?serviceType=VOLUNTEER');
+    const filteredReq = httpMock.expectOne('/api/member/services/catalog?serviceType=VOLUNTEER');
     filteredReq.flush([]);
     await fixture.whenStable();
     fixture.detectChanges();

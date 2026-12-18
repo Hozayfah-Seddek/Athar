@@ -100,6 +100,17 @@ public class IntentClassifier {
                     + "(?:(?!\\b(?:or|nor|and)\\b)(?!(?<![\\p{L}\\p{N}_])(?:أو|او|ولا)(?![\\p{L}\\p{N}_]))\\S+\\s+)+)?"
                     + "(?:\\b(?:or|nor)\\b|(?<![\\p{L}\\p{N}_])(?:أو|او|ولا)(?![\\p{L}\\p{N}_]))"
                     + "(?:\\s+" + BRIDGE_WORD + ")*)$");
+    private static final List<String> STAFF_SLASH_COMMANDS =
+            List.of("/tier", "/kpi", "/insights", "/transfers");
+    private static final List<String> STAFF_FAST_PATH_COMMANDS =
+            List.of("أنشئ فئة", "انشئ فئة", "مسودة فئة", "سوي فئة", "أضف فئة", "اضف فئة",
+                    "أنشئ عضوية", "انشئ عضوية", "سوي عضوية",
+                    "create tier", "draft tier", "create a tier", "make a tier", "new tier",
+                    "make a new membership", "make a membership", "create a new membership", "create membership",
+                    "ملخص المؤشرات", "مؤشرات الأداء", "رؤى الإدارة", "تقرير الأعضاء",
+                    "ملخص التحويلات البنكية", "تقرير التحويلات البنكية", "حالة التحويلات البنكية",
+                    "show pending bank transfers", "list pending bank transfers", "pending bank transfers",
+                    "executive summary");
     private static final List<String> STAFF_COMMANDS =
             List.of("أنشئ فئة", "انشئ فئة", "مسودة فئة", "سوي فئة", "أضف فئة", "اضف فئة",
                     "أنشئ عضوية", "انشئ عضوية", "سوي عضوية",
@@ -115,11 +126,21 @@ public class IntentClassifier {
                     "تذكرتي", "تذاكري", "حالة تذكرتي", "حالة تذاكري", "حالة تذكرة", "حالة التذكرة",
                     "متابعة تذكرة", "متابعة التذكرة", "my ticket", "my tickets", "ticket status");
     private static final List<String> FINANCE =
-            List.of("رسوم", "دفع", "فاتورة", "استرداد", "سداد", "سعر", "كم تكلفة", "تكلفة", "fee", "payment", "invoice", "refund");
+            List.of("رسوم", "دفع", "فاتورة", "استرداد", "سداد", "سعر", "كم تكلفة", "تكلفة",
+                    "تحويل", "التحويل", "تحويلات", "التحويلات",
+                    "fee", "payment", "invoice", "refund", "bank transfer", "bank transfers");
     private static final List<String> EVENTS =
             List.of("فعالية", "فعاليات", "ورشة", "تطوع", "حضور", "نشاط", "event", "workshop", "volunteer", "attend");
     private static final List<String> LEGAL =
             List.of("لائحة", "نظام أساسي", "مادة", "شكوى", "ميثاق", "قانون", "حقوق", "bylaw", "legal", "complaint", "policy");
+    private static final List<String> CATALOG_FAST_PATH =
+            List.of("فئات العضوية", "باقات العضوية", "رسوم العضوية", "أسعار العضوية", "اسعار العضوية",
+                    "الفعاليات القادمة", "الفعاليات الجاية", "فعاليات قادمة", "الأنشطة القادمة", "ورش العمل",
+                    "عروض الشركاء", "عروض الأعضاء", "العروض المتاحة", "كود خصم", "أكواد خصم",
+                    "membership tiers", "membership fees", "upcoming events", "upcoming workshops", "partner offers");
+    private static final List<String> CATALOG_POLICY_EXCLUSIONS =
+            List.of("استرداد", "استرجاع", "شروط", "لائحة", "نظام", "مادة", "تجميد", "إلغاء", "الغاء",
+                    "refund", "bylaw", "policy", "eligibility", "cancel");
 
     private final PrivacyFilter privacy;
     private final ChatClient chatClient;
@@ -166,6 +187,21 @@ public class IntentClassifier {
             return new IntentClassificationDTO(Intent.SUPPORT_TICKET, classifyDepartment(ticketDeptText.get()), redacted);
         }
 
+        // Fast-path: unambiguous local commands/member lookups/catalog queries avoid an LLM router call
+        if (containsAny(lower, PERSONAL_BANK_TRANSFER)) {
+            return new IntentClassificationDTO(Intent.MEMBER_VERIFICATION, classifyDepartment(lower), redacted);
+        }
+        if (isRecognizedSlashCommand(lower)
+                || (containsAny(lower, STAFF_FAST_PATH_COMMANDS) && !containsAny(lower, CATALOG_POLICY_EXCLUSIONS))) {
+            return new IntentClassificationDTO(Intent.STAFF_COMMAND, classifyDepartment(lower), redacted);
+        }
+        if (containsAny(lower, VERIFY)) {
+            return new IntentClassificationDTO(Intent.MEMBER_VERIFICATION, classifyDepartment(lower), redacted);
+        }
+        if (containsAny(lower, CATALOG_FAST_PATH) && !containsAny(lower, CATALOG_POLICY_EXCLUSIONS)) {
+            return new IntentClassificationDTO(Intent.INFORMATIONAL, classifyDepartment(lower), redacted);
+        }
+
         // If in mock mode or ChatClient not configured, use fast deterministic keyword fallback
         if (props == null || props.mockMode() || chatClient == null) {
             return classifyByKeywords(redacted);
@@ -177,6 +213,30 @@ public class IntentClassifier {
         } catch (Exception e) {
             log.warn("Semantic router fallback to keyword routing: {}", e.getMessage());
             return classifyByKeywords(redacted);
+        }
+    }
+
+    /**
+     * Zero-LLM classification path for confirmed ticket escalations: always redacts PII first,
+     * reuses a valid prior department hint, and otherwise falls back to deterministic keyword routing.
+     */
+    public IntentClassificationDTO classifyForEscalation(String rawText, String departmentHint) {
+        String redacted = privacy.redact(rawText).strip();
+        Department hint = parseDepartment(departmentHint);
+        if (hint != null) {
+            return new IntentClassificationDTO(Intent.INFORMATIONAL, hint, redacted);
+        }
+        return classifyByKeywords(redacted);
+    }
+
+    private static Department parseDepartment(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Department.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 
@@ -347,6 +407,12 @@ public class IntentClassifier {
             s = s.substring(0, s.length() - 3);
         }
         return s.strip();
+    }
+
+    private static boolean isRecognizedSlashCommand(String lower) {
+        if (!lower.startsWith("/")) return false;
+        return STAFF_SLASH_COMMANDS.stream().anyMatch(cmd ->
+                lower.equals(cmd) || lower.startsWith(cmd + " "));
     }
 
     private static boolean containsAny(String text, List<String> needles) {

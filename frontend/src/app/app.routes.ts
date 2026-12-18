@@ -19,7 +19,8 @@ export const routes: Routes = [
       import('./features/public/services/services-marketplace.component').then(
         (m) => m.ServicesMarketplaceComponent,
       ),
-    title: 'سوق خدمات الأعضاء | أثر',
+    canActivate: [personaGuard('active-member')],
+    title: 'خدمات المنشآت | أثر',
   },
   {
     path: 'news',
@@ -90,7 +91,7 @@ export const routes: Routes = [
         (m) => m.MemberServicesComponent,
       ),
     canActivate: [personaGuard('active-member')],
-    title: 'خدماتي المهنية | أثر',
+    title: 'إدارة خدمات المنشأة | أثر',
   },
   {
     path: 'mentorship',

@@ -28,7 +28,13 @@ services:
       PGUSER: athar
       PGPASSWORD: athar
       ATHAR_AI_ENABLED: ${ATHAR_AI_ENABLED:-true}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_CHAT_MODEL: ${GROQ_CHAT_MODEL:-openai/gpt-oss-20b}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-mock-key}
+      ATHAR_MOCK_BUFFER: ${ATHAR_MOCK_BUFFER:-true}
+      BUFFER_ACCESS_TOKEN: ${BUFFER_ACCESS_TOKEN:-}
+      BUFFER_CHANNEL_IDS: ${BUFFER_CHANNEL_IDS:-}
+      ATHAR_PUBLIC_BASE_URL: ${ATHAR_PUBLIC_BASE_URL:-http://localhost:8080}
 
 volumes:
   athar_pgdata:

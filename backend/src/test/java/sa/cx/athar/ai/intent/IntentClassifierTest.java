@@ -105,6 +105,33 @@ class IntentClassifierTest {
     }
 
     @Test
+    void fastPathsUnambiguousCommandsAndEscalationWithoutCallingLlm() {
+        ChatClient chatClient = mock(ChatClient.class, RETURNS_DEEP_STUBS);
+        ModelClientProperties props = mock(ModelClientProperties.class);
+        when(props.mockMode()).thenReturn(false);
+        IntentClassifier semantic = new IntentClassifier(new PrivacyFilter(), chatClient, props);
+
+        assertThat(semantic.classify("حالة تذاكري").intent()).isEqualTo(Intent.MEMBER_VERIFICATION);
+        assertThat(semantic.classify("ما هي فئات العضوية؟").intent()).isEqualTo(Intent.INFORMATIONAL);
+        assertThat(semantic.classify("أنشئ فئة جديدة").intent()).isEqualTo(Intent.STAFF_COMMAND);
+        assertThat(semantic.classify("show pending bank transfers").intent()).isEqualTo(Intent.STAFF_COMMAND);
+        assertThat(semantic.classify("show pending bank transfers").department()).isEqualTo(Department.FINANCE);
+        assertThat(semantic.classify("ما حالة التحويل البنكي الخاص بي؟").department()).isEqualTo(Department.FINANCE);
+        IntentClassificationDTO esc = semantic.classifyForEscalation("سؤال غير موجود 0551234567", "FINANCE");
+        assertThat(esc.department()).isEqualTo(Department.FINANCE);
+        assertThat(esc.redactedText()).doesNotContain("0551234567");
+        verifyNoInteractions(chatClient);
+
+        // Page paths and broad policy questions must NOT be fast-pathed as STAFF_COMMAND
+        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
+                .thenReturn("{\"intent\":\"INFORMATIONAL\",\"department\":\"MEMBERSHIP\"}");
+        clearInvocations(chatClient);
+        assertThat(semantic.classify("/member/tickets").intent()).isEqualTo(Intent.INFORMATIONAL);
+        assertThat(semantic.classify("what is your policy on bank transfers?").intent()).isEqualTo(Intent.INFORMATIONAL);
+        verify(chatClient, times(2)).prompt();
+    }
+
+    @Test
     void routesExplicitTicketRequestsAndNewMembershipCommands() {
         IntentClassificationDTO arTicket = classifier.classify("أريد فتح تذكرة استعلامية عن تكلفة العضوية في الفترة المقبلة");
         assertThat(arTicket.intent()).isEqualTo(Intent.SUPPORT_TICKET);

@@ -33,9 +33,9 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
       <div class="cxa-page-hero">
         <div class="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 sm:px-2">
           <div>
-            <h1 class="text-3xl font-extrabold text-white sm:text-4xl">الخدمات المهنية والتطوعية</h1>
+            <h1 class="text-3xl font-extrabold text-white sm:text-4xl">خدمات المنشآت</h1>
             <p class="mt-2 max-w-2xl text-sm text-white/75 sm:text-base">
-              استشارات وخدمات متخصصة يقدّمها أعضاء جمعية تجربة العميل السعودية بنظام العمل المدفوع أو التطوعي، مع طلب مباشر داخل المنصة دون كشف البيانات الشخصية.
+              استشارات وخدمات متخصصة معتمدة تقدّمها المنشآت الأعضاء في جمعية تجربة العميل السعودية بنظام العمل المدفوع أو التطوعي، مع طلب مباشر داخل المنصة دون كشف البيانات الشخصية.
             </p>
           </div>
           @if (auth.hasUnlockedPortal()) {
@@ -43,14 +43,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
               routerLink="/member/services"
               class="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-bold text-[#23224E] shadow-sm transition hover:bg-white/90"
             >
-              إدارة خدماتي والطلبات
-            </a>
-          } @else if (!auth.isLoggedIn()) {
-            <a
-              routerLink="/register"
-              class="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-bold text-[#23224E] shadow-sm transition hover:bg-white/90"
-            >
-              انضم لتقديم خدمتك
+              {{ auth.isOrganization() ? 'إدارة خدمات المنشأة والطلبات' : 'طلبات الخدمات الصادرة' }}
             </a>
           }
         </div>
@@ -189,7 +182,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
                   <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <span class="text-[#666666]">مقدّم الخدمة: </span>
-                      <strong class="font-bold text-[#23224E]">{{ item.providerNameAr }}</strong>
+                      <strong class="font-bold text-[#23224E]">{{ item.providerOrganizationName || item.providerNameAr }}</strong>
                       <span class="ms-1.5 rounded-full bg-[#3D3D96]/10 px-2 py-0.5 text-[11px] font-bold text-[#3D3D96]">
                         {{ item.providerTierNameAr }}
                       </span>
@@ -244,7 +237,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
         @if (selectedService(); as svc) {
           <div class="flex items-start justify-between gap-4">
             <div>
-              <p class="text-xs font-bold text-[#3D3D96]">طلب خدمة من {{ svc.providerNameAr }}</p>
+              <p class="text-xs font-bold text-[#3D3D96]">طلب خدمة من {{ svc.providerOrganizationName || svc.providerNameAr }}</p>
               <h2 id="service-request-dialog-title" class="mt-1 text-lg font-extrabold text-[#23224E]">
                 {{ svc.title }}
               </h2>
@@ -360,7 +353,7 @@ export class ServicesMarketplaceComponent implements OnInit {
     try {
       this.items.set(await firstValueFrom(this.api.getPublicServices(this.filterType())));
     } catch {
-      this.error.set('تعذر تحميل سوق خدمات الأعضاء.');
+      this.error.set('تعذر تحميل خدمات المنشآت.');
     } finally {
       this.loading.set(false);
     }

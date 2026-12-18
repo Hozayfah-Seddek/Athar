@@ -66,7 +66,7 @@ public class BylawDocumentLoader {
         try {
             for (Resource r : resources.getResources(props.rag().bylawsPath())) {
                 String filename = r.getFilename();
-                if (filename == null) continue;
+                if (filename == null || filename.equalsIgnoreCase("README.md")) continue;
                 String markdown = overrides.getOrDefault(filename, r.getContentAsString(StandardCharsets.UTF_8));
                 contents.put(filename, markdown);
                 List<Document> articles = parse(filename, markdown);

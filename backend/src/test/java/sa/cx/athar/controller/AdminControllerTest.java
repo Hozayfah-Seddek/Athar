@@ -25,6 +25,7 @@ import sa.cx.athar.repository.PaymentRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
 import sa.cx.athar.service.KpiService;
+import sa.cx.athar.service.MemberServiceMarketplaceService;
 import sa.cx.athar.service.MembershipService;
 import sa.cx.athar.service.NewsService;
 import sa.cx.athar.service.PaymentService;
@@ -93,6 +94,8 @@ class AdminControllerTest {
     private PaymentService paymentService;
     @MockitoBean
     private NewsService newsService;
+    @MockitoBean
+    private MemberServiceMarketplaceService marketplace;
 
     private static MembershipTier sampleTier() {
         MembershipTier tier = new MembershipTier();

@@ -92,17 +92,15 @@ class MembershipServiceTest {
     }
 
     @Test
-    void onboard_individualPaidTier_startsPaymentImmediately() {
+    void onboard_individualPaidTier_waitsForStaffReviewWithoutStartingPayment() {
         MembershipTier gold = Fixtures.tier("GOLD", 15000);
         when(tiers.findByCode("GOLD")).thenReturn(Optional.of(gold));
         when(members.existsByEmailIgnoreCase("Hoz@Example.com")).thenReturn(false);
         when(members.existsByNationalId("1012345678")).thenReturn(false);
-        when(payments.start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull()))
-                .thenReturn(new PaymentCheckoutDTO("pay-ref-1", "INITIATED", "https://checkout.tap/1"));
 
         OnboardingDTO.Result res = service.onboard(req("Hoz@Example.com", "GOLD"));
 
-        verify(payments).start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull());
+        verifyNoInteractions(payments);
         ArgumentCaptor<Member> saved = ArgumentCaptor.forClass(Member.class);
         verify(members).save(saved.capture());
         Member m = saved.getValue();
@@ -115,17 +113,17 @@ class MembershipServiceTest {
         assertThat(m.isAgreedTerms()).isTrue();
         assertThat(m.getPasswordHash()).isEqualTo("{bcrypt}hashed");
         assertThat(m.getMembershipNumber()).matches("^ATH-\\d{8}$");
-        assertThat(m.getPaymentReference()).isEqualTo("pay-ref-1");
-        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_PAYMENT);
+        assertThat(m.getPaymentReference()).isNotBlank();
+        assertThat(m.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
 
         assertThat(res.membershipNumber()).isEqualTo(m.getMembershipNumber());
-        assertThat(res.status()).isEqualTo("PENDING_PAYMENT");
-        assertThat(res.paymentReference()).isEqualTo("pay-ref-1");
-        assertThat(res.checkoutUrl()).isEqualTo("https://checkout.tap/1");
+        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
+        assertThat(res.paymentReference()).isEqualTo(m.getPaymentReference());
+        assertThat(res.checkoutUrl()).isNull();
     }
 
     @Test
-    void onboard_individualFreeTier_activatesImmediately() {
+    void onboard_individualFreeTier_waitsForStaffReviewUntilApproved() {
         MembershipTier free = Fixtures.tier("FREE", 0);
         when(tiers.findByCode("FREE")).thenReturn(Optional.of(free));
         when(members.existsByEmailIgnoreCase("free@example.com")).thenReturn(false);
@@ -136,14 +134,14 @@ class MembershipServiceTest {
         verifyNoInteractions(payments);
         ArgumentCaptor<Member> saved = ArgumentCaptor.forClass(Member.class);
         verify(members).save(saved.capture());
-        assertThat(saved.getValue().getStatus()).isEqualTo(Member.Status.ACTIVE);
-        assertThat(res.status()).isEqualTo("ACTIVE");
+        assertThat(saved.getValue().getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
         assertThat(res.checkoutUrl()).isNull();
-        verify(bus).publish(any(MemberJoinedEvent.class));
+        verifyNoInteractions(bus);
     }
 
     @Test
-    void onboard_ambassador_requiresLinkedinUrl_andSchedulesWelcomePost() {
+    void onboard_ambassador_requiresLinkedinUrl_andWaitsForReviewBeforeWelcomePost() {
         MembershipTier amb = Fixtures.tier("AMBASSADOR", 75000);
         when(tiers.findByCode("AMBASSADOR")).thenReturn(Optional.of(amb));
 
@@ -153,8 +151,6 @@ class MembershipServiceTest {
 
         when(members.existsByEmailIgnoreCase("amb@example.com")).thenReturn(false);
         when(members.existsByNationalId("1012345678")).thenReturn(false);
-        when(payments.start(any(Member.class), eq(Payment.Purpose.JOIN), anyInt(), isNull()))
-                .thenReturn(new PaymentCheckoutDTO("pay-amb", "CAPTURED", null));
 
         OnboardingDTO ambReq = new OnboardingDTO(
                 "سارة", "العتيبي", "Sara", "Al-Otaibi",
@@ -184,9 +180,16 @@ class MembershipServiceTest {
 
         ArgumentCaptor<Member> savedAll = ArgumentCaptor.forClass(Member.class);
         verify(members, org.mockito.Mockito.times(2)).save(savedAll.capture());
-        Member activated = savedAll.getAllValues().get(1);
-        assertThat(activated.getWelcomePostStatus()).isEqualTo(Member.WelcomePostStatus.SCHEDULED);
-        assertThat(activated.getWelcomePostScheduledFor()).isNotNull();
+        Member pendingFreeAmb = savedAll.getAllValues().get(1);
+        assertThat(pendingFreeAmb.getStatus()).isEqualTo(Member.Status.PENDING_REVIEW);
+        assertThat(pendingFreeAmb.getWelcomePostStatus()).isEqualTo(Member.WelcomePostStatus.NOT_APPLICABLE);
+        UUID freeAmbId = Fixtures.id(55);
+        pendingFreeAmb.setId(freeAmbId);
+        when(members.findByIdForUpdate(freeAmbId)).thenReturn(Optional.of(pendingFreeAmb));
+        Member approved = service.approve(freeAmbId);
+        assertThat(approved.getStatus()).isEqualTo(Member.Status.ACTIVE);
+        assertThat(approved.getWelcomePostStatus()).isEqualTo(Member.WelcomePostStatus.SCHEDULED);
+        assertThat(approved.getWelcomePostScheduledFor()).isNotNull();
     }
 
     @Test
@@ -674,11 +677,10 @@ class MembershipServiceTest {
                 Member.AccountType.INDIVIDUAL, null, "AFFILIATE", null, null, "ref-noura1");
 
         OnboardingDTO.Result res = service.onboard(validRefReq);
-        assertThat(res.status()).isEqualTo("ACTIVE");
+        assertThat(res.status()).isEqualTo("PENDING_REVIEW");
 
         ArgumentCaptor<Member> memberCaptor = ArgumentCaptor.forClass(Member.class);
         verify(members).save(memberCaptor.capture());
-        assertThat(memberCaptor.getValue().getReferralCode()).startsWith("REF-").hasSize(10);
 
         ArgumentCaptor<ReferralRedemption> refCaptor = ArgumentCaptor.forClass(ReferralRedemption.class);
         verify(referralRedemptions).save(refCaptor.capture());
@@ -697,8 +699,8 @@ class MembershipServiceTest {
                 "new3@example.com", "StrongPass123!", true, true, false,
                 Member.AccountType.INDIVIDUAL, null, "AFFILIATE", null, null, "REF-PEND99");
 
-        assertThat(service.onboard(unknownRefReq).status()).isEqualTo("ACTIVE");
-        assertThat(service.onboard(inactiveRefReq).status()).isEqualTo("ACTIVE");
+        assertThat(service.onboard(unknownRefReq).status()).isEqualTo("PENDING_REVIEW");
+        assertThat(service.onboard(inactiveRefReq).status()).isEqualTo("PENDING_REVIEW");
         verify(referralRedemptions, org.mockito.Mockito.times(1)).save(any());
     }
 }

@@ -14,6 +14,7 @@ import sa.cx.athar.dto.ApplicationRowDTO;
 import sa.cx.athar.dto.BankTransferPaymentDTO;
 import sa.cx.athar.dto.CxDomainDTO;
 import sa.cx.athar.dto.KpiSnapshotDTO;
+import sa.cx.athar.dto.MemberServiceDTO;
 import sa.cx.athar.dto.NewsArticleDTO;
 import sa.cx.athar.dto.NewsArticleInput;
 import sa.cx.athar.dto.TicketMessageDTO;
@@ -21,6 +22,7 @@ import sa.cx.athar.dto.TicketRowDTO;
 import sa.cx.athar.dto.TierDTO;
 import sa.cx.athar.model.CxDomain;
 import sa.cx.athar.model.Member;
+import sa.cx.athar.model.MemberServiceOffering;
 import sa.cx.athar.model.MembershipTier;
 import sa.cx.athar.model.Payment;
 import sa.cx.athar.model.SupportTicket;
@@ -31,7 +33,9 @@ import sa.cx.athar.repository.MembershipTierRepository;
 import sa.cx.athar.repository.PaymentRepository;
 import sa.cx.athar.repository.SupportTicketMessageRepository;
 import sa.cx.athar.repository.SupportTicketRepository;
+import sa.cx.athar.service.BufferClient;
 import sa.cx.athar.service.KpiService;
+import sa.cx.athar.service.MemberServiceMarketplaceService;
 import sa.cx.athar.service.MembershipService;
 import sa.cx.athar.service.NewsService;
 import sa.cx.athar.service.NoteRedactor;
@@ -64,7 +68,13 @@ public class AdminController {
 
     public record WelcomePostUpdate(@NotNull Member.WelcomePostStatus status, LocalDate scheduledFor) {}
 
-    public record StatusActionRequest(@Size(max = 500) String reason) {}
+    public record WelcomePostPublishResult(ApplicationRowDTO member, boolean mocked, List<String> postIds, boolean hasCardImage) {}
+
+    public record StatusActionRequest(@Size(max = 500) String reason, Long version) {
+        public StatusActionRequest(String reason) {
+            this(reason, null);
+        }
+    }
 
     public record StaffDTO(UUID id, String fullNameAr) {}
 
@@ -78,6 +88,8 @@ public class AdminController {
     private final CxDomainRepository domains;
     private final PaymentRepository payments;
     private final NewsService newsService;
+    private final MemberServiceMarketplaceService marketplace;
+    private final org.springframework.beans.factory.ObjectProvider<BufferClient> bufferProvider;
 
     // ---------------------------------------------------------------- KPIs
 
@@ -136,6 +148,41 @@ public class AdminController {
     @Transactional
     public ApplicationRowDTO updateWelcomePost(@PathVariable UUID id, @Valid @RequestBody WelcomePostUpdate req) {
         return ApplicationRowDTO.of(membership.updateWelcomePost(id, req.status(), req.scheduledFor()));
+    }
+
+    /**
+     * Idempotent, resumable welcome-post publishing via Buffer.
+     * Uses {@code noRollbackFor = IllegalStateException.class} so post IDs from channels that succeeded
+     * stay durably committed if a later channel fails; retries publish only to the remaining failed channels.
+     */
+    @PostMapping("/applications/{id}/welcome-post/publish")
+    @Transactional(noRollbackFor = IllegalStateException.class)
+    public WelcomePostPublishResult publishWelcomePost(@PathVariable UUID id) {
+        Member m = members.findByIdForUpdate(id).orElseThrow();
+        BufferClient buffer = bufferProvider.getIfAvailable();
+        if (buffer == null) {
+            throw new IllegalStateException("Buffer client is not configured");
+        }
+        var existingByChannel = BufferClient.parseStoredPostIds(m.getBufferPostIds());
+        String imageUrl = buffer.buildPublicCardUrl(m.getWelcomeCardToken());
+        if (m.getWelcomePostStatus() == Member.WelcomePostStatus.PUBLISHED && !existingByChannel.isEmpty()) {
+            return new WelcomePostPublishResult(
+                    ApplicationRowDTO.of(m),
+                    existingByChannel.containsKey("mock"),
+                    List.copyOf(existingByChannel.values()),
+                    imageUrl != null);
+        }
+        String caption = buffer.buildWelcomeCaption(m);
+        BufferClient.PublishResult result = buffer.publishWelcomePost(caption, imageUrl, existingByChannel);
+        if (!result.postIdsByChannel().isEmpty()) {
+            m.setBufferPostIds(BufferClient.serializePostIds(result.postIdsByChannel()));
+            members.saveAndFlush(m);
+        }
+        if (!result.isComplete()) {
+            throw new IllegalStateException(result.error());
+        }
+        Member updated = membership.updateWelcomePost(id, Member.WelcomePostStatus.PUBLISHED, m.getWelcomePostScheduledFor());
+        return new WelcomePostPublishResult(ApplicationRowDTO.of(updated), result.mocked(), result.postIds(), imageUrl != null);
     }
 
     @GetMapping("/staff")
@@ -366,6 +413,26 @@ public class AdminController {
     private static String cleanReason(StatusActionRequest req) {
         if (req == null || req.reason() == null || req.reason().isBlank()) return null;
         return NoteRedactor.redact(req.reason().strip());
+    }
+
+    // ---------------------------------------------------------------- Organization Services Moderation
+
+    @GetMapping("/services")
+    public List<MemberServiceDTO> listServices(
+            @RequestParam(required = false) MemberServiceOffering.ApprovalStatus status) {
+        return marketplace.listForAdmin(status);
+    }
+
+    @PostMapping("/services/{id}/approve")
+    public MemberServiceDTO approveService(@PathVariable UUID id,
+                                           @Valid @RequestBody(required = false) StatusActionRequest req) {
+        return marketplace.approve(id, req == null ? null : req.version());
+    }
+
+    @PostMapping("/services/{id}/reject")
+    public MemberServiceDTO rejectService(@PathVariable UUID id,
+                                          @Valid @RequestBody(required = false) StatusActionRequest req) {
+        return marketplace.reject(id, req == null ? null : req.reason(), req == null ? null : req.version());
     }
 
     private ApplicationRowDTO afterMemberChange(Member m) {

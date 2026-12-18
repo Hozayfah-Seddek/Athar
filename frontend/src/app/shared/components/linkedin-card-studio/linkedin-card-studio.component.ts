@@ -8,6 +8,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   untracked,
   viewChild,
@@ -51,6 +52,7 @@ interface CardFields {
   tierNameAr: string;
   honorific: string;
   nameAr: string;
+  noPhoto: boolean;
   photoDataUrl: string | null;
   photoRevision: number;
 }
@@ -252,8 +254,21 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
               </div>
 
               <!-- 3. Personal Photo Upload -->
-              <div>
+              <div class="space-y-2.5">
                 <span class="block text-sm font-semibold text-slate-800">الصورة الشخصية</span>
+                <label class="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700">
+                  <input
+                    id="card-no-photo"
+                    name="noPhoto"
+                    type="checkbox"
+                    [ngModel]="noPhoto()"
+                    (ngModelChange)="noPhoto.set($event)"
+                    class="h-4 w-4 rounded border-slate-300 accent-[#3D3D96]"
+                  />
+                  <span>بدون صورة شخصية (نص فقط)</span>
+                </label>
+
+                @if (!noPhoto()) {
                 <label
                   for="card-photo"
                   class="mt-1.5 flex items-center justify-between gap-3 rounded-xl border border-dashed border-[#3D3D96]/40 bg-[#f8f9fa] px-4 py-3 text-sm transition hover:border-[#3D3D96] hover:bg-[#3D3D96]/5 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#3D3D96]"
@@ -308,6 +323,7 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
                     إزالة الصورة المرفوعة
                   </button>
                 }
+                }
               </div>
             </fieldset>
 
@@ -319,6 +335,17 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
               >
                 تحميل البطاقة (PNG)
               </button>
+              @if (allowSaveForWelcome()) {
+                <button
+                  id="save-welcome-card-btn"
+                  type="button"
+                  (click)="confirmSaveCard()"
+                  [disabled]="busy() || savingCard() || photoSelectionPending()"
+                  class="w-full rounded-xl bg-[#3D3D96] px-5 py-3 text-base font-bold text-white hover:bg-[#32327D] disabled:opacity-60"
+                >
+                  {{ savingCard() ? 'جارٍ الحفظ…' : savedForWelcome() ? '✓ تم حفظ البطاقة للترحيب (تحديث)' : 'تأكيد وحفظ البطاقة للترحيب' }}
+                </button>
+              }
               <button
                 id="share-card-btn"
                 type="button"
@@ -424,17 +451,27 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
                 <!-- Official CXA Welcome Headline: "نرحب بعضو الجمعية في عضوية السفير" -->
                 <text
                   [attr.x]="SLOT.HEADLINE.x"
-                  [attr.y]="SLOT.HEADLINE.y"
+                  [attr.y]="noPhoto() ? 430 : SLOT.HEADLINE.y"
                   direction="rtl"
                   text-anchor="middle"
                   fill="#ffffff"
-                  font-size="38"
+                  [attr.font-size]="noPhoto() ? 42 : 38"
                   [attr.font-family]="fontSans"
                 >
                   <tspan font-weight="400" fill="#f3f4f6">نرحب بعضو الجمعية في </tspan>
                   <tspan font-weight="800" fill="#ffffff">{{ welcomeTierPhrase() }}</tspan>
                 </text>
 
+                @if (noPhoto()) {
+                  <rect
+                    [attr.x]="SLOT.HEADLINE.x - 80"
+                    y="486"
+                    width="160"
+                    height="5"
+                    rx="2.5"
+                    [attr.fill]="theme().ringStroke"
+                  />
+                } @else {
                 <!-- Central Portrait Circle + Uploaded Photo / Default Silhouette + Indigo Ring -->
                 @if (photoDataUrl(); as photo) {
                   <circle
@@ -472,6 +509,7 @@ function defaultHonorificFor(tierCode: string, fullNameAr: string): string {
                   [attr.stroke]="theme().ringStroke"
                   stroke-width="8"
                 />
+                }
 
                 <!-- Honorific + Member Name: e.g. "الاستاذ / عيد الأغا" -->
                 <text
@@ -528,11 +566,16 @@ export class LinkedinCardStudioComponent {
   readonly fullNameAr = input('عيد الأغا');
   readonly fullNameEn = input<string | null>(null);
   readonly headlineAr = input('');
+  readonly allowSaveForWelcome = input(false);
+  readonly savingCard = input(false);
+  readonly savedForWelcome = input(false);
+  readonly saveCard = output<File>();
 
   protected readonly nameAr = linkedSignal(() => this.fullNameAr());
   protected readonly honorific = linkedSignal(() =>
     defaultHonorificFor(this.tierCode(), this.fullNameAr()),
   );
+  protected readonly noPhoto = signal(false);
   protected readonly photoDataUrl = signal<string | null>(null);
   protected readonly photoFileName = signal<string | null>(null);
   protected readonly photoSelectionPending = signal(false);
@@ -569,20 +612,22 @@ export class LinkedinCardStudioComponent {
     return h ? `${h} / ${n}` : n;
   });
 
-  protected readonly nameArLayout = computed(() =>
-    fitSlotText(this.displayFullName(), SLOT.NAME_AR.maxWidth, {
-      baseSize: NAME_AR_FONT_SIZE,
-      minSingleLineSize: NAME_AR_MIN_SINGLE_LINE_SIZE,
-      wrapMaxSize: NAME_AR_WRAP_MAX_SIZE,
+  protected readonly nameArLayout = computed(() => {
+    const textOnly = this.noPhoto();
+    return fitSlotText(this.displayFullName(), SLOT.NAME_AR.maxWidth, {
+      baseSize: textOnly ? 56 : NAME_AR_FONT_SIZE,
+      minSingleLineSize: textOnly ? 30 : NAME_AR_MIN_SINGLE_LINE_SIZE,
+      wrapMaxSize: textOnly ? 42 : NAME_AR_WRAP_MAX_SIZE,
       wrapMinSize: NAME_AR_WRAP_MIN_SIZE,
       fontWeight: 800,
-    }),
-  );
+    });
+  });
 
   protected readonly nameArTooLong = computed(() => !this.nameArLayout().fits);
-  protected readonly nameArY = computed(() =>
-    this.nameArLayout().lines.length > 1 ? SLOT.NAME_AR.y - 22 : SLOT.NAME_AR.y,
-  );
+  protected readonly nameArY = computed(() => {
+    const baseY = this.noPhoto() ? 585 : SLOT.NAME_AR.y;
+    return this.nameArLayout().lines.length > 1 ? baseY - 22 : baseY;
+  });
 
   private readonly currentFields = computed<CardFields>(() => ({
     membershipNumber: this.membershipNumber(),
@@ -590,7 +635,8 @@ export class LinkedinCardStudioComponent {
     tierNameAr: this.tierNameAr() ?? '',
     honorific: this.honorific(),
     nameAr: this.nameAr(),
-    photoDataUrl: this.photoDataUrl(),
+    noPhoto: this.noPhoto(),
+    photoDataUrl: this.noPhoto() ? null : this.photoDataUrl(),
     photoRevision: this.photoRevision(),
   }));
 
@@ -718,6 +764,34 @@ export class LinkedinCardStudioComponent {
     void this.exportPng();
   }
 
+  protected async confirmSaveCard(): Promise<void> {
+    if (this.busy() || this.savingCard() || this.photoSelectionPending()) return;
+    this.cdr.detectChanges();
+    if (this.nameArTooLong()) {
+      this.status.set(NAME_AR_TOO_LONG_ERROR);
+      return;
+    }
+    this.busy.set(true);
+    try {
+      const expectedKey = this.cardKey();
+      const existing = this.preparedCard();
+      const card = existing && existing.key === expectedKey ? existing : await this.rasterize();
+      if (!card) {
+        this.status.set('تعذر تجهيز البطاقة للحفظ؛ يرجى المحاولة مرة أخرى.');
+        this.toast.error('تعذر الحفظ', 'تعذر تجهيز البطاقة للحفظ؛ يرجى المحاولة مرة أخرى.');
+        return;
+      }
+      if (card.key !== expectedKey || card.key !== this.cardKey()) {
+        this.status.set('تغيّرت بيانات البطاقة أثناء التجهيز؛ يرجى الضغط على الحفظ مرة أخرى.');
+        return;
+      }
+      this.preparedCard.set(card);
+      this.saveCard.emit(card.file);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected async exportPng(): Promise<void> {
     if (this.busy() || this.photoSelectionPending()) return;
     this.busy.set(true);
@@ -814,6 +888,7 @@ export class LinkedinCardStudioComponent {
       fields.tierNameAr,
       fields.honorific,
       fields.nameAr,
+      fields.noPhoto,
       fields.photoRevision,
       bgVisible,
     ]);

@@ -106,6 +106,13 @@ public class Member {
     private WelcomePostStatus welcomePostStatus = WelcomePostStatus.NOT_APPLICABLE;
 
     private LocalDate welcomePostScheduledFor;
+    private UUID welcomeCardToken;
+
+    /** ponytail: stored as BYTEA so PNGs persist across Replit/K3s redeploys without a bucket; move to S3/R2 when volume grows. */
+    @Basic(fetch = FetchType.LAZY)
+    private byte[] welcomeCardPng;
+
+    private String bufferPostIds;
     private long paymentSequence;
 
     @Column(name = "referral_code", length = 20, unique = true)

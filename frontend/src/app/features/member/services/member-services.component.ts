@@ -7,10 +7,12 @@ import {
   MemberServiceItem,
   MemberServiceRequestItem,
   MemberServiceType,
+  ServiceApprovalStatus,
   ServiceDeliveryMode,
   ServiceRequestStatus,
 } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { WarningService } from '../../../core/services/warning.service';
 
@@ -49,14 +51,20 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
       <div class="cxa-page-hero">
         <div class="mx-auto flex max-w-5xl flex-wrap items-end justify-between gap-4 sm:px-2">
           <div>
-            <h1 class="text-3xl font-extrabold text-white sm:text-4xl">خدماتي المهنية والطلبات</h1>
+            <h1 class="text-3xl font-extrabold text-white sm:text-4xl">
+              {{ auth.isOrganization() ? 'إدارة خدمات المنشأة والطلبات' : 'طلبات خدمات المنشآت' }}
+            </h1>
             <p class="mt-2 max-w-2xl text-sm text-white/75 sm:text-base">
-              أضف أو عدّل خدماتك الاستشارية والتطوعية، وتابع طلبات الأعضاء الواردة والصادرة دون كشف بياناتك الخاصة.
+              {{
+                auth.isOrganization()
+                  ? 'أضف أو عدّل خدمات منشأتك الاستشارية والتطوعية لإرسالها لاعتماد فريق الجمعية، وتابع الطلبات الواردة والصادرة.'
+                  : 'تابع الطلبات التي أرسلتها للمنشآت الأعضاء عبر بوابة خدمات المنشآت.'
+              }}
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
             <a routerLink="/services" class="rounded-lg border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20">
-              تصفح السوق العام
+              تصفح خدمات المنشآت
             </a>
             <a routerLink="/member" class="rounded-lg bg-white px-4 py-2 text-sm font-bold text-[#23224E] hover:bg-white/90">
               لوحة العضو
@@ -73,6 +81,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
           <p role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{{ error() }}</p>
         }
 
+        @if (auth.isOrganization()) {
         <form (submit)="save($event)" class="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-lg font-extrabold text-[#23224E]">
@@ -200,6 +209,12 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
                         </span>
                       }
                       <span
+                        class="rounded-full px-2.5 py-0.5 text-xs font-bold ring-1"
+                        [class]="approvalClass(item.approvalStatus)"
+                      >
+                        {{ approvalLabel(item.approvalStatus) }}
+                      </span>
+                      <span
                         class="rounded-full px-2.5 py-0.5 text-xs font-bold"
                         [class]="item.active ? 'bg-emerald-50 text-[#1E7A4D]' : 'bg-slate-100 text-slate-600'"
                       >
@@ -212,6 +227,11 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
                     </h3>
                     @if (item.description) {
                       <p class="mt-1 text-sm text-[#666666]">{{ item.description }}</p>
+                    }
+                    @if (item.approvalStatus === 'REJECTED' && item.rejectionReason) {
+                      <p class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-800">
+                        <strong>سبب الرفض:</strong> {{ item.rejectionReason }}
+                      </p>
                     }
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
@@ -249,8 +269,14 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
             </ul>
           }
         </div>
+        } @else {
+          <div class="rounded-2xl border border-[#3D3D96]/20 bg-[#3D3D96]/5 p-5 text-sm text-[#23224E]">
+            <strong>ملاحظة:</strong> إضافة وإدارة الخدمات متاحة لحسابات <strong>المنشآت الأعضاء</strong> فقط وتخضع لمراجعة واعتماد فريق الجمعية. يمكنك تصفح خدمات المنشآت المعتمدة ومتابعة طلباتك الصادرة أدناه.
+          </div>
+        }
 
-        <div class="grid gap-8 lg:grid-cols-2">
+        <div class="grid gap-8" [class.lg:grid-cols-2]="auth.isOrganization()">
+          @if (auth.isOrganization()) {
           <div class="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
             <h2 class="text-lg font-extrabold text-[#23224E]">الطلبات الواردة ({{ incomingRequests().length }})</h2>
             <p class="mt-1 text-xs text-[#666666]">طلبات الأعضاء الراغبين في الاستفادة من خدماتك.</p>
@@ -296,10 +322,11 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
               }
             </ul>
           </div>
+          }
 
           <div class="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
             <h2 class="text-lg font-extrabold text-[#23224E]">طلباتي الصادرة ({{ outgoingRequests().length }})</h2>
-            <p class="mt-1 text-xs text-[#666666]">الطلبات التي أرسلتها لمقدّمي الخدمات في السوق.</p>
+            <p class="mt-1 text-xs text-[#666666]">الطلبات التي أرسلتها لمقدّمي خدمات المنشآت.</p>
             <ul class="mt-4 space-y-3">
               @for (r of outgoingRequests(); track r.id) {
                 <li class="rounded-xl border border-[#e5e7eb] bg-[#FAF8F5]/70 p-4">
@@ -341,6 +368,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
 })
 export class MemberServicesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly warning = inject(WarningService);
 
@@ -385,6 +413,18 @@ export class MemberServicesComponent implements OnInit {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  protected approvalLabel(status?: ServiceApprovalStatus): string {
+    if (status === 'APPROVED') return 'معتمدة';
+    if (status === 'REJECTED') return 'مرفوضة';
+    return 'بانتظار الاعتماد';
+  }
+
+  protected approvalClass(status?: ServiceApprovalStatus): string {
+    if (status === 'APPROVED') return 'bg-emerald-50 text-[#1E7A4D] ring-emerald-200';
+    if (status === 'REJECTED') return 'bg-red-50 text-red-700 ring-red-200';
+    return 'bg-amber-50 text-amber-800 ring-amber-200';
   }
 
   protected edit(item: MemberServiceItem): void {
@@ -436,15 +476,15 @@ export class MemberServicesComponent implements OnInit {
       if (id) {
         const updated = await firstValueFrom(this.api.updateMyService(id, payload));
         this.items.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
-        const msg = 'تم تحديث الخدمة بنجاح.';
+        const msg = 'تم تحديث الخدمة وإرسالها لإعادة الاعتماد من فريق الجمعية.';
         this.notice.set(msg);
         this.toast.success('تم التحديث', msg);
       } else {
         const created = await firstValueFrom(this.api.createMyService(payload));
         this.items.update((list) => [created, ...list]);
-        const msg = 'تم نشر الخدمة في سوق الأعضاء.';
+        const msg = 'تم إرسال الخدمة للمراجعة. ستظهر للأعضاء بعد اعتماد فريق الجمعية.';
         this.notice.set(msg);
-        this.toast.success('تم النشر', msg);
+        this.toast.success('تم الإرسال للاعتماد', msg);
       }
       this.resetForm();
     } catch {

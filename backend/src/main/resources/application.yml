@@ -19,7 +19,7 @@ spring:
       chat:
         base-url: ${GROQ_BASE_URL:https://api.groq.com/openai}
         api-key: ${GROQ_API_KEY:mock-key}
-        model: ${GROQ_CHAT_MODEL:llama-3.3-70b-versatile}
+        model: ${GROQ_CHAT_MODEL:openai/gpt-oss-20b}
       embedding:
         base-url: ${OPENAI_BASE_URL:https://api.openai.com}
         api-key: ${OPENAI_API_KEY:mock-key}
@@ -35,6 +35,13 @@ athar:
       base-url: https://api.tap.company/v2
       public-base-url: ${ATHAR_PUBLIC_BASE_URL:http://localhost:8080}
       source-id: src_all
+  social:
+    buffer:
+      mock-mode: ${ATHAR_MOCK_BUFFER:true}       # true = logs mock post ID; set false + token/channels to publish live
+      access-token: ${BUFFER_ACCESS_TOKEN:}
+      base-url: ${BUFFER_BASE_URL:https://api.buffer.com}
+      channel-ids: ${BUFFER_CHANNEL_IDS:}        # comma-separated Buffer channel IDs (e.g. LinkedIn Company Page, X)
+      public-base-url: ${ATHAR_PUBLIC_BASE_URL:http://localhost:8080}
   ai:
     enabled: ${ATHAR_AI_ENABLED:true}   # false = no AI beans; core platform unaffected
     confidence-threshold: 0.68
@@ -44,7 +51,7 @@ athar:
     groq:
       api-key: ${GROQ_API_KEY:}
       base-url: ${GROQ_BASE_URL:https://api.groq.com/openai}
-      chat-model: ${GROQ_CHAT_MODEL:llama-3.3-70b-versatile}
+      chat-model: ${GROQ_CHAT_MODEL:openai/gpt-oss-20b}
     openai:
       api-key: ${OPENAI_API_KEY:mock-key}
       model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}

@@ -449,11 +449,13 @@ class MemberControllerTest {
 
         UUID svcId = UUID.randomUUID();
         sa.cx.athar.dto.MemberServiceDTO dto = new sa.cx.athar.dto.MemberServiceDTO(
-                svcId, "سارة العتيبي", "Sara", "سفير تجربة العميل", "https://linkedin.com/in/sara",
-                "مراجعة رحلة العميل", "جلسة استشارية", "PAID", "تصميم الرحلات", "REMOTE", 150000, true, Instant.now());
+                svcId, "سارة العتيبي", "Sara", "شركة الريادة", "سفير تجربة العميل", "https://linkedin.com/in/sara",
+                "مراجعة رحلة العميل", "جلسة استشارية", "PAID", "تصميم الرحلات", "REMOTE", 150000, true,
+                "PENDING", null, null, Instant.now());
         sa.cx.athar.dto.MemberServiceDTO paused = new sa.cx.athar.dto.MemberServiceDTO(
-                svcId, "سارة العتيبي", "Sara", "سفير تجربة العميل", "https://linkedin.com/in/sara",
-                "مراجعة رحلة العميل", "جلسة استشارية", "PAID", "تصميم الرحلات", "REMOTE", 150000, false, Instant.now());
+                svcId, "سارة العتيبي", "Sara", "شركة الريادة", "سفير تجربة العميل", "https://linkedin.com/in/sara",
+                "مراجعة رحلة العميل", "جلسة استشارية", "PAID", "تصميم الرحلات", "REMOTE", 150000, false,
+                "PENDING", null, null, Instant.now());
 
         when(marketplace.listOwned(MEMBER_ID)).thenReturn(List.of(dto));
         when(marketplace.create(eq(MEMBER_ID), any())).thenReturn(dto);

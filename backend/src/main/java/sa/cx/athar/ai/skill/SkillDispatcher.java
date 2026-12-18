@@ -390,6 +390,12 @@ public class SkillDispatcher {
      */
     public ChatResponseDTO escalate(String rawMessage, Authentication auth,
                                     String requesterName, String requesterEmail) {
+        return escalate(rawMessage, auth, requesterName, requesterEmail, null);
+    }
+
+    public ChatResponseDTO escalate(String rawMessage, Authentication auth,
+                                    String requesterName, String requesterEmail,
+                                    String departmentHint) {
         boolean isArabic = isArabicText(rawMessage);
         if (sensitiveGuard != null && sensitiveGuard.isSensitiveRequest(rawMessage)) {
             log.warn("Refused sensitive information escalation request");
@@ -402,7 +408,8 @@ public class SkillDispatcher {
             );
         }
 
-        IntentClassificationDTO classification = classifier.classify(rawMessage);
+        // Reuse prior classification department (or redact + keyword fallback) without spending a second LLM call.
+        IntentClassificationDTO classification = classifier.classifyForEscalation(rawMessage, departmentHint);
         return openTicketFromClassification(classification, auth, requesterName, requesterEmail, isArabic);
     }
 

@@ -98,10 +98,16 @@ export class ApiService {
     return this.http.get<PartnerOffer[]>('/api/member/offers');
   }
 
+  saveWelcomeCard(png: Blob): Observable<{ imageUrl: string }> {
+    return this.http.post<{ imageUrl: string }>('/api/member/welcome-card', png, {
+      headers: { 'Content-Type': 'image/png' },
+    });
+  }
+
   getPublicServices(serviceType?: MemberServiceType | null): Observable<MemberServiceItem[]> {
     let params = new HttpParams();
     if (serviceType) params = params.set('serviceType', serviceType);
-    return this.http.get<MemberServiceItem[]>('/api/public/services', { params });
+    return this.http.get<MemberServiceItem[]>('/api/member/services/catalog', { params });
   }
 
   getMyServices(): Observable<MemberServiceItem[]> {
@@ -197,12 +203,19 @@ export class ApiService {
     return this.http.get<SupportTicket[]>('/api/admin/tickets');
   }
 
-  chat(message: string, requesterName?: string, requesterEmail?: string, escalate?: boolean): Observable<ChatResponse> {
+  chat(
+    message: string,
+    requesterName?: string,
+    requesterEmail?: string,
+    escalate?: boolean,
+    department?: string,
+  ): Observable<ChatResponse> {
     const req: ChatRequest = {
       message,
       ...(requesterName ? { requesterName } : {}),
       ...(requesterEmail ? { requesterEmail } : {}),
       ...(escalate ? { escalate: true } : {}),
+      ...(department ? { department } : {}),
     };
     return this.http.post<ChatResponse>('/api/ai/chat', req);
   }

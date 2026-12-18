@@ -3,7 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, switchMap, tap } from 'rxjs';
 import { AuthMe } from '../models/athar.models';
 
-const GUEST: AuthMe = { authenticated: false, username: null, roles: [], memberStatus: null };
+const GUEST: AuthMe = { authenticated: false, username: null, roles: [], memberStatus: null, accountType: null };
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -22,6 +22,7 @@ export class AuthService {
   readonly isLoggedIn = computed(() => this.me().authenticated);
   readonly isStaff = computed(() => this.me().roles.includes('ROLE_STAFF'));
   readonly memberStatus = computed(() => this.me().memberStatus ?? null);
+  readonly isOrganization = computed(() => this.me().accountType === 'COMPANY');
   readonly hasUnlockedPortal = computed(
     () =>
       this.isStaff() ||
@@ -111,6 +112,7 @@ export class AuthService {
       prev.authenticated !== next.authenticated ||
       prev.username !== next.username ||
       prev.memberStatus !== next.memberStatus ||
+      prev.accountType !== next.accountType ||
       prev.roles.join(',') !== next.roles.join(',');
     this.me.set(next);
     if (allowNotify && changed) {

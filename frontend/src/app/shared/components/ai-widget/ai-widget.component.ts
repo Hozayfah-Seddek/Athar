@@ -96,6 +96,7 @@ interface ChatMessage {
   handoffTicketId?: string | null;
   requiresRequesterDetails?: boolean;
   ticketQuestion?: string;
+  department?: string;
   requesterNameDraft?: string;
   requesterEmailDraft?: string;
   requesterEmailError?: string;
@@ -711,7 +712,7 @@ export class AiWidgetComponent {
     this.loading.set(true);
     this.scrollToBottom();
     try {
-      const res = await firstValueFrom(this.api.chat(msg.ticketQuestion, name, email, true));
+      const res = await firstValueFrom(this.api.chat(msg.ticketQuestion, name, email, true, msg.department));
       if (isStale()) return;
       this.messages.update((list) =>
         list.map((message) =>
@@ -782,7 +783,7 @@ export class AiWidgetComponent {
     this.loading.set(true);
     this.scrollToBottom();
     try {
-      const res = await firstValueFrom(this.api.chat(msg.ticketQuestion, undefined, undefined, true));
+      const res = await firstValueFrom(this.api.chat(msg.ticketQuestion, undefined, undefined, true, msg.department));
       if (isStale()) return;
       this.messages.update((list) =>
         list.map((m) => (m.id === msg.id ? { ...m, escalationState: 'accepted' as const } : m)),
@@ -806,6 +807,7 @@ export class AiWidgetComponent {
             escalationOffered: true,
             escalationState: 'pending',
             ticketQuestion: msg.ticketQuestion,
+            department: msg.department,
           }),
         ]);
       } else {
@@ -893,6 +895,7 @@ export class AiWidgetComponent {
         handoffTicketId: res.handoffTicketId,
         requiresRequesterDetails: res.requesterDetailsRequired,
         ticketQuestion: res.requesterDetailsRequired || escalationOffered ? question : undefined,
+        department: res.department || undefined,
         redirectPath,
         redirectLabel: redirectPath ? (res.redirectLabel ?? redirectPath) : null,
         redirectState: redirectPath ? (autoRedirect ? 'accepted' : 'pending') : undefined,

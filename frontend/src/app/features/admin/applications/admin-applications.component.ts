@@ -267,7 +267,7 @@ const ACTION_COPY: Record<Action, { title: string; body: string; confirm: string
             <button type="button" (click)="detailsDialog.close()" class="rounded-xl border border-[#e5e7eb] px-4 py-2 text-sm font-semibold text-[#23224E] hover:bg-[#f4f6fb]">إغلاق</button>
             <div class="flex flex-wrap gap-2">
               @if (d.tierCode === 'AMBASSADOR' && d.welcomePostStatus === 'SCHEDULED') {
-                <button type="button" (click)="publishWelcomePost(d)" [disabled]="busy()" class="rounded-xl border border-[#3D3D96]/30 bg-[#3D3D96]/8 px-4 py-2 text-sm font-bold text-[#3D3D96] hover:bg-[#3D3D96]/15 disabled:opacity-50">نشر الترحيب</button>
+                <button type="button" (click)="publishWelcomePost(d)" [disabled]="busy()" class="rounded-xl border border-[#3D3D96]/30 bg-[#3D3D96]/8 px-4 py-2 text-sm font-bold text-[#3D3D96] hover:bg-[#3D3D96]/15 disabled:opacity-50">نشر الترحيب عبر Buffer</button>
               }
               @if (d.status === 'PENDING_REVIEW') {
                 <button type="button" (click)="decideFromDetails(d, 'reject')" class="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-50">رفض</button>
@@ -422,12 +422,15 @@ export class AdminApplicationsComponent implements OnInit, OnDestroy {
     this.busy.set(true);
     this.error.set(null);
     try {
-      const updated = await this.api.updateWelcomePost(row.id, 'PUBLISHED');
+      const res = await this.api.publishWelcomePost(row.id);
+      const updated = res.member;
       this.rows.update((list) => list.map((r) => (r.id === updated.id ? updated : r)));
       if (this.inspecting()?.id === updated.id) this.inspecting.set(updated);
-      const msg = `تم توثيق نشر ترحيب السفير لـ ${row.fullNameAr}`;
+      const modeNote = res.mocked ? ' (وضع تجريبي)' : '';
+      const imgNote = res.hasCardImage ? ' مع بطاقة الترحيب المحفوظة' : ' (نص فقط — لم يحفظ العضو بطاقة بعد)';
+      const msg = `تمت جدولة/نشر ترحيب السفير لـ ${row.fullNameAr} عبر Buffer${modeNote}${imgNote}.`;
       this.notice.set(msg);
-      this.toast.success('تم التوثيق', msg);
+      this.toast.success('تم إرسال الترحيب', msg);
     } catch (e) {
       const msg = errorMessage(e);
       this.error.set(msg);

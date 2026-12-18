@@ -142,12 +142,16 @@ describe('DemoHelperComponent question tests', () => {
     expect(router.navigateByUrl).toHaveBeenNthCalledWith(2, '/member');
   });
 
-  it('keeps the AI bot tester available independently of the selected scenario', () => {
-    buttonContaining('فتح المساعد وإرسال السؤال').click();
-    expect(demo.requestAiPrompt).toHaveBeenCalledWith(
-      'ما هي شروط العضوية وحقوق التصويت في الجمعية العمومية حسب اللائحة؟',
-      true,
-    );
+  it('exposes only question tests (no standalone AI bot prompt tester) and two registration presets', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('#demo-ai-prompt')).toBeNull();
+    expect(buttonContaining('اختبار الأسئلة')).toBeTruthy();
+
+    const presetSelect = root.querySelector('#demo-reg-preset') as HTMLSelectElement;
+    expect(Array.from(presetSelect.querySelectorAll('option')).map((o) => o.value)).toEqual([
+      'INDIVIDUAL_AMBASSADOR',
+      'COMPANY_STARTUP_ORG',
+    ]);
   });
 
   function buttonContaining(text: string): HTMLButtonElement {

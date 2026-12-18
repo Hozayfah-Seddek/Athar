@@ -200,6 +200,18 @@ dialog .cxa-page-shell {
   padding-bottom: 0;
 }
 
+.cxa-member-workspace .cxa-page-shell {
+  min-height: auto;
+  background: transparent;
+  padding-bottom: 0;
+}
+
+.cxa-member-workspace .cxa-page-hero {
+  border-radius: 1rem;
+  padding: 1.5rem 1.75rem;
+  border-bottom: none;
+}
+
 /* Exact CXA 162x258 Glossy Vertical Membership Card (elevates when clickable parent plan card is hovered) */
 .cxa-v-card {
   width: 176px;

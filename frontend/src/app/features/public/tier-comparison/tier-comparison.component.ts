@@ -262,23 +262,37 @@ interface TierView extends Tier {
           اختر المستوى الذي يناسب أهدافك، وانضم إلى مجتمع متنامٍ من قادة تجربة العميل، واحصل على مزايا حصرية، وساهم في تشكيل مستقبل تجربة العميل في المملكة العربية السعودية.
         </p>
 
-        <!-- Compact Plan Wizard CTA Bar (opens Qistas-style step-by-step modal) -->
-        <div class="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/15 bg-white/[0.04] px-5 py-4 text-start backdrop-blur-sm">
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <h3 class="text-sm font-bold text-white">غير متأكد أي عضوية تناسبك؟</h3>
-              @if (recommendedTier(); as rec) {
-                <span class="rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-bold text-emerald-200">
-                  الفئة المقترحة: {{ rec.nameAr }}
+        <!-- Eye-catching Plan Wizard CTA Banner -->
+        <div class="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-400/40 bg-gradient-to-l from-emerald-500/20 via-[#3D3D96]/35 to-[#23224E]/80 px-6 py-5 text-start shadow-lg shadow-emerald-950/30 ring-1 ring-white/15 backdrop-blur-md">
+          <div class="flex min-w-0 flex-1 items-start gap-3.5">
+            <span
+              class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-300/35 bg-emerald-400/15 text-emerald-200"
+              aria-hidden="true"
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+              </svg>
+            </span>
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200 ring-1 ring-emerald-300/30">
+                  مساعد الاختيار السريع
                 </span>
-              }
+                @if (recommendedTier(); as rec) {
+                  <span class="rounded-full border border-emerald-300/50 bg-emerald-500/30 px-2.5 py-0.5 text-xs font-bold text-white">
+                    الفئة المقترحة: {{ rec.nameAr }}
+                  </span>
+                }
+              </div>
+              <h3 class="text-base font-extrabold text-white">محتار أي عضوية تناسبك؟</h3>
+              <p class="text-xs leading-relaxed text-white/80">أجب عن 3 أسئلة سريعة (أقل من 30 ثانية) لنرشّح لك الفئة الأنسب لأهدافك.</p>
             </div>
-            <p class="text-xs text-[#C7C7E4]">أجب عن 3 أسئلة سريعة لنرشّح لك الفئة الأنسب لأسلوب مشاركتك.</p>
           </div>
           <button
             type="button"
             (click)="openWizard()"
-            class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#23224E] shadow-sm transition hover:bg-[#FAF8F5]"
+            class="inline-flex shrink-0 items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-extrabold text-[#0b2316] shadow-md shadow-emerald-500/25 transition hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200"
           >
             <span>{{ recommendedTier() ? 'تغيير الإجابات' : 'ابدأ مرشّح العضوية' }}</span>
             <span aria-hidden="true">←</span>
@@ -628,8 +642,8 @@ interface TierView extends Tier {
           </div>
         } @else if (wizardStep() === 2) {
           @if (draftAudience() === 'INDIVIDUAL') {
-            <h3 data-wizard-step-heading tabindex="-1" class="text-base font-bold text-white focus:outline-none">هل تحضر فعاليات وملتقيات تجربة العميل المتخصصة؟</h3>
-            <p class="mt-1 text-xs text-[#9ca3af]">اختر الإجابة الأقرب لعادتك الفعلية خلال السنة.</p>
+            <h3 data-wizard-step-heading tabindex="-1" class="text-base font-bold text-white focus:outline-none">ما مدى رغبتك في حضور فعاليات وورش عمل تجربة العميل مستقبلاً؟</h3>
+            <p class="mt-1 text-xs text-[#9ca3af]">تساعدنا إجابتك في معرفة ما إذا كنت تحتاج الوصول للفعاليات الحصرية أم الأنشطة العامة فقط.</p>
             <div class="mt-5 grid gap-3">
               <button
                 type="button"
@@ -641,8 +655,8 @@ interface TierView extends Tier {
                 [class.bg-white/[0.03]]="draftQ2() !== 2"
               >
                 <div>
-                  <span class="block text-sm font-bold text-white">دائماً</span>
-                  <span class="mt-0.5 block text-xs text-[#9ca3af]">أحرص على حضور أغلب الملتقيات والفعاليات المتخصصة.</span>
+                  <span class="block text-sm font-bold text-white">مهتم جداً — أخطط لحضور أغلبها</span>
+                  <span class="mt-0.5 block text-xs text-[#9ca3af]">أرغب بالمشاركة بانتظام في الملتقيات والورش الحصرية المتخصصة.</span>
                 </div>
               </button>
               <button
@@ -655,8 +669,8 @@ interface TierView extends Tier {
                 [class.bg-white/[0.03]]="draftQ2() !== 1"
               >
                 <div>
-                  <span class="block text-sm font-bold text-white">أحياناً</span>
-                  <span class="mt-0.5 block text-xs text-[#9ca3af]">أحضر عندما يناسبني الموضوع والوقت.</span>
+                  <span class="block text-sm font-bold text-white">مهتم أحياناً</span>
+                  <span class="mt-0.5 block text-xs text-[#9ca3af]">سأحضر الفعاليات التي تناسب وقتي ومجال اهتمامي فقط.</span>
                 </div>
               </button>
               <button
@@ -669,8 +683,8 @@ interface TierView extends Tier {
                 [class.bg-white/[0.03]]="draftQ2() !== 0"
               >
                 <div>
-                  <span class="block text-sm font-bold text-white">لا / نادراً</span>
-                  <span class="mt-0.5 block text-xs text-[#9ca3af]">أبدأ للتو أو أكتفي بالأنشطة العامة والخصومات.</span>
+                  <span class="block text-sm font-bold text-white">نادراً / غير مهتم حالياً</span>
+                  <span class="mt-0.5 block text-xs text-[#9ca3af]">أكتفي بالانتساب والأنشطة العامة وخصومات الشركاء.</span>
                 </div>
               </button>
             </div>
@@ -734,8 +748,8 @@ interface TierView extends Tier {
           </div>
         } @else if (wizardStep() === 3) {
           @if (draftAudience() === 'INDIVIDUAL') {
-            <h3 data-wizard-step-heading tabindex="-1" class="text-base font-bold text-white focus:outline-none">هل يهمك الظهور المهني والترحيب الرسمي بك عبر منصات الجمعية؟</h3>
-            <p class="mt-1 text-xs text-[#9ca3af]">مثل الترحيب الشخصي على لينكدإن وحسابات الجمعية الرسمية.</p>
+            <h3 data-wizard-step-heading tabindex="-1" class="text-base font-bold text-white focus:outline-none">ما مستوى المزايا الإضافية الذي تبحث عنه عند الانضمام؟</h3>
+            <p class="mt-1 text-xs text-[#9ca3af]">كل خيار يطابق مباشرةً الفرق الفعلي بين فئات الأفراد (منتسب، ممارس، سفير).</p>
             <div class="mt-5 grid gap-3">
               <button
                 type="button"
@@ -747,8 +761,8 @@ interface TierView extends Tier {
                 [class.bg-white/[0.03]]="draftQ3() !== 2"
               >
                 <div>
-                  <span class="block text-sm font-bold text-white">نعم، دائماً</span>
-                  <span class="mt-0.5 block text-xs text-[#9ca3af]">أبني حضوري المهني وأهتم بالترحيب والظهور الرسمي.</span>
+                  <span class="block text-sm font-bold text-white">ترحيب رسمي وبروز مهني باسمي</span>
+                  <span class="mt-0.5 block text-xs text-[#9ca3af]">منشور ترحيب شخصي على منصات الجمعية (مثل لينكدإن) والبريد والبوابة، إلى جانب كل المزايا.</span>
                 </div>
               </button>
               <button
@@ -761,8 +775,8 @@ interface TierView extends Tier {
                 [class.bg-white/[0.03]]="draftQ3() !== 1"
               >
                 <div>
-                  <span class="block text-sm font-bold text-white">أحياناً</span>
-                  <span class="mt-0.5 block text-xs text-[#9ca3af]">ميزة لطيفة لكنها ليست شرطاً أساسياً لي.</span>
+                  <span class="block text-sm font-bold text-white">الفعاليات الحصرية دون ظهور إعلامي</span>
+                  <span class="mt-0.5 block text-xs text-[#9ca3af]">التركيز على حضور اللقاءات والورش المتخصصة وخصومات الشركاء دون منشور ترحيبي.</span>
                 </div>
               </button>
               <button
@@ -775,8 +789,8 @@ interface TierView extends Tier {
                 [class.bg-white/[0.03]]="draftQ3() !== 0"
               >
                 <div>
-                  <span class="block text-sm font-bold text-white">لا</span>
-                  <span class="mt-0.5 block text-xs text-[#9ca3af]">لا أحتاج ترحيباً إعلامياً — أركّز على الفعاليات والمزايا.</span>
+                  <span class="block text-sm font-bold text-white">بداية بسيطة بأقل تكلفة</span>
+                  <span class="mt-0.5 block text-xs text-[#9ca3af]">تكفيني بطاقة العضوية الرقمية والأنشطة العامة وعروض الشركاء.</span>
                 </div>
               </button>
             </div>
@@ -961,8 +975,8 @@ export class TierComparisonComponent implements OnInit, OnDestroy {
     if (!audience || q2 === null || q3 === null) return null;
     const total = q2 + q3;
     if (audience === 'INDIVIDUAL') {
-      if (q3 === 2 || total >= 3) return 'AMBASSADOR';
-      if (total >= 1 && q2 >= 1) return 'PRACTITIONER';
+      if (q3 === 2) return 'AMBASSADOR';
+      if (q3 === 1 || q2 >= 1) return 'PRACTITIONER';
       return 'AFFILIATE';
     }
     if (q3 === 2 || total >= 4) return 'DIAMOND_ORG';
