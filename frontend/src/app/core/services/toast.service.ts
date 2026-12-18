@@ -30,7 +30,7 @@ export interface ToastAnnouncement {
 
 const DEFAULT_DURATIONS: Record<ToastType, number> = {
   undo: 10000,
-  error: 10000,
+  error: 0,
   warning: 8000,
   info: 6000,
   success: 4000,

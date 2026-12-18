@@ -52,29 +52,72 @@ function defaultMinDateTime(): string {
         }
 
         <div>
-          <h2 class="text-xl font-extrabold text-[#23224E]">المرشدون المتاحون ({{ mentors().length }})</h2>
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <h2 class="text-xl font-extrabold text-[#23224E]">المرشدون المتاحون ({{ filteredMentors().length }})</h2>
+            <div class="relative w-full sm:w-72">
+              <label for="mentor-search" class="visually-hidden">ابحث باسم المرشد</label>
+              <svg class="pointer-events-none absolute inset-y-0 start-3 my-auto text-slate-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+              <input
+                id="mentor-search"
+                type="search"
+                placeholder="ابحث باسم المرشد"
+                [value]="mentorQuery()"
+                (input)="mentorQuery.set($any($event.target).value)"
+                class="min-h-11 w-full rounded-xl border border-[#dfe3ee] bg-white ps-10 pe-3 text-sm"
+              />
+            </div>
+          </div>
+          @if (!loading() && specialtyOptions().length > 0) {
+            <div role="group" aria-label="تصفية حسب التخصص" class="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+              <button
+                type="button"
+                [attr.aria-pressed]="selectedSpecialties().length === 0"
+                (click)="selectedSpecialties.set([]); writeSpecialtyParam()"
+                class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition"
+                [class]="selectedSpecialties().length === 0 ? 'border-[#23224E] bg-[#23224E] text-white' : 'border-[#dfe3ee] bg-white text-[#23224E] hover:border-[#3D3D96]/50'"
+              >
+                الكل <span class="tabular-nums opacity-75">({{ mentors().length }})</span>
+              </button>
+              @for (opt of specialtyOptions(); track opt.name) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="selectedSpecialties().includes(opt.name)"
+                  (click)="toggleSpecialty(opt.name)"
+                  class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition"
+                  [class]="selectedSpecialties().includes(opt.name) ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#dfe3ee] bg-white text-[#23224E] hover:border-[#3D3D96]/50'"
+                >
+                  {{ opt.name }} <span class="tabular-nums opacity-75">({{ opt.count }})</span>
+                </button>
+              }
+            </div>
+          }
           @if (loading()) {
             <div class="mt-4 grid gap-5 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
               @for (i of [1, 2, 3]; track i) {
-                <div class="h-44 animate-pulse rounded-2xl bg-slate-200/70"></div>
+                <div class="h-44 ui-skeleton rounded-2xl bg-slate-200/70"></div>
               }
             </div>
           } @else {
             <div class="mt-4 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              @for (m of mentors(); track m.memberId) {
-                <article class="flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
+              @for (m of filteredMentors(); track m.memberId) {
+                <article class="ui-card ui-reveal flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
                   <div>
                     <div class="flex items-start justify-between gap-2">
-                      <div>
+                      <div class="flex min-w-0 items-center gap-3">
+                        <span class="inline-grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--cxa-indigo-soft)] text-base font-extrabold text-[var(--cxa-indigo)]" aria-hidden="true">{{ initials(m.fullNameAr) }}</span>
+                      <div class="min-w-0">
                         <h3 class="text-lg font-bold text-[#23224E]">{{ m.fullNameAr }}</h3>
                         @if (m.fullNameEn) {
                           <p class="text-xs text-[#666666]" dir="ltr">{{ m.fullNameEn }}</p>
                         }
                       </div>
+                      </div>
                       <span class="rounded-full bg-[#3D3D96]/10 px-3 py-1 text-xs font-bold text-[#3D3D96]">{{ m.tierNameAr }}</span>
                     </div>
                     @if (m.bioAr) {
                       <p class="mt-3 text-sm leading-relaxed text-[#666666]">{{ m.bioAr }}</p>
+                    } @else {
+                      <p class="mt-3 text-sm leading-relaxed text-slate-400">لم يُضف المرشد نبذة بعد. احجز جلسة للتعرف على خبرته.</p>
                     }
                     @if (m.specialties.length > 0) {
                       <div class="mt-3 flex flex-wrap gap-1.5">
@@ -93,9 +136,14 @@ function defaultMinDateTime(): string {
                   </button>
                 </article>
               } @empty {
-                <p class="col-span-full rounded-2xl border border-dashed border-[#dfe3ee] bg-white p-8 text-center text-sm text-[#666666]">
-                  لا يوجد مرشدون متاحون حالياً.
-                </p>
+                <div class="col-span-full rounded-2xl border border-dashed border-[#dfe3ee] bg-white p-8 text-center text-sm text-[#666666]">
+                  @if (mentors().length > 0) {
+                    <p>لا يوجد مرشد بهذا التخصص أو الاسم حالياً.</p>
+                    <button type="button" (click)="selectedSpecialties.set([]); mentorQuery.set(''); writeSpecialtyParam()" class="mt-3 min-h-10 rounded-xl border border-[#dfe3ee] px-4 text-sm font-bold text-[#23224E] hover:bg-slate-50">عرض كل المرشدين</button>
+                  } @else {
+                    <p>لا يوجد مرشدون متاحون حالياً.</p>
+                  }
+                </div>
               }
             </div>
           }
@@ -107,7 +155,7 @@ function defaultMinDateTime(): string {
             <p class="mt-1 text-xs text-[#666666]">الجلسات التي اختارك فيها الأعضاء كمرشد.</p>
             <ul class="mt-4 space-y-3">
               @for (b of incoming(); track b.id) {
-                <li class="rounded-xl border border-[#e5e7eb] bg-[#FAF8F5]/70 p-4">
+                <li class="ui-card ui-reveal rounded-xl border border-[#e5e7eb] bg-[#FAF8F5]/70 p-4">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-sm font-extrabold text-[#23224E]">{{ b.topic }}</span>
                     <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ring-1" [class]="statusClass(b.status)">
@@ -162,7 +210,7 @@ function defaultMinDateTime(): string {
             <p class="mt-1 text-xs text-[#666666]">جلسات الإرشاد التي طلبتها من مرشدي الجمعية.</p>
             <ul class="mt-4 space-y-3">
               @for (b of outgoing(); track b.id) {
-                <li class="rounded-xl border border-[#e5e7eb] bg-[#FAF8F5]/70 p-4">
+                <li class="ui-card ui-reveal rounded-xl border border-[#e5e7eb] bg-[#FAF8F5]/70 p-4">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-sm font-extrabold text-[#23224E]">{{ b.topic }}</span>
                     <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ring-1" [class]="statusClass(b.status)">
@@ -202,19 +250,12 @@ function defaultMinDateTime(): string {
       >
         <div class="flex items-start justify-between gap-4">
           <div>
-            <p class="text-xs font-bold text-[#3D3D96]">طلب جلسة إرشاد 1-on-1</p>
+            <p class="text-xs font-bold text-[#3D3D96]">طلب جلسة إرشاد فردية</p>
             <h2 id="mentorship-dialog-title" class="mt-1 text-xl font-extrabold text-[#23224E]">
               {{ selectedMentor()?.fullNameAr }}
             </h2>
           </div>
-          <button
-            type="button"
-            (click)="bookDialog.close()"
-            aria-label="إغلاق نافذة الحجز"
-            class="rounded-lg border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-          >
-            إغلاق
-          </button>
+
         </div>
 
         <form (submit)="submitBooking($event)" class="mt-5 space-y-4">
@@ -240,8 +281,9 @@ function defaultMinDateTime(): string {
               required
               [min]="minDateTime"
               [(ngModel)]="scheduledLocal"
-              dir="ltr"
-              class="mt-1 w-full rounded-xl border border-[#dfe3ee] bg-white px-3.5 text-sm"
+              dir="rtl"
+              lang="ar"
+              class="mt-1 min-h-12 w-full rounded-xl border border-[#dfe3ee] bg-white px-3.5 text-sm"
             />
           </div>
           @if (dialogError()) {
@@ -276,6 +318,49 @@ export class MentorshipComponent implements OnInit {
   private readonly bookDialog = viewChild<ElementRef<HTMLDialogElement>>('bookDialog');
 
   protected readonly mentors = signal<Mentor[]>([]);
+  protected readonly mentorQuery = signal('');
+  protected readonly selectedSpecialties = signal<string[]>(this.readSpecialtyParam());
+  protected readonly specialtyOptions = computed(() => {
+    const counts = new Map<string, number>();
+    for (const m of this.mentors()) {
+      for (const s of new Set(m.specialties)) counts.set(s, (counts.get(s) ?? 0) + 1);
+    }
+    return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+  });
+  protected readonly filteredMentors = computed(() => {
+    const q = this.mentorQuery().trim().toLowerCase();
+    const picked = this.selectedSpecialties();
+    return this.mentors().filter(
+      (m) =>
+        (picked.length === 0 || picked.some((s) => m.specialties.includes(s))) &&
+        (!q || m.fullNameAr.toLowerCase().includes(q) || (m.fullNameEn ?? '').toLowerCase().includes(q)),
+    );
+  });
+
+  protected toggleSpecialty(name: string): void {
+    this.selectedSpecialties.update((list) => (list.includes(name) ? list.filter((s) => s !== name) : [...list, name]));
+    this.writeSpecialtyParam();
+  }
+
+  protected initials(name: string): string {
+    return name.trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join(' ');
+  }
+
+  /** Keeps the chosen specialties in the address (?specialty=a,b) so a filtered view can be shared. */
+  private readSpecialtyParam(): string[] {
+    if (typeof location === 'undefined') return [];
+    const raw = new URLSearchParams(location.search).get('specialty');
+    return raw ? raw.split(',').filter(Boolean) : [];
+  }
+
+  protected writeSpecialtyParam(): void {
+    if (typeof history === 'undefined' || typeof location === 'undefined') return;
+    const url = new URL(location.href);
+    const picked = this.selectedSpecialties();
+    if (picked.length) url.searchParams.set('specialty', picked.join(','));
+    else url.searchParams.delete('specialty');
+    history.replaceState(history.state, '', url);
+  }
   protected readonly bookings = signal<MentorshipBooking[]>([]);
   protected readonly selectedMentor = signal<Mentor | null>(null);
   protected readonly loading = signal(true);

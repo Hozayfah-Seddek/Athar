@@ -14,7 +14,7 @@ interface NavItem {
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
-    <div class="cxa-page-shell">
+    <div class="cxa-page-shell" data-ui-scope="admin">
       <div class="cxa-page-hero !py-7">
         <div class="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-4 sm:px-2">
           <div>
@@ -28,9 +28,9 @@ interface NavItem {
         <nav aria-label="أقسام لوحة العمليات" class="lg:w-60 lg:shrink-0">
           <div class="rounded-2xl border border-[#e5e7eb] bg-white p-2.5 shadow-xs lg:sticky lg:top-24">
             <p class="mb-2 hidden px-3 pt-1.5 text-[11px] font-bold tracking-wider text-[#666666] uppercase lg:block">الأقسام التشغيلية</p>
-            <ul class="flex gap-1.5 overflow-x-auto lg:flex-col lg:overflow-visible">
+            <ul class="flex snap-x gap-1.5 overflow-x-auto [scrollbar-width:none] lg:flex-col lg:overflow-visible">
               @for (item of items; track item.path) {
-                <li class="shrink-0">
+                <li class="shrink-0 snap-start">
                   <a
                     [routerLink]="item.path"
                     routerLinkActive="!bg-[#23224E] !text-white shadow-sm"
@@ -48,7 +48,7 @@ interface NavItem {
             </ul>
           </div>
         </nav>
-        <div class="min-w-0 flex-1 rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-xs sm:p-7">
+        <div class="ui-enter min-w-0 flex-1 rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-xs sm:p-7">
           <router-outlet />
         </div>
       </div>

@@ -67,8 +67,8 @@
   --cxa-control-sm:40px; --cxa-control-md:48px; --cxa-control-lg:56px; --cxa-touch-min:44px;
 
   /* ── Type ── */
-  --cxa-font-ar:'Azer','IBM Plex Sans',sans-serif;
-  --cxa-font-latin:'IBM Plex Sans',sans-serif;
+  --cxa-font-ar:'Inter','IBM Plex Sans Arabic',sans-serif;
+  --cxa-font-latin:'Inter',sans-serif;
   --cxa-font-mono:'IBM Plex Mono',monospace;
   --cxa-fs-display:68px; --cxa-fs-h1:44px; --cxa-fs-h2:32px; --cxa-fs-h3:24px;
   --cxa-fs-h4:20px; --cxa-fs-h5:18px; --cxa-fs-h6:16px;

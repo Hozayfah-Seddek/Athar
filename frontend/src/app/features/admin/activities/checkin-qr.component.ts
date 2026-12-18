@@ -29,7 +29,7 @@ import { CheckInCode } from '../admin.models';
           {{ fullscreen() ? 'إغلاق ملء الشاشة' : 'عرض بملء الشاشة' }}
         </button>
       } @else {
-        <div class="aspect-square w-full max-w-64 animate-pulse rounded-xl bg-slate-200/70" aria-hidden="true"></div>
+        <div class="aspect-square w-full max-w-64 ui-skeleton rounded-xl bg-slate-200/70" aria-hidden="true"></div>
       }
     </div>
   `,

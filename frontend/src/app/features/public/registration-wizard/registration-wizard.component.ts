@@ -101,6 +101,8 @@ const DEFAULT_TIERS: Tier[] = [
 
 const COMPLEX_PASSWORD_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,72}$/;
 const SAUDI_NATIONAL_ID_RE = /^[1234578]\d{9}$/;
+/** One neutral message: never reveal which validation rule failed. */
+const ID_CHECK_MSG = 'تأكد من رقم الهوية الوطنية أو الإقامة.';
 
 export function isValidSaudiNationalId(raw: string): boolean {
   const id = raw.trim();
@@ -139,7 +141,16 @@ export function isValidSaudiNationalId(raw: string): boolean {
       <section class="mx-auto max-w-2xl px-4 pt-8 sm:px-6">
         <!-- Wizard Progress Stepper -->
         <nav aria-label="مراحل التسجيل">
-        <ol class="grid grid-cols-3 gap-2 text-center text-xs font-semibold">
+        <div class="mb-1 sm:hidden" aria-hidden="true">
+          <p class="flex items-center justify-between text-xs font-semibold text-[var(--cxa-slate)]">
+            <span>الخطوة {{ step() }} من 3</span>
+            <span class="font-bold text-[var(--cxa-ink)]">{{ step() === 1 ? 'فئة العضوية' : step() === 2 ? 'البيانات الشخصية' : 'التأكيد والعضوية' }}</span>
+          </p>
+          <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--cxa-line)]">
+            <div class="h-full rounded-full bg-[var(--cxa-indigo)] transition-[width] duration-300" [style.width.%]="(step() / 3) * 100"></div>
+          </div>
+        </div>
+        <ol class="grid grid-cols-3 gap-2 text-center text-xs font-semibold max-sm:visually-hidden">
           <li>
             <button
               type="button"
@@ -201,6 +212,10 @@ export function isValidSaudiNationalId(raw: string): boolean {
 
       <!-- Step 1: Account Type & Membership Tier Selection -->
       @if (step() === 1) {
+        <p class="mt-5 text-sm text-[var(--cxa-slate)]">
+          لديك عضوية بالفعل؟
+          <a routerLink="/login" class="font-bold text-[var(--cxa-indigo)] underline underline-offset-4 hover:text-[var(--cxa-ink)]">سجّل الدخول</a>
+        </p>
         <form
           (submit)="continueToPersonalStep($event)"
           class="mt-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
@@ -566,12 +581,12 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 pattern="^(\\+9665|05)\\d{8}$"
                 aria-describedby="reg-phone-hint"
                 [ngModel]="phone()"
-                (ngModelChange)="phone.set($event)"
+                (ngModelChange)="phone.set(cleanPhone($event))"
                 (input)="onFieldInput($event)"
                 class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
               />
               <div class="error-msg">
-                <span aria-hidden="true">✕</span> أدخل رقم جوال سعودي يبدأ بـ 05 أو +9665 متبوعاً بـ 8 أرقام.
+                <span aria-hidden="true">✕</span> رقم الجوال يبدأ بـ 05 (10 أرقام) أو +9665 (13 خانة).
               </div>
             </div>
           </div>
@@ -579,25 +594,48 @@ export function isValidSaudiNationalId(raw: string): boolean {
           <!-- Birth Date & Gender -->
           <div class="grid gap-5 sm:grid-cols-2">
             <div>
-              <label for="reg-birth-date" class="block text-sm font-semibold text-slate-800">
+              <label id="reg-birth-date-label" for="reg-birth-day" class="block text-sm font-semibold text-slate-800">
                 تاريخ الميلاد <span aria-hidden="true">*</span>
               </label>
               <span id="reg-birth-date-hint" class="mb-1 block text-xs text-slate-500">
                 بالتقويم الميلادي
               </span>
+              <div class="ui-date-group grid grid-cols-[1fr_1.6fr_1.3fr] gap-2" role="group" aria-labelledby="reg-birth-date-label" aria-describedby="reg-birth-date-hint">
+                <div class="select-wrapper">
+                  <select id="reg-birth-day" required aria-label="اليوم" autocomplete="bday-day" (change)="setBirthPart('d', $any($event.target).value); onFieldInput($event)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900">
+                    <option value="" [selected]="!bdValue('d')">اليوم</option>
+                    @for (d of birthDays; track d) {
+                      <option [value]="d" [selected]="bdValue('d') === d">{{ +d }}</option>
+                    }
+                  </select>
+                  <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </div>
+                <div class="select-wrapper">
+                  <select id="reg-birth-month" required aria-label="الشهر" autocomplete="bday-month" (change)="setBirthPart('m', $any($event.target).value); onFieldInput($event)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900">
+                    <option value="" [selected]="!bdValue('m')">الشهر</option>
+                    @for (m of birthMonths; track m.value) {
+                      <option [value]="m.value" [selected]="bdValue('m') === m.value">{{ m.label }}</option>
+                    }
+                  </select>
+                  <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </div>
+                <div class="select-wrapper">
+                  <select id="reg-birth-year" required aria-label="السنة" autocomplete="bday-year" (change)="setBirthPart('y', $any($event.target).value); onFieldInput($event)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900">
+                    <option value="" [selected]="!bdValue('y')">السنة</option>
+                    @for (y of birthYears; track y) {
+                      <option [value]="y" [selected]="bdValue('y') === y">{{ y }}</option>
+                    }
+                  </select>
+                  <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </div>
+              </div>
               <input
                 id="reg-birth-date"
                 name="birthDate"
-                type="date"
-                dir="ltr"
+                type="hidden"
                 required
-                [max]="maxBirthDate"
-                autocomplete="bday"
-                aria-describedby="reg-birth-date-hint"
                 [ngModel]="birthDate()"
                 (ngModelChange)="birthDate.set($event)"
-                (input)="onFieldInput($event)"
-                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
               />
               <div class="error-msg">
                 <span aria-hidden="true">✕</span> يرجى إدخال تاريخ ميلاد صحيح.
@@ -711,12 +749,12 @@ export function isValidSaudiNationalId(raw: string): boolean {
                     inputmode="tel"
                     pattern="^(\\+9665|05)\\d{8}$"
                     [ngModel]="representativeMobile()"
-                    (ngModelChange)="representativeMobile.set($event)"
+                    (ngModelChange)="representativeMobile.set(cleanPhone($event))"
                     (input)="onFieldInput($event)"
                     class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
                   />
                   <div class="error-msg">
-                    <span aria-hidden="true">✕</span> أدخل رقم جوال سعودي صحيحاً للممثل.
+                    <span aria-hidden="true">✕</span> رقم جوال الممثل يبدأ بـ 05 (10 أرقام) أو +9665 (13 خانة).
                   </div>
                 </div>
 
@@ -802,29 +840,30 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 <label for="reg-password" class="block text-sm font-semibold text-slate-800">
                   كلمة المرور <span aria-hidden="true">*</span>
                 </label>
-                <button
-                  type="button"
-                  [attr.aria-pressed]="showPassword()"
-                  (click)="showPassword.set(!showPassword())"
-                  class="text-xs font-semibold text-emerald-700 hover:underline"
-                >
-                  {{ showPassword() ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور' }}
-                </button>
               </div>
-              <ul id="reg-password-rules" class="mb-1.5 mt-1 grid gap-1 text-xs sm:grid-cols-2">
-                <li [class]="pwMinLen() ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
-                  {{ pwMinLen() ? '✓' : '•' }} 8 أحرف على الأقل
+              <ul id="reg-password-rules" class="mb-2 mt-1.5 grid gap-1.5 text-xs">
+                <li class="flex items-center gap-2" [class]="pwMinLen() ? 'font-semibold text-[var(--cxa-success-text)]' : 'text-slate-500'">
+                  <span class="inline-grid h-4 w-4 shrink-0 place-items-center rounded-full border" [class]="pwMinLen() ? 'border-[var(--cxa-success)] bg-[var(--cxa-success)] text-white' : 'border-slate-300'" aria-hidden="true">@if (pwMinLen()) {<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
+                  8 أحرف على الأقل<span class="visually-hidden">{{ pwMinLen() ? ' (تحقق)' : ' (لم يتحقق)' }}</span>
                 </li>
-                <li [class]="pwHasUpper() ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
-                  {{ pwHasUpper() ? '✓' : '•' }} حرف إنجليزي كبير (A-Z)
+                <li class="flex items-center gap-2" [class]="pwHasUpper() ? 'font-semibold text-[var(--cxa-success-text)]' : 'text-slate-500'">
+                  <span class="inline-grid h-4 w-4 shrink-0 place-items-center rounded-full border" [class]="pwHasUpper() ? 'border-[var(--cxa-success)] bg-[var(--cxa-success)] text-white' : 'border-slate-300'" aria-hidden="true">@if (pwHasUpper()) {<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
+                  حرف إنجليزي كبير (A-Z)<span class="visually-hidden">{{ pwHasUpper() ? ' (تحقق)' : ' (لم يتحقق)' }}</span>
                 </li>
-                <li [class]="pwHasLower() ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
-                  {{ pwHasLower() ? '✓' : '•' }} حرف إنجليزي صغير (a-z)
+                <li class="flex items-center gap-2" [class]="pwHasLower() ? 'font-semibold text-[var(--cxa-success-text)]' : 'text-slate-500'">
+                  <span class="inline-grid h-4 w-4 shrink-0 place-items-center rounded-full border" [class]="pwHasLower() ? 'border-[var(--cxa-success)] bg-[var(--cxa-success)] text-white' : 'border-slate-300'" aria-hidden="true">@if (pwHasLower()) {<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
+                  حرف إنجليزي صغير (a-z)<span class="visually-hidden">{{ pwHasLower() ? ' (تحقق)' : ' (لم يتحقق)' }}</span>
                 </li>
-                <li [class]="pwHasDigitAndSymbol() ? 'text-emerald-700 font-semibold' : 'text-slate-500'">
-                  {{ pwHasDigitAndSymbol() ? '✓' : '•' }} رقم (0-9) ورمز خاص (!&#64;#$)
+                <li class="flex items-center gap-2" [class]="pwHasDigit() ? 'font-semibold text-[var(--cxa-success-text)]' : 'text-slate-500'">
+                  <span class="inline-grid h-4 w-4 shrink-0 place-items-center rounded-full border" [class]="pwHasDigit() ? 'border-[var(--cxa-success)] bg-[var(--cxa-success)] text-white' : 'border-slate-300'" aria-hidden="true">@if (pwHasDigit()) {<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
+                  رقم واحد على الأقل (0-9)<span class="visually-hidden">{{ pwHasDigit() ? ' (تحقق)' : ' (لم يتحقق)' }}</span>
+                </li>
+                <li class="flex items-center gap-2" [class]="pwHasSymbol() ? 'font-semibold text-[var(--cxa-success-text)]' : 'text-slate-500'">
+                  <span class="inline-grid h-4 w-4 shrink-0 place-items-center rounded-full border" [class]="pwHasSymbol() ? 'border-[var(--cxa-success)] bg-[var(--cxa-success)] text-white' : 'border-slate-300'" aria-hidden="true">@if (pwHasSymbol()) {<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
+                  رمز خاص مثل !&#64;#$<span class="visually-hidden">{{ pwHasSymbol() ? ' (تحقق)' : ' (لم يتحقق)' }}</span>
                 </li>
               </ul>
+              <div class="ui-field relative">
               <input
                 id="reg-password"
                 name="password"
@@ -837,10 +876,21 @@ export function isValidSaudiNationalId(raw: string): boolean {
                 [ngModel]="password()"
                 (ngModelChange)="password.set($event)"
                 (input)="onFieldInput($event)"
-                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                class="w-full rounded-xl border border-slate-300 py-2 ps-3 pe-12 text-slate-900"
               />
+                <button
+                  type="button"
+                  [attr.aria-pressed]="showPassword()"
+                  [attr.aria-label]="showPassword() ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'"
+                  [title]="showPassword() ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'"
+                  (click)="showPassword.set(!showPassword())"
+                  class="absolute inset-y-0 end-1 my-auto inline-grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                >
+                  @if (showPassword()) { <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.2 3.1M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20" /></svg> } @else { <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg> }
+                </button>
+              </div>
               <div class="error-msg">
-                <span aria-hidden="true">✕</span> كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف كبير وصغير ورقم ورمز خاص.
+                <span aria-hidden="true">✕</span> {{ pwErrorMsg() }}
               </div>
             </div>
 
@@ -863,6 +913,9 @@ export function isValidSaudiNationalId(raw: string): boolean {
               <div class="error-msg">
                 <span aria-hidden="true">✕</span> كلمتا المرور غير متطابقتين.
               </div>
+              @if (confirmPassword() && confirmPassword() === password()) {
+                <p class="mt-1 text-sm font-semibold text-[var(--cxa-success-text)]" aria-live="polite">✓ كلمتا المرور متطابقتان</p>
+              }
             </div>
           </div>
 
@@ -943,27 +996,32 @@ export function isValidSaudiNationalId(raw: string): boolean {
                     required
                     maxlength="255"
                     placeholder="https://www.linkedin.com/in/username"
+                    dir="ltr"
                     [value]="linkedinUrl()"
                     (input)="linkedinUrl.set($any($event.target).value)"
-                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-start text-slate-900"
                   />
                 </div>
                 <div>
                   <label for="reg-photo" class="block text-sm font-semibold text-slate-800">
                     الصورة الشخصية لبطاقة الترحيب (اختياري)
                   </label>
-                  <input
-                    id="reg-photo"
-                    type="file"
-                    accept="image/*"
-                    (change)="onPhotoSelected($event)"
-                    class="mt-1 block w-full text-xs text-slate-700 file:me-3 file:rounded-lg file:border-0 file:bg-[#3D3D96] file:px-3 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#32327D]"
-                  />
-                  @if (photoSelectionPending()) {
-                    <p class="mt-1 text-xs font-medium text-slate-600">جارٍ قراءة الصورة…</p>
-                  } @else if (photoUrl()) {
-                    <p class="mt-1 text-xs font-semibold text-emerald-700">✓ تم إرفاق الصورة الشخصية</p>
-                  }
+                  <label class="mt-1 flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-[var(--cxa-line-strong)] bg-white p-3 transition hover:border-[var(--cxa-indigo)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--cxa-indigo)]">
+                    @if (photoUrl()) {
+                      <img [src]="photoUrl()" alt="" class="h-12 w-12 shrink-0 rounded-full object-cover" />
+                    } @else {
+                      <span class="inline-grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--cxa-indigo-soft)] text-[var(--cxa-indigo)]" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /></svg>
+                      </span>
+                    }
+                    <span class="min-w-0 text-sm">
+                      <span class="block font-bold text-[var(--cxa-ink)]">
+                        {{ photoSelectionPending() ? 'جارٍ قراءة الصورة…' : photoUrl() ? 'تم إرفاق الصورة · اضغط للتغيير' : 'اختر صورة (JPG أو PNG)' }}
+                      </span>
+                      <span class="block text-xs text-slate-500">تظهر داخل الإطار الدائري في بطاقة الترحيب</span>
+                    </span>
+                    <input id="reg-photo" type="file" accept="image/*" (change)="onPhotoSelected($event)" class="sr-only" />
+                  </label>
                 </div>
               </div>
             </fieldset>
@@ -971,7 +1029,7 @@ export function isValidSaudiNationalId(raw: string): boolean {
 
           </fieldset>
 
-          <div class="flex flex-wrap gap-3 pt-1">
+          <div class="flex flex-col-reverse gap-3 pt-1 sm:flex-row">
             <button
               type="button"
               [disabled]="submitting()"
@@ -1123,34 +1181,56 @@ export function isValidSaudiNationalId(raw: string): boolean {
             <dl class="grid gap-3 rounded-xl bg-emerald-50 p-4 text-sm sm:grid-cols-2">
               <div>
                 <dt class="text-slate-500">رقم العضوية</dt>
-                <dd class="mt-0.5 font-mono text-base font-bold text-slate-900" dir="ltr">
-                  {{ res.membershipNumber }}
+                <dd class="mt-0.5 flex items-center gap-2">
+                  <span class="font-mono text-lg font-extrabold text-slate-900" dir="ltr">{{ res.membershipNumber }}</span>
+                  <button
+                    type="button"
+                    (click)="copyMembershipNumber(res.membershipNumber)"
+                    [attr.aria-label]="numberCopied() ? 'تم النسخ' : 'نسخ رقم العضوية'"
+                    class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                  >
+                    @if (numberCopied()) {
+                      <span class="text-[var(--cxa-success-text)]">✓ تم النسخ</span>
+                    } @else {
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+                      نسخ
+                    }
+                  </button>
                 </dd>
               </div>
               <div>
                 <dt class="text-slate-500">الفئة والحالة</dt>
-                <dd class="mt-0.5 font-bold text-emerald-800">
-                  {{ confirmedTier()?.nameAr }} — {{ statusLabel() }}
+                <dd class="mt-1 flex flex-wrap items-center gap-2 font-bold text-[var(--cxa-ink)]">
+                  {{ confirmedTier()?.nameAr }}
+                  <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--cxa-success-soft)] px-2.5 py-0.5 text-xs text-[var(--cxa-success-text)]"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ statusLabel() }}</span>
                 </dd>
               </div>
-              <div class="sm:col-span-2">
-                <dt class="text-slate-500">المرجع المالي</dt>
-                <dd class="mt-0.5 font-mono text-xs text-slate-700" dir="ltr">
-                  {{ res.paymentReference }}
-                </dd>
-              </div>
+              <details class="sm:col-span-2">
+                <summary class="cursor-pointer text-xs font-semibold text-slate-500">تفاصيل الدفع</summary>
+                <p class="mt-1 text-xs text-slate-500">المرجع المالي:</p>
+                <p class="font-mono text-xs break-all text-slate-700" dir="ltr">{{ res.paymentReference }}</p>
+              </details>
             </dl>
 
-            <div class="flex flex-wrap gap-3">
+            <div class="rounded-xl border border-slate-200 p-4 text-sm">
+              <h3 class="font-bold text-slate-900">الخطوات التالية</h3>
+              <ol class="mt-2 list-decimal space-y-1 ps-5 text-slate-600">
+                <li>سجّل الدخول إلى لوحة العضو لمتابعة نقاطك وشاراتك.</li>
+                <li>أكمل ملفك واختر تخصصاتك ليظهر في دليل الأعضاء.</li>
+                <li>أنشئ بطاقة لينكدإن وشارك انضمامك.</li>
+              </ol>
+            </div>
+
+            <div class="flex flex-col gap-3 sm:flex-row">
               <a
                 routerLink="/login"
-                class="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800"
+                class="rounded-xl bg-emerald-700 px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-emerald-800"
               >
                 تسجيل الدخول للوحة العضو
               </a>
               <a
                 routerLink="/studio"
-                class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                class="rounded-xl border border-slate-300 px-5 py-3 text-center text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
               >
                 إنشاء بطاقة لينكدإن
               </a>
@@ -1164,6 +1244,18 @@ export function isValidSaudiNationalId(raw: string): boolean {
 })
 export class RegistrationWizardComponent implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly numberCopied = signal(false);
+
+  protected async copyMembershipNumber(value: string): Promise<void> {
+    if (typeof navigator === 'undefined' || typeof navigator.clipboard?.writeText !== 'function') return;
+    try {
+      await navigator.clipboard.writeText(value);
+      this.numberCopied.set(true);
+      setTimeout(() => this.numberCopied.set(false), 2000);
+    } catch {
+      // Clipboard can be blocked (permissions / insecure context); the number stays selectable.
+    }
+  }
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly demoHelper = inject(DemoHelperService);
@@ -1228,22 +1320,74 @@ export class RegistrationWizardComponent implements OnInit {
   protected readonly pwMinLen = computed(() => this.password().length >= 8);
   protected readonly pwHasUpper = computed(() => /[A-Z]/.test(this.password()));
   protected readonly pwHasLower = computed(() => /[a-z]/.test(this.password()));
-  protected readonly pwHasDigitAndSymbol = computed(
-    () => /\d/.test(this.password()) && /[^A-Za-z0-9\s]/.test(this.password()),
-  );
+  protected readonly pwHasDigit = computed(() => /\d/.test(this.password()));
+  protected readonly pwHasSymbol = computed(() => /[^A-Za-z0-9\s]/.test(this.password()));
+  protected readonly pwHasDigitAndSymbol = computed(() => this.pwHasDigit() && this.pwHasSymbol());
+  /** Names only what is still missing, instead of repeating every rule. */
+  protected readonly pwErrorMsg = computed(() => {
+    const missing: string[] = [];
+    if (!this.pwMinLen()) missing.push('8 أحرف على الأقل');
+    if (!this.pwHasUpper()) missing.push('حرف كبير');
+    if (!this.pwHasLower()) missing.push('حرف صغير');
+    if (!this.pwHasDigit()) missing.push('رقم');
+    if (!this.pwHasSymbol()) missing.push('رمز خاص');
+    return missing.length ? `ينقص كلمة المرور: ${missing.join('، ')}.` : 'كلمة المرور غير صالحة.';
+  });
+
+  // Birth date as three dropdowns (day / month / year), composed into YYYY-MM-DD.
+  protected readonly birthDays = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'));
+  protected readonly birthMonths = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ].map((label, i) => ({ value: String(i + 1).padStart(2, '0'), label }));
+  protected readonly birthYears = (() => {
+    const top = Number(this.maxBirthDate.slice(0, 4));
+    return Array.from({ length: 111 }, (_, i) => String(top - i));
+  })();
+  private readonly birthDraft = signal<{ d: string; m: string; y: string }>({ d: '', m: '', y: '' });
+
+  protected bdValue(part: 'd' | 'm' | 'y'): string {
+    const own = this.birthDraft()[part];
+    if (own) return own;
+    const [y = '', m = '', d = ''] = (this.birthDate() || '').split('-');
+    return { d, m, y }[part];
+  }
+
+  protected setBirthPart(part: 'd' | 'm' | 'y', value: string): void {
+    const next = { d: this.bdValue('d'), m: this.bdValue('m'), y: this.bdValue('y'), [part]: value };
+    this.birthDraft.set(next);
+    const daySelect = typeof document !== 'undefined' ? document.getElementById('reg-birth-day') : null;
+    const setDayError = (msg: string) => {
+      if (daySelect instanceof HTMLSelectElement) {
+        daySelect.setCustomValidity(msg);
+        daySelect.classList.toggle('user-invalid-fallback', !!msg);
+        if (msg) daySelect.setAttribute('aria-invalid', 'true');
+        else daySelect.removeAttribute('aria-invalid');
+      }
+    };
+    if (!next.d || !next.m || !next.y) {
+      setDayError('');
+      this.birthDate.set('');
+      return;
+    }
+    const iso = `${next.y}-${next.m}-${next.d}`;
+    const parsed = new Date(`${iso}T00:00:00Z`);
+    const real = parsed.getUTCDate() === Number(next.d) && parsed.getUTCMonth() + 1 === Number(next.m);
+    const ok = real && iso <= this.maxBirthDate;
+    // An impossible date (e.g. 31 February) must block step one on a visible control.
+    setDayError(ok ? '' : 'تاريخ غير صحيح');
+    this.birthDate.set(ok ? iso : '');
+  }
 
   protected readonly nationalIdErrorMsg = computed(() => {
     const val = this.nationalId().trim();
     if (val.length === 0) {
-      return 'يرجى إدخال رقم الهوية الوطنية أو الإقامة (10 أرقام تبدأ بـ 1–5 أو 7 أو 8).';
+      return 'يرجى إدخال رقم الهوية الوطنية أو الإقامة.';
     }
-    if (!/^[1234578]/.test(val)) {
-      return 'رقم الهوية غير صالح؛ يجب أن يبدأ بـ 1–5 أو 7 أو 8. يرجى مراجعة الرقم والتأكد من صحته.';
+    if (!/^\d{10}$/.test(val) && /^\d*$/.test(val)) {
+      return 'رقم الهوية يتكون من 10 أرقام، تأكد منه من فضلك.';
     }
-    if (SAUDI_NATIONAL_ID_RE.test(val) && !isValidSaudiNationalId(val)) {
-      return 'رقم الهوية غير صحيح وفق معادلة التحقق. يرجى مراجعة الرقم والتأكد من إدخاله بشكل صحيح.';
-    }
-    return 'رقم الهوية غير صالح (10 أرقام تبدأ بـ 1–5 أو 7 أو 8). يرجى مراجعة الرقم والتأكد من صحته.';
+    return ID_CHECK_MSG;
   });
 
   protected readonly fullNameArDisplay = computed(() =>
@@ -1338,6 +1482,13 @@ export class RegistrationWizardComponent implements OnInit {
     this.email.set(`demo.${rand}@athar.cx.sa`);
     this.phone.set(`055${Math.floor(1000000 + Math.random() * 8999999)}`);
     this.birthDate.set('1993-04-18');
+    this.birthDraft.set({ d: '', m: '', y: '' });
+    const daySelect = typeof document !== 'undefined' ? document.getElementById('reg-birth-day') : null;
+    if (daySelect instanceof HTMLSelectElement) {
+      daySelect.setCustomValidity('');
+      daySelect.classList.remove('user-invalid-fallback');
+      daySelect.removeAttribute('aria-invalid');
+    }
     this.gender.set('MALE');
     this.password.set('Athar2026!#');
     this.confirmPassword.set('Athar2026!#');
@@ -1427,16 +1578,20 @@ export class RegistrationWizardComponent implements OnInit {
     if (val.length === 0) {
       el.setCustomValidity('');
     } else if (!/^[1234578]/.test(val)) {
-      el.setCustomValidity(
-        'رقم الهوية غير صالح؛ يجب أن يبدأ بـ 1–5 أو 7 أو 8. يرجى مراجعة الرقم والتأكد من صحته.',
-      );
+      el.setCustomValidity(ID_CHECK_MSG);
     } else if (SAUDI_NATIONAL_ID_RE.test(val) && !isValidSaudiNationalId(val)) {
-      el.setCustomValidity(
-        'رقم الهوية غير صحيح وفق معادلة التحقق. يرجى مراجعة الرقم والتأكد من إدخاله بشكل صحيح.',
-      );
+      el.setCustomValidity(ID_CHECK_MSG);
     } else {
       el.setCustomValidity('');
     }
+  }
+
+  /** Phone fields: Arabic-Indic digits become 0-9; spaces, dashes and brackets are dropped. */
+  protected cleanPhone(value: string | null | undefined): string {
+    return (value ?? '')
+      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+      .replace(/[\s\-()]/g, '');
   }
 
   protected onFieldInput(event: Event): void {
@@ -1501,7 +1656,7 @@ export class RegistrationWizardComponent implements OnInit {
     this.errorMsg.set(null);
     this.step1Submitted.set(true);
 
-    const controls = Array.from(formEl.querySelectorAll<HTMLInputElement>('input'));
+    const controls = Array.from(formEl.querySelectorAll<HTMLInputElement>('input, select'));
     for (const el of controls) {
       if (el.name === 'nationalId') {
         this.syncNationalIdValidity(el);

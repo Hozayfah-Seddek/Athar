@@ -48,13 +48,13 @@ export function fromRiyadhInput(local: string): string {
 }
 
 export const MEMBER_STATUS: Record<MemberStatus, { label: string; tone: string }> = {
-  PENDING_REVIEW: { label: 'قيد المراجعة', tone: 'bg-indigo-100 text-indigo-900' },
-  PENDING_PAYMENT: { label: 'بانتظار السداد', tone: 'bg-amber-100 text-amber-900' },
-  ACTIVE: { label: 'نشطة', tone: 'bg-emerald-100 text-emerald-900' },
-  GRACE_PERIOD: { label: 'فترة سماح', tone: 'bg-sky-100 text-sky-900' },
-  EXPIRED: { label: 'منتهية', tone: 'bg-slate-200 text-slate-700' },
-  SUSPENDED: { label: 'موقوفة', tone: 'bg-red-100 text-red-800' },
-  REJECTED: { label: 'مرفوضة', tone: 'bg-rose-100 text-rose-900' },
+  PENDING_REVIEW: { label: 'قيد المراجعة', tone: 'bg-[var(--cxa-info-soft)] text-[var(--cxa-info-text)]' },
+  PENDING_PAYMENT: { label: 'بانتظار السداد', tone: 'bg-[var(--cxa-warning-soft)] text-[var(--cxa-warning-text)]' },
+  ACTIVE: { label: 'نشطة', tone: 'bg-[var(--cxa-success-soft)] text-[var(--cxa-success-text)]' },
+  GRACE_PERIOD: { label: 'فترة سماح', tone: 'bg-[var(--cxa-warning-soft)] text-[var(--cxa-warning-text)]' },
+  EXPIRED: { label: 'منتهية', tone: 'bg-[var(--cxa-cloud)] text-[var(--cxa-slate)]' },
+  SUSPENDED: { label: 'موقوفة', tone: 'bg-[var(--cxa-error-soft)] text-[var(--cxa-error-text)]' },
+  REJECTED: { label: 'مرفوضة', tone: 'bg-[var(--cxa-error-soft)] text-[var(--cxa-error-text)]' },
 };
 
 export const TIER_AUDIENCE: Record<AccountType, string> = {
@@ -63,9 +63,9 @@ export const TIER_AUDIENCE: Record<AccountType, string> = {
 };
 
 export const TIER_STATUS: Record<TierStatus, { label: string; tone: string }> = {
-  DRAFT: { label: 'مسودة', tone: 'bg-amber-100 text-amber-900' },
-  PUBLISHED: { label: 'منشورة', tone: 'bg-emerald-100 text-emerald-900' },
-  ARCHIVED: { label: 'مؤرشفة', tone: 'bg-slate-200 text-slate-700' },
+  DRAFT: { label: 'مسودة', tone: 'bg-[var(--cxa-warning-soft)] text-[var(--cxa-warning-text)]' },
+  PUBLISHED: { label: 'منشورة', tone: 'bg-[var(--cxa-success-soft)] text-[var(--cxa-success-text)]' },
+  ARCHIVED: { label: 'مؤرشفة', tone: 'bg-[var(--cxa-cloud)] text-[var(--cxa-slate)]' },
 };
 
 export const TIER_VISIBILITY: Record<TierVisibility, string> = {
@@ -74,9 +74,9 @@ export const TIER_VISIBILITY: Record<TierVisibility, string> = {
 };
 
 export const ACTIVITY_TYPE: Record<ActivityType, { label: string; tone: string }> = {
-  EVENT: { label: 'فعالية', tone: 'bg-sky-100 text-sky-900' },
-  WORKSHOP: { label: 'ورشة عمل', tone: 'bg-violet-100 text-violet-900' },
-  VOLUNTEER: { label: 'عمل تطوعي', tone: 'bg-emerald-100 text-emerald-900' },
+  EVENT: { label: 'فعالية', tone: 'bg-[var(--cxa-info-soft)] text-[var(--cxa-info-text)]' },
+  WORKSHOP: { label: 'ورشة عمل', tone: 'bg-[var(--cxa-warning-soft)] text-[var(--cxa-warning-text)]' },
+  VOLUNTEER: { label: 'عمل تطوعي', tone: 'bg-[var(--cxa-success-soft)] text-[var(--cxa-success-text)]' },
 };
 
 export const DEPARTMENT: Record<Department, string> = {

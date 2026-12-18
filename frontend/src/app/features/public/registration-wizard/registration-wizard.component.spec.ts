@@ -871,14 +871,14 @@ describe('RegistrationWizardComponent', () => {
     await fillValidStep1({ nationalId: '6000000007' });
     expect(idInput.classList.contains('user-invalid-fallback')).toBe(true);
     expect(idInput.getAttribute('aria-invalid')).toBe('true');
-    expect(errorEl.textContent).toContain('مراجعة الرقم والتأكد');
+    expect(errorEl.textContent).toContain('تأكد من رقم الهوية');
 
     // Valid prefix but failing check digit triggers immediate danger state and blocks submission
     setInputValue(idInput, '2541369879');
     fixture.detectChanges();
     expect(idInput.classList.contains('user-invalid-fallback')).toBe(true);
     expect(idInput.getAttribute('aria-invalid')).toBe('true');
-    expect(errorEl.textContent).toContain('معادلة التحقق');
+    expect(errorEl.textContent).toContain('تأكد من رقم الهوية');
 
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();

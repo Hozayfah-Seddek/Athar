@@ -191,7 +191,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
           } @else {
             <ul class="mt-4 space-y-3">
               @for (item of items(); track item.id) {
-                <li class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-xs">
+                <li class="ui-card ui-reveal flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-xs">
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <span
@@ -262,7 +262,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
                   </div>
                 </li>
               } @empty {
-                <li class="rounded-2xl border border-dashed border-[#dfe3ee] bg-white p-8 text-center text-sm text-[#666666]">
+                <li class="ui-card ui-reveal rounded-2xl border border-dashed border-[#dfe3ee] bg-white p-8 text-center text-sm text-[#666666]">
                   لم تضف أي خدمة بعد. استخدم النموذج أعلاه لإضافة أول خدمة.
                 </li>
               }
@@ -282,7 +282,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
             <p class="mt-1 text-xs text-[#666666]">طلبات الأعضاء الراغبين في الاستفادة من خدماتك.</p>
             <ul class="mt-4 space-y-3">
               @for (r of incomingRequests(); track r.id) {
-                <li class="rounded-xl border border-[#e5e7eb] bg-[#FAF8F5]/70 p-4">
+                <li class="ui-card ui-reveal rounded-xl border border-[#e5e7eb] bg-[#FAF8F5]/70 p-4">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-sm font-extrabold text-[#23224E]">{{ r.serviceTitle }}</span>
                     <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ring-1" [class]="statusClass(r.status)">
@@ -329,7 +329,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
             <p class="mt-1 text-xs text-[#666666]">الطلبات التي أرسلتها لمقدّمي خدمات المنشآت.</p>
             <ul class="mt-4 space-y-3">
               @for (r of outgoingRequests(); track r.id) {
-                <li class="rounded-xl border border-[#e5e7eb] bg-[#FAF8F5]/70 p-4">
+                <li class="ui-card ui-reveal rounded-xl border border-[#e5e7eb] bg-[#FAF8F5]/70 p-4">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-sm font-extrabold text-[#23224E]">{{ r.serviceTitle }}</span>
                     <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ring-1" [class]="statusClass(r.status)">

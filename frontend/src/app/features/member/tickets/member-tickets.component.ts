@@ -5,7 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { dateTime, DEPARTMENT_DEFAULT_PRIORITY, departmentLabel, intentLabel, num, TICKET_PRIORITY, TICKET_STATUS } from '../../admin/admin-format';
+import { dateTime, departmentLabel, intentLabel, num, TICKET_STATUS } from '../../admin/admin-format';
 import { Department, TicketMessage, TicketPriority, TicketStatus } from '../../admin/admin.models';
 
 type TicketCategory = 'INQUIRY' | 'SERVICE_REQUEST' | 'COMPLAINT' | 'SUGGESTION';
@@ -102,13 +102,14 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
 
         <div class="grid gap-6 lg:grid-cols-12">
           <!-- Ticket list -->
-          <section aria-label="قائمة تذاكري" class="lg:col-span-5">
+          <section aria-label="قائمة تذاكري" class="lg:col-span-5 lg:block" [class.hidden]="mobileDetail() && !!selected()">
             <ul class="space-y-3" [attr.aria-busy]="loading()">
               @for (t of filteredTickets(); track t.id) {
                 <li>
                   <button
                     type="button"
-                    (click)="selectTicket(t)"
+                    (click)="openTicket(t)"
+                    [attr.data-ticket-id]="t.id"
                     class="w-full rounded-2xl border bg-white p-4 text-start transition"
                     [class]="selectedId() === t.id
                       ? 'border-[#3D3D96] ring-2 ring-[#3D3D96]/15 shadow-sm'
@@ -132,7 +133,7 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                   </button>
                 </li>
               } @empty {
-                <li class="rounded-2xl border border-dashed border-[#d1d5db] bg-white p-10 text-center text-sm text-[#666666]">
+                <li class="ui-card ui-reveal rounded-2xl border border-dashed border-[#d1d5db] bg-white p-10 text-center text-sm text-[#666666]">
                   @if (loading()) {
                     جارٍ تحميل تذاكرك…
                   } @else if (filter() === 'LIVE') {
@@ -148,121 +149,189 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
           </section>
 
           <!-- Selected ticket conversation -->
-          <section aria-label="تفاصيل التذكرة والمحادثة" class="lg:col-span-7">
+          <section aria-label="تفاصيل التذكرة والمحادثة" class="lg:col-span-7 lg:block" [class.hidden]="!mobileDetail() || !selected()">
             @if (selected(); as t) {
-              <div class="flex flex-col rounded-2xl border border-[#e5e7eb] bg-white shadow-xs">
-                <header class="border-b border-[#e5e7eb] p-5">
-                  <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="ui-enter flex flex-col rounded-2xl border border-[#e5e7eb] bg-white shadow-xs">
+                <header class="border-b border-[#e5e7eb] px-5 pt-5">
+                  <button type="button" id="ticket-back-btn" (click)="closeDetail()" class="-ms-2 mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-[#3D3D96] hover:bg-slate-100 lg:hidden">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                    كل التذاكر
+                  </button>
+                  <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                      <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <span class="rounded-md px-2.5 py-0.5 font-bold" [class]="TICKET_STATUS[t.status].tone">
-                          {{ TICKET_STATUS[t.status].label }}
-                        </span>
-                        <span class="rounded-md bg-[#f4f6fb] px-2.5 py-0.5 font-semibold text-[#23224E]">
-                          {{ departmentLabel(t.department) }}
-                        </span>
-                        <span class="text-[#666666]">{{ intentLabel(t.intent) }}</span>
-                      </div>
-                      <h2 class="mt-2.5 text-lg font-extrabold text-[#23224E]">{{ t.summaryAr ?? 'تذكرة دعم' }}</h2>
-                      <p class="mt-1 font-mono text-xs text-[#666666]" dir="ltr">#{{ t.id }}</p>
+                      <span class="inline-block rounded-md px-2.5 py-0.5 text-xs font-bold" [class]="TICKET_STATUS[t.status].tone">
+                        {{ TICKET_STATUS[t.status].label }}
+                      </span>
+                      <h2 class="mt-2 text-lg font-extrabold leading-snug text-[#23224E]">{{ t.summaryAr ?? 'تذكرة دعم' }}</h2>
                     </div>
                     @if (t.status !== 'CLOSED') {
                       <button
                         type="button"
                         (click)="askClose()"
                         [disabled]="closing() || sending()"
-                        class="rounded-xl border border-[#1E7A4D]/20 bg-[#1E7A4D]/5 px-4 py-2 text-xs font-bold text-[#1E7A4D] transition hover:bg-[#1E7A4D] hover:text-white disabled:opacity-50"
+                        class="shrink-0 rounded-xl border border-[#1E7A4D]/20 bg-[#1E7A4D]/5 px-3.5 py-2 text-xs font-bold text-[#1E7A4D] transition hover:bg-[#1E7A4D] hover:text-white disabled:opacity-50"
                       >
                         إغلاق التذكرة
                       </button>
                     }
                   </div>
 
-                  @if (t.status === 'WAITING_FOR_MEMBER') {
-                    <p class="mt-4 rounded-xl border border-[#3D3D96]/25 bg-[#3D3D96]/8 px-3.5 py-2.5 text-xs font-semibold text-[#32327D]">
-                      ردّ فريق الدعم بانتظارك — يمكنك إرسال ردك بالأسفل أو إغلاق التذكرة إذا اكتمل الحل.
-                    </p>
-                  } @else if (t.status === 'CLOSED') {
-                    <p class="mt-4 rounded-xl border border-[#e5e7eb] bg-[#f8f9fa] px-3.5 py-2.5 text-xs font-semibold text-[#666666]">
-                      هذه التذكرة مغلقة ومحفوظة في سجل المراجعة للقراءة فقط.
-                    </p>
-                  }
+                  <div role="tablist" aria-label="أقسام التذكرة" class="mt-4 flex gap-1" (keydown.arrowleft)="toggleTab()" (keydown.arrowright)="toggleTab()">
+                    <button
+                      type="button"
+                      role="tab"
+                      id="ticket-tab-chat"
+                      aria-controls="ticket-panel-chat"
+                      [attr.aria-selected]="detailTab() === 'chat'"
+                      [attr.tabindex]="detailTab() === 'chat' ? 0 : -1"
+                      (click)="detailTab.set('chat')"
+                      class="-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-4 text-sm font-bold transition"
+                      [class]="detailTab() === 'chat' ? 'border-[#3D3D96] text-[#3D3D96]' : 'border-transparent text-[#666666] hover:text-[#23224E]'"
+                    >
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                      المحادثة
+                      @if (messages().length) {
+                        <span class="rounded-full bg-[#3D3D96]/10 px-2 text-xs tabular-nums text-[#3D3D96]">{{ messages().length }}</span>
+                      }
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      id="ticket-tab-details"
+                      aria-controls="ticket-panel-details"
+                      [attr.aria-selected]="detailTab() === 'details'"
+                      [attr.tabindex]="detailTab() === 'details' ? 0 : -1"
+                      (click)="detailTab.set('details')"
+                      class="-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-4 text-sm font-bold transition"
+                      [class]="detailTab() === 'details' ? 'border-[#3D3D96] text-[#3D3D96]' : 'border-transparent text-[#666666] hover:text-[#23224E]'"
+                    >
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
+                      التفاصيل
+                    </button>
+                  </div>
                 </header>
 
-                <!-- Thread body -->
-                <div class="max-h-[460px] space-y-3 overflow-y-auto bg-[#f8f9fa]/70 p-5" [attr.aria-busy]="loadingMessages()">
-                  <!-- Initial question -->
-                  <article class="rounded-2xl border border-[#3D3D96]/20 bg-white p-4 shadow-2xs">
-                    <div class="flex items-center justify-between gap-2 text-xs">
-                      <span class="font-bold text-[#3D3D96]">طلبك الأساسي</span>
-                      <span class="text-[#666666]">{{ dateTime(t.createdAt) }}</span>
-                    </div>
-                    <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#23224E]">{{ t.questionRedacted }}</p>
-                  </article>
-
-                  @if (messagesError()) {
-                    <div role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
-                      <span>{{ messagesError() }}</span>
-                      <button type="button" (click)="retryLoadMessages(t.id)" class="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-red-800 ring-1 ring-red-200 hover:bg-red-100">
-                        إعادة المحاولة
-                      </button>
-                    </div>
-                  }
-
-                  @for (m of messages(); track m.id) {
-                    <article
-                      class="max-w-[90%] rounded-2xl p-4 text-sm shadow-2xs"
-                      [class]="m.senderType === 'MEMBER'
-                        ? 'me-auto border border-[#3D3D96]/20 bg-[#3D3D96] text-white'
-                        : 'ms-auto border border-[#e5e7eb] bg-white text-[#23224E]'"
-                    >
-                      <div class="flex items-center justify-between gap-3 text-xs"
-                           [class]="m.senderType === 'MEMBER' ? 'text-white/75' : 'text-[#666666]'">
-                        <span class="font-bold" [class]="m.senderType === 'MEMBER' ? 'text-white' : 'text-[#1E7A4D]'">
-                          {{ m.senderType === 'STAFF' ? 'فريق الجمعية · ' + m.senderNameAr : 'أنت' }}
-                        </span>
-                        <span>{{ dateTime(m.createdAt) }}</span>
+                @if (detailTab() === 'details') {
+                  <div id="ticket-panel-details" role="tabpanel" aria-labelledby="ticket-tab-details" tabindex="0" class="ui-enter space-y-5 p-5">
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-4 text-sm sm:grid-cols-3">
+                      <div>
+                        <dt class="text-xs text-[#666666]">القسم المختص</dt>
+                        <dd class="mt-1 font-bold text-[#23224E]">{{ departmentLabel(t.department) }}</dd>
                       </div>
-                      <p class="mt-1.5 whitespace-pre-line leading-relaxed">{{ m.body }}</p>
-                    </article>
-                  } @empty {
-                    @if (!loadingMessages() && messagesLoaded() && !messagesError()) {
-                      <p class="py-4 text-center text-xs text-[#666666]">
-                        لا توجد ردود بعد. سيقوم الفريق المختص بمراجعة تذكرتك والرد عليك هنا.
+                      <div>
+                        <dt class="text-xs text-[#666666]">نوع الطلب</dt>
+                        <dd class="mt-1 font-bold text-[#23224E]">{{ intentLabel(t.intent) }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-[#666666]">تاريخ الإنشاء</dt>
+                        <dd class="mt-1 font-semibold text-[#23224E]">{{ dateTime(t.createdAt) }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-[#666666]">آخر تحديث</dt>
+                        <dd class="mt-1 font-semibold text-[#23224E]">{{ t.updatedAt ? dateTime(t.updatedAt) : '—' }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-[#666666]">رقم التذكرة</dt>
+                        <dd class="mt-1 font-mono text-xs text-[#23224E]" dir="ltr" [title]="t.id">#{{ t.id.slice(0, 8) }}</dd>
+                      </div>
+                    </dl>
+
+                    <section aria-labelledby="ticket-original-title" class="rounded-xl border border-[#e5e7eb] bg-[#f8f9fa] p-4">
+                      <h3 id="ticket-original-title" class="text-xs font-bold text-[#3D3D96]">طلبك الأساسي</h3>
+                      <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#23224E]">{{ t.questionRedacted }}</p>
+                    </section>
+
+                    @if (t.status === 'CLOSED') {
+                      <p class="rounded-xl border border-[#e5e7eb] bg-[#f8f9fa] px-3.5 py-2.5 text-xs font-semibold text-[#666666]">
+                        هذه التذكرة مغلقة ومحفوظة في سجل المراجعة للقراءة فقط.
                       </p>
                     }
-                  }
-                </div>
-
-                <!-- Reply composer -->
-                @if (t.status !== 'CLOSED') {
-                  <form (submit)="sendReply($event, t)" class="border-t border-[#e5e7eb] p-4">
-                    <label for="member-reply" class="block text-xs font-bold text-[#23224E]">إضافة رد</label>
-                    <textarea
-                      id="member-reply"
-                      name="body"
-                      rows="3"
-                      required
-                      maxlength="2000"
-                      placeholder="اكتب ردك أو أي تفاصيل إضافية لفريق الدعم…"
-                      [value]="replyDraft()"
-                      (input)="replyDraft.set($any($event.target).value)"
-                      class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] px-3.5 py-2.5 text-sm"
-                    ></textarea>
-                    @if (replyError()) {
-                      <p role="alert" class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{{ replyError() }}</p>
+                  </div>
+                } @else {
+                  <div id="ticket-panel-chat" role="tabpanel" aria-labelledby="ticket-tab-chat" class="ui-enter flex flex-col">
+                    @if (t.status === 'WAITING_FOR_MEMBER') {
+                      <p class="mx-5 mt-4 rounded-xl border border-[#3D3D96]/25 bg-[#3D3D96]/8 px-3.5 py-2.5 text-xs font-semibold text-[#32327D]">
+                        ردّ فريق الدعم بانتظارك. أرسل ردك بالأسفل، أو أغلق التذكرة إذا اكتمل الحل.
+                      </p>
                     }
-                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-                      <span class="text-[11px] text-[#666666]">تُحجب البيانات الشخصية الحساسة تلقائياً حمايةً لخصوصيتك.</span>
-                      <button
-                        type="submit"
-                        [disabled]="sending() || closing() || !replyDraft().trim()"
-                        class="rounded-xl bg-[#3D3D96] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#32327D] disabled:opacity-50"
-                      >
-                        {{ sending() ? 'جارٍ الإرسال…' : 'إرسال الرد' }}
-                      </button>
+
+                    <div class="max-h-[460px] min-h-40 space-y-3 overflow-y-auto p-5" [attr.aria-busy]="loadingMessages()">
+                      @if (messagesError()) {
+                        <div role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
+                          <span>{{ messagesError() }}</span>
+                          <button type="button" (click)="retryLoadMessages(t.id)" class="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-red-800 ring-1 ring-red-200 hover:bg-red-100">
+                            إعادة المحاولة
+                          </button>
+                        </div>
+                      }
+
+                      @for (m of messages(); track m.id) {
+                        <article
+                          class="max-w-[90%] rounded-2xl p-4 text-sm shadow-2xs"
+                          [class]="m.senderType === 'MEMBER'
+                            ? 'me-auto border border-[#3D3D96]/20 bg-[#3D3D96] text-white'
+                            : 'ms-auto border border-[#e5e7eb] bg-[#f8f9fa] text-[#23224E]'"
+                        >
+                          <div class="flex items-center justify-between gap-3 text-xs"
+                               [class]="m.senderType === 'MEMBER' ? 'text-white/75' : 'text-[#666666]'">
+                            <span class="font-bold" [class]="m.senderType === 'MEMBER' ? 'text-white' : 'text-[#1E7A4D]'">
+                              {{ m.senderType === 'STAFF' ? 'فريق الجمعية · ' + m.senderNameAr : 'أنت' }}
+                            </span>
+                            <span>{{ dateTime(m.createdAt) }}</span>
+                          </div>
+                          <p class="mt-1.5 whitespace-pre-line leading-relaxed">{{ m.body }}</p>
+                        </article>
+                      } @empty {
+                        @if (!loadingMessages() && messagesLoaded() && !messagesError()) {
+                          <div class="flex flex-col items-center py-6 text-center">
+                            <span class="ui-icon-chip" aria-hidden="true">
+                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                            </span>
+                            <p class="mt-3 text-sm font-bold text-[#23224E]">لا توجد ردود بعد</p>
+                            <p class="mt-1 max-w-xs text-xs text-[#666666]">سيراجع الفريق المختص تذكرتك ويرد عليك هنا. طلبك الأساسي في «التفاصيل».</p>
+                          </div>
+                        }
+                      }
                     </div>
-                  </form>
+
+                    @if (t.status !== 'CLOSED') {
+                      <form (submit)="sendReply($event, t)" class="border-t border-[#e5e7eb] p-4">
+                        <label for="member-reply" class="visually-hidden">إضافة رد</label>
+                        <textarea
+                          id="member-reply"
+                          name="body"
+                          rows="2"
+                          required
+                          maxlength="2000"
+                          placeholder="اكتب ردك لفريق الدعم…"
+                          [value]="replyDraft()"
+                          (input)="replyDraft.set($any($event.target).value)"
+                          (keydown.control.enter)="sendReply($event, t)"
+                          (keydown.meta.enter)="sendReply($event, t)"
+                          aria-describedby="member-reply-hint"
+                          class="max-h-60 min-h-16 w-full rounded-xl border border-[#dfe3ee] px-3.5 py-2.5 text-sm [field-sizing:content]"
+                        ></textarea>
+                        @if (replyError()) {
+                          <p role="alert" class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{{ replyError() }}</p>
+                        }
+                        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          <p id="member-reply-hint" class="text-[11px] text-[#666666]">
+                            تُحجب البيانات الشخصية تلقائياً · Ctrl + Enter للإرسال ·
+                            <span class="tabular-nums" dir="ltr">{{ replyDraft().length }} / 2000</span>
+                          </p>
+                          <button
+                            type="submit"
+                            [disabled]="sending() || closing() || !replyDraft().trim()"
+                            class="rounded-xl bg-[#3D3D96] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#32327D] disabled:opacity-50"
+                          >
+                            {{ sending() ? 'جارٍ الإرسال…' : 'إرسال الرد' }}
+                          </button>
+                        </div>
+                      </form>
+                    } @else {
+                      <p class="border-t border-[#e5e7eb] px-5 py-3 text-center text-xs font-semibold text-[#666666]">التذكرة مغلقة ومحفوظة للقراءة فقط.</p>
+                    }
+                  </div>
                 }
               </div>
             } @else {
@@ -324,12 +393,6 @@ type TicketFilter = 'LIVE' | 'CLOSED' | 'ALL';
                   <option [value]="d.value">{{ d.label }}</option>
                 }
               </select>
-              @if (createInitialPriority(); as p) {
-                <p class="mt-1 text-[11px] text-[#666666]">
-                  الأولوية المبدئية:
-                  <span class="inline-flex rounded-full px-2 py-0.5 font-bold" [class]="p.tone">{{ p.label }}</span>
-                </p>
-              }
             </div>
             <div>
               <label for="nt-cat" class="block text-xs font-bold text-[#23224E]">نوع الطلب</label>
@@ -402,6 +465,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
         this.createSession++;
         this.tickets.set([]);
         this.selectedId.set(null);
+        this.mobileDetail.set(false);
         this.messages.set([]);
         this.messagesLoaded.set(false);
         this.messagesError.set(null);
@@ -441,12 +505,50 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
 
   protected readonly tickets = signal<MemberTicket[]>([]);
   protected readonly createDepartment = signal<Department | ''>('');
-  protected readonly createInitialPriority = computed(() => {
-    const dept = this.createDepartment();
-    return dept ? TICKET_PRIORITY[DEPARTMENT_DEFAULT_PRIORITY[dept]] : null;
-  });
   protected readonly filter = signal<TicketFilter>('LIVE');
   protected readonly selectedId = signal<string | null>(null);
+  /** Phones show either the list or one ticket; this is true only after the member opens a ticket. */
+  protected readonly mobileDetail = signal(false);
+  /** The open ticket shows its conversation or its details, never both at once. */
+  protected readonly detailTab = signal<'chat' | 'details'>('chat');
+
+  /** Opening the ticket that is already selected keeps its unsent reply draft. */
+  protected openTicket(t: MemberTicket): void {
+    if (this.selectedId() !== t.id) {
+      this.selectTicket(t);
+    } else {
+      // Same ticket: refresh the conversation (new staff replies) but keep the draft.
+      void this.loadMessages(t.id, this.selectionSeq);
+    }
+    this.mobileDetail.set(true);
+    // On phones the list (and the focused button) disappears: move focus into the conversation.
+    this.focusAfterSwitch(() => document.getElementById('ticket-back-btn'));
+  }
+
+  /** Arrow keys move between the two tabs and focus the newly selected one. */
+  protected toggleTab(): void {
+    const next = this.detailTab() === 'chat' ? 'details' : 'chat';
+    this.detailTab.set(next);
+    queueMicrotask(() => document.getElementById(next === 'chat' ? 'ticket-tab-chat' : 'ticket-tab-details')?.focus());
+  }
+
+  protected closeDetail(): void {
+    const id = this.selectedId();
+    this.mobileDetail.set(false);
+    // Back to the ticket's own button; if the filter hid it (e.g. a closed ticket under «النشطة»),
+    // fall back to the selected filter tab, which is always visible.
+    this.focusAfterSwitch(
+      () =>
+        (id ? document.querySelector<HTMLElement>(`[data-ticket-id="${CSS.escape(id)}"]`) : null) ??
+        document.querySelector<HTMLElement>('[role="tablist"] [aria-selected="true"]'),
+    );
+  }
+
+  /** Only when the two panes are switched (below lg); on desktop both stay visible and focus is left alone. */
+  private focusAfterSwitch(find: () => HTMLElement | null): void {
+    if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 1023.98px)').matches) return;
+    setTimeout(() => find()?.focus(), 0);
+  }
   protected readonly messages = signal<TicketMessage[]>([]);
   protected readonly replyDraft = signal('');
   protected readonly loading = signal(false);
@@ -503,6 +605,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
             this.filter.set('ALL');
           }
           this.selectTicket(match);
+          this.mobileDetail.set(true);
         }
       }
     });
@@ -578,6 +681,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
           this.filter.set('LIVE');
         }
         this.selectTicket(created);
+        this.mobileDetail.set(true);
         this.createDialog().nativeElement.close();
       }
       void this.loadTickets();
@@ -629,6 +733,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
           this.filter.set('ALL');
         }
         this.selectTicket(requested);
+        this.mobileDetail.set(true);
       } else if (current && list.some((t) => t.id === current)) {
         void this.loadMessages(current, this.selectionSeq);
       } else if (visible.length > 0) {
@@ -652,6 +757,7 @@ export class MemberTicketsComponent implements OnInit, AfterViewInit {
   protected selectTicket(t: MemberTicket): void {
     const selSeq = ++this.selectionSeq;
     this.selectedId.set(t.id);
+    this.detailTab.set('chat');
     this.messages.set([]);
     this.messagesLoaded.set(false);
     this.messagesError.set(null);

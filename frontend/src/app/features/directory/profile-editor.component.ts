@@ -21,7 +21,7 @@ import { ToastService } from '../../core/services/toast.service';
             </p>
           </div>
           <a routerLink="/directory" class="rounded-lg border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20">
-            عرض الدليل العام ←
+            عرض الدليل العام <svg class="ui-arrow inline-block" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
           </a>
         </div>
       </div>
@@ -40,7 +40,7 @@ import { ToastService } from '../../core/services/toast.service';
       }
 
       @if (loading()) {
-        <div class="mt-6 h-64 animate-pulse rounded-2xl bg-slate-200/70"></div>
+        <div class="mt-6 h-64 ui-skeleton rounded-2xl bg-slate-200/70"></div>
       } @else if (!loaded()) {
         <div class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
           <p class="text-sm text-slate-600">المحرر غير متاح حالياً حتى يتم تحميل بيانات ملفك بنجاح.</p>

@@ -11,6 +11,7 @@ import { date, MEMBER_STATUS } from '../../admin/admin-format';
 import { MemberStatus } from '../../admin/admin.models';
 import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
 import { encodeQr } from '../../../shared/components/linkedin-card-studio/qr-matrix';
+import { CountUpDirective } from '../../../shared/directives/count-up.directive';
 
 /** Modules of white space around the code, required by QR readers. */
 const QR_QUIET = 4;
@@ -72,7 +73,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
 @Component({
   selector: 'athar-member-dashboard',
   standalone: true,
-  imports: [FormsModule, RouterLink, CesPulseComponent],
+  imports: [FormsModule, RouterLink, CesPulseComponent, CountUpDirective],
   template: `
     @if (dashboard()?.status === 'PENDING_REVIEW') {
       <section class="flex min-h-[calc(100dvh-var(--cxa-nav-h))] items-center justify-center bg-[#f8f9fa] px-4 py-16">
@@ -423,7 +424,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
           }
         }
         <div class="mt-8 grid gap-6 md:grid-cols-3">
-          <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:col-span-2">
+          <article class="ui-card ui-reveal rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:col-span-2">
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 class="text-xl font-bold text-slate-900">{{ d.fullNameAr }}</h2>
@@ -441,18 +442,27 @@ function resolveImpactLevel(points: number): ImpactLevel {
               </div>
             </div>
 
-            <dl class="mt-6 grid gap-4 sm:grid-cols-3">
-              <div class="rounded-xl bg-slate-50 p-4">
-                <dt class="text-xs text-slate-500">رقم العضوية</dt>
-                <dd class="mt-1 font-mono text-base font-bold text-slate-900" dir="ltr">{{ d.membershipNumber }}</dd>
+            <dl class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM7 9h4M7 13h6M15 9h2" /></svg></span>
+                <div class="min-w-0">
+                  <dt class="text-xs text-slate-500">رقم العضوية</dt>
+                  <dd class="mt-0.5 text-base font-bold tracking-wide whitespace-nowrap text-slate-900 tabular-nums"><bdi dir="ltr">{{ d.membershipNumber }}</bdi></dd>
+                </div>
               </div>
-              <div class="rounded-xl bg-slate-50 p-4">
-                <dt class="text-xs text-slate-500">نقاط الأثر</dt>
-                <dd class="mt-1 text-2xl font-extrabold text-emerald-700">{{ d.points }}</dd>
+              <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                <span class="ui-icon-chip" style="background:var(--cxa-success);color:#fff" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg></span>
+                <div class="min-w-0">
+                  <dt class="text-xs text-slate-500">نقاط الأثر</dt>
+                  <dd class="mt-0.5 text-2xl font-extrabold tabular-nums text-[var(--cxa-success-text)]"><span [atharCountUp]="d.points"></span></dd>
+                </div>
               </div>
-              <div class="rounded-xl bg-slate-50 p-4">
-                <dt class="text-xs text-slate-500">تاريخ الانتهاء (بتوقيت الرياض)</dt>
-                <dd class="mt-1 text-sm font-semibold text-slate-800">{{ expiry() }}</dd>
+              <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
+                <div class="min-w-0">
+                  <dt class="text-xs text-slate-500">تاريخ الانتهاء (بتوقيت الرياض)</dt>
+                  <dd class="mt-0.5 text-sm font-semibold text-slate-800">{{ expiry() }}</dd>
+                </div>
               </div>
             </dl>
 
@@ -478,7 +488,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                 class="mt-2.5 h-2.5 overflow-hidden rounded-full bg-slate-200"
               >
                 <div
-                  class="h-full rounded-full bg-gradient-to-l from-[#3D3D96] to-[#1E7A4D] transition-all"
+                  class="ui-progress-fill h-full rounded-full bg-gradient-to-l from-[#3D3D96] to-[#1E7A4D] transition-all"
                   [style.width.%]="impactLevel().progressPercent"
                 ></div>
               </div>
@@ -522,17 +532,24 @@ function resolveImpactLevel(points: number): ImpactLevel {
                   >
                     عرض حصاد العام
                   </button>
-                  <a routerLink="/checkin" class="text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline">
-                    تسجيل حضور فعالية
-                  </a>
-                  <a routerLink="/member/services" class="text-sm font-semibold text-[#3D3D96] underline-offset-4 hover:underline">
-                    إدارة خدماتي
-                  </a>
-                  <a routerLink="/mentorship" class="text-sm font-semibold text-[#3D3D96] underline-offset-4 hover:underline">
-                    الإرشاد المهني
-                  </a>
                 }
               </div>
+              @if (canExportCard()) {
+                <nav aria-label="إجراءات سريعة" class="mt-4 grid grid-cols-3 gap-2">
+                  <a routerLink="/checkin" class="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white p-3 text-center text-xs font-bold text-[var(--cxa-ink)] transition hover:border-[var(--cxa-indigo)] hover:bg-[var(--cxa-mist)]">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--cxa-indigo)]" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10" /></svg>
+                    تسجيل حضور
+                  </a>
+                  <a routerLink="/member/services" class="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white p-3 text-center text-xs font-bold text-[var(--cxa-ink)] transition hover:border-[var(--cxa-indigo)] hover:bg-[var(--cxa-mist)]">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--cxa-indigo)]" aria-hidden="true"><path d="M20 7h-9M14 17H5M17 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM7 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /></svg>
+                    إدارة خدماتي
+                  </a>
+                  <a routerLink="/mentorship" class="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white p-3 text-center text-xs font-bold text-[var(--cxa-ink)] transition hover:border-[var(--cxa-indigo)] hover:bg-[var(--cxa-mist)]">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--cxa-indigo)]" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5ZM6 12v5c3 3 9 3 12 0v-5" /></svg>
+                    الإرشاد المهني
+                  </a>
+                </nav>
+              }
             }
           </article>
 
@@ -576,7 +593,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
                 </div>
                 <div class="rounded-xl bg-emerald-50 px-3.5 py-2 text-center">
                   <span class="block text-emerald-800">نقاط الإحالات</span>
-                  <strong class="text-base font-extrabold text-[#1E7A4D] tabular-nums">+{{ d.referralPointsEarned ?? 0 }}</strong>
+                  <strong class="text-base font-extrabold text-[#1E7A4D] tabular-nums">{{ (d.referralPointsEarned ?? 0) > 0 ? '+' : '' }}{{ d.referralPointsEarned ?? 0 }}</strong>
                 </div>
               </div>
             </div>
@@ -613,9 +630,12 @@ function resolveImpactLevel(points: number): ImpactLevel {
             </div>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
               @for (offer of offers(); track offer.id) {
-                <article class="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <article class="ui-card ui-reveal flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                   <div>
-                    <p class="text-xs font-bold text-[#3D3D96]">{{ offer.partnerNameAr }}</p>
+                    <p class="flex items-center gap-2 text-xs font-bold text-[#3D3D96]">
+                      <span class="inline-grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--cxa-indigo-soft)] text-sm font-extrabold" aria-hidden="true">{{ (offer.partnerNameAr || '؟').charAt(0) }}</span>
+                      {{ offer.partnerNameAr }}
+                    </p>
                     <h3 class="mt-1 text-sm font-extrabold text-slate-900">{{ offer.titleAr }}</h3>
                     @if (offer.descriptionAr) {
                       <p class="mt-1 text-xs leading-relaxed text-slate-600">{{ offer.descriptionAr }}</p>
@@ -629,9 +649,13 @@ function resolveImpactLevel(points: number): ImpactLevel {
                       <button
                         type="button"
                         (click)="copyOfferCode(offer.discountCode)"
-                        class="text-xs font-bold text-[#3D3D96] hover:underline"
+                        class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition"
+                        [class]="copiedCode() === offer.discountCode ? 'border-[var(--cxa-success)] bg-[var(--cxa-success-soft)] text-[var(--cxa-success-text)]' : 'border-slate-300 bg-white text-[#3D3D96] hover:bg-slate-100'"
                       >
-                        {{ copiedCode() === offer.discountCode ? 'تم النسخ ✓' : 'نسخ الكود' }}
+                        @if (copiedCode() !== offer.discountCode) {
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+                        }
+                        <span aria-live="polite">{{ copiedCode() === offer.discountCode ? 'تم النسخ ✓' : 'نسخ الكود' }}</span>
                       </button>
                     </div>
                   }
@@ -666,14 +690,6 @@ function resolveImpactLevel(points: number): ImpactLevel {
             <p class="text-xs font-bold text-[#3D3D96]">ملخص أثر عضويتك</p>
             <h2 id="harvest-dialog-title" class="mt-1 text-xl font-extrabold text-slate-900">حصادك في الجمعية</h2>
           </div>
-          <button
-            type="button"
-            (click)="harvestDialog.close()"
-            aria-label="إغلاق نافذة الحصاد"
-            class="rounded-lg border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-          >
-            إغلاق
-          </button>
         </div>
 
         @if (dashboard(); as d) {
@@ -750,9 +766,10 @@ function resolveImpactLevel(points: number): ImpactLevel {
             type="button"
             (click)="cesDialog.close()"
             aria-label="إغلاق نافذة التقييم"
-            class="rounded-lg border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+            title="إغلاق"
+            class="inline-grid h-10 w-10 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           >
-            إغلاق
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
           </button>
         </div>
 

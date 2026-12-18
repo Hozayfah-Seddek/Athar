@@ -22,40 +22,40 @@ const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
       </p>
     </header>
 
-    <div class="mt-5 space-y-4 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/80 p-4">
-      <fieldset>
-        <legend class="text-xs font-bold text-[#666666]">الحالة</legend>
-        <div class="mt-2 flex flex-wrap gap-2">
-          @for (opt of statusOptions; track opt.label) {
-            <label class="cursor-pointer">
-              <input type="radio" name="t-status" class="peer sr-only" [checked]="status() === opt.value" (change)="setStatus(opt.value)" />
-              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#23224E] transition hover:border-[#3D3D96]/40 peer-checked:border-[#23224E] peer-checked:bg-[#23224E] peer-checked:text-white">{{ opt.label }}</span>
-            </label>
-          }
+    <div class="mt-5 grid gap-3 rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/80 p-4 sm:grid-cols-3">
+      <div>
+        <label for="t-status" class="text-xs font-bold text-[#666666]">الحالة</label>
+        <div class="select-wrapper mt-1.5">
+          <select id="t-status" class="min-h-11 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm font-semibold text-[#23224E]" (change)="setStatus(statusOptions[$any($event.target).selectedIndex].value)">
+            @for (opt of statusOptions; track opt.label) {
+              <option [selected]="status() === opt.value">{{ opt.label }}</option>
+            }
+          </select>
+          <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </div>
-      </fieldset>
-      <fieldset>
-        <legend class="text-xs font-bold text-[#666666]">القسم</legend>
-        <div class="mt-2 flex flex-wrap gap-2">
-          @for (opt of departmentOptions; track opt.label) {
-            <label class="cursor-pointer">
-              <input type="radio" name="t-dept" class="peer sr-only" [checked]="department() === opt.value" (change)="setDepartment(opt.value)" />
-              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#23224E] transition hover:border-[#3D3D96]/40 peer-checked:border-[#3D3D96] peer-checked:bg-[#3D3D96] peer-checked:text-white">{{ opt.label }}</span>
-            </label>
-          }
+      </div>
+      <div>
+        <label for="t-dept" class="text-xs font-bold text-[#666666]">القسم</label>
+        <div class="select-wrapper mt-1.5">
+          <select id="t-dept" class="min-h-11 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm font-semibold text-[#23224E]" (change)="setDepartment(departmentOptions[$any($event.target).selectedIndex].value)">
+            @for (opt of departmentOptions; track opt.label) {
+              <option [selected]="department() === opt.value">{{ opt.label }}</option>
+            }
+          </select>
+          <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </div>
-      </fieldset>
-      <fieldset>
-        <legend class="text-xs font-bold text-[#666666]">الأولوية</legend>
-        <div class="mt-2 flex flex-wrap gap-2">
-          @for (opt of priorityOptions; track opt.label) {
-            <label class="cursor-pointer">
-              <input type="radio" name="t-priority" class="peer sr-only" [checked]="priority() === opt.value" (change)="setPriority(opt.value)" />
-              <span class="inline-block rounded-xl border border-[#dfe3ee] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#23224E] transition hover:border-[#3D3D96]/40 peer-checked:border-[#1E7A4D] peer-checked:bg-[#1E7A4D] peer-checked:text-white">{{ opt.label }}</span>
-            </label>
-          }
+      </div>
+      <div>
+        <label for="t-priority" class="text-xs font-bold text-[#666666]">الأولوية</label>
+        <div class="select-wrapper mt-1.5">
+          <select id="t-priority" class="min-h-11 w-full rounded-xl border border-[#dfe3ee] bg-white px-3 text-sm font-semibold text-[#23224E]" (change)="setPriority(priorityOptions[$any($event.target).selectedIndex].value)">
+            @for (opt of priorityOptions; track opt.label) {
+              <option [selected]="priority() === opt.value">{{ opt.label }}</option>
+            }
+          </select>
+          <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </div>
-      </fieldset>
+      </div>
     </div>
 
     @if (notice()) {
@@ -70,8 +70,8 @@ const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
       @for (t of sorted(); track t.id) {
         <li>
           <article
-            class="rounded-2xl border bg-white p-5"
-            [class]="t.priority === 'HIGH' && t.status !== 'CLOSED' ? 'border-red-200 border-s-4 border-s-red-500' : 'border-[#e5e7eb]'"
+            class="ui-card ui-reveal rounded-2xl border border-[#e5e7eb] bg-white p-5"
+            [style.border-inline-start]="t.priority === 'HIGH' && t.status !== 'CLOSED' ? '4px solid var(--cxa-error)' : null"
           >
             <div class="flex flex-wrap items-center gap-2 text-xs">
               <span class="rounded-md px-2.5 py-0.5 font-bold" [class]="priorityBadge(t.priority).tone">أولوية {{ priorityBadge(t.priority).label }}</span>
@@ -82,7 +82,7 @@ const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
               } @else {
                 <span class="rounded-md bg-[#f4f6fb] px-2 py-0.5 font-semibold text-[#666666]">زائر</span>
               }
-              <span class="ms-auto font-mono text-[#666666]" dir="ltr">#{{ t.id }}</span>
+              <span class="ms-auto font-mono text-[#666666]" dir="ltr" [title]="'' + t.id">#{{ ('' + t.id).slice(0, 8) }}</span>
             </div>
             <h2 class="mt-3 text-base font-extrabold text-[#23224E]">{{ t.summaryAr ?? t.questionRedacted }}</h2>
             <p class="mt-1 line-clamp-2 text-sm text-[#666666]">{{ t.questionRedacted }}</p>
@@ -108,13 +108,13 @@ const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
           </article>
         </li>
       } @empty {
-        <li class="rounded-2xl border border-dashed border-[#d1d5db] bg-[#f8f9fa]/60 p-10 text-center text-sm text-[#666666]">
+        <li class="ui-card ui-reveal rounded-2xl border border-dashed border-[#d1d5db] bg-[#f8f9fa]/60 p-10 text-center text-sm text-[#666666]">
           {{ loading() ? 'جارٍ التحميل…' : 'لا توجد تذاكر بهذه التصفية.' }}
         </li>
       }
     </ul>
 
-    <dialog #detailDialog closedby="any" aria-labelledby="ticket-detail-title" (close)="onDialogClosed()" class="m-auto w-full max-w-3xl rounded-2xl border border-[#e5e7eb] p-0 shadow-2xl">
+    <dialog #detailDialog closedby="any" aria-labelledby="ticket-detail-title" (close)="onDialogClosed()" class="m-auto w-full max-w-3xl rounded-2xl border border-[#e5e7eb] p-0 shadow-2xl max-sm:mb-0 max-sm:max-w-full max-sm:rounded-b-none">
       @if (active(); as t) {
         <div class="flex max-h-[88dvh] flex-col">
           <!-- Modal Header -->
@@ -123,19 +123,36 @@ const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
               <div class="flex flex-wrap items-center gap-2 text-xs">
                 <span class="rounded-md px-2 py-0.5 font-bold" [class]="TICKET_STATUS[t.status].tone">{{ TICKET_STATUS[t.status].label }}</span>
                 <span class="rounded-md bg-white px-2 py-0.5 font-semibold text-[#23224E] ring-1 ring-[#e5e7eb]">{{ departmentLabel(t.department) }}</span>
-                <span class="font-mono text-[#666666]" dir="ltr">#{{ t.id }}</span>
+                <span class="font-mono text-[#666666]" dir="ltr" [title]="'' + t.id">#{{ ('' + t.id).slice(0, 8) }}</span>
               </div>
               <h1 id="ticket-detail-title" class="mt-2 text-lg font-extrabold text-[#23224E]">{{ t.summaryAr ?? 'تذكرة دعم' }}</h1>
             </div>
-            <button type="button" (click)="detailDialog.close()" class="rounded-xl px-2.5 py-1.5 text-[#666666] transition hover:bg-white hover:text-[#23224E]" aria-label="إغلاق">✕</button>
+            <button type="button" (click)="detailDialog.close()" class="inline-grid h-10 w-10 place-items-center rounded-xl text-[#666666] transition hover:bg-white hover:text-[#23224E]" aria-label="إغلاق"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
           </div>
 
-          <div class="flex-1 space-y-5 overflow-y-auto p-6">
+          <div role="tablist" aria-label="أقسام التذكرة" class="flex gap-1 border-b border-[#e5e7eb] bg-[#f8f9fa] px-4" (keydown.arrowleft)="toggleAdminTab()" (keydown.arrowright)="toggleAdminTab()">
+            <button type="button" role="tab" id="admin-tab-details" aria-controls="admin-panel-details" [attr.aria-selected]="adminTab() === 'details'" [attr.tabindex]="adminTab() === 'details' ? 0 : -1" (click)="adminTab.set('details')"
+              class="-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-4 text-sm font-bold transition"
+              [class]="adminTab() === 'details' ? 'border-[#3D3D96] text-[#3D3D96]' : 'border-transparent text-[#666666] hover:text-[#23224E]'">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+              التفاصيل والإدارة
+            </button>
+            <button type="button" role="tab" id="admin-tab-chat" aria-controls="admin-panel-chat" [attr.aria-selected]="adminTab() === 'chat'" [attr.tabindex]="adminTab() === 'chat' ? 0 : -1" (click)="adminTab.set('chat')"
+              class="-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-4 text-sm font-bold transition"
+              [class]="adminTab() === 'chat' ? 'border-[#3D3D96] text-[#3D3D96]' : 'border-transparent text-[#666666] hover:text-[#23224E]'">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+              المحادثة
+              <span class="rounded-full bg-[#3D3D96]/10 px-2 text-xs tabular-nums text-[#3D3D96]">{{ num(messages().length) }}</span>
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-6">
+            <div id="admin-panel-details" role="tabpanel" aria-labelledby="admin-tab-details" class="space-y-5" [hidden]="adminTab() !== 'details'">
             <!-- Metadata -->
             <dl class="grid grid-cols-2 gap-3 rounded-xl border border-[#e5e7eb] bg-[#f8f9fa]/60 p-4 text-sm sm:grid-cols-4">
               <div><dt class="text-xs text-[#666666]">الأولوية</dt><dd class="mt-0.5 font-bold text-[#23224E]">{{ priorityBadge(t.priority).label }}</dd></div>
               <div><dt class="text-xs text-[#666666]">النوع</dt><dd class="mt-0.5 font-bold text-[#23224E]">{{ intentLabel(t.intent) }}</dd></div>
-              <div><dt class="text-xs text-[#666666]">رقم العضوية</dt><dd class="mt-0.5 font-mono font-bold text-[#23224E]" dir="ltr">{{ t.membershipNumber ?? '—' }}</dd></div>
+              <div><dt class="text-xs text-[#666666]">رقم العضوية</dt><dd class="mt-0.5 font-mono font-bold text-[#23224E]" dir="ltr">{{ t.membershipNumber ?? 'زائر' }}</dd></div>
               <div><dt class="text-xs text-[#666666]">أُنشئت</dt><dd class="mt-0.5 text-xs font-semibold text-[#23224E]">{{ dateTime(t.createdAt) }}</dd></div>
               @if (t.requesterName) {
                 <div class="col-span-2"><dt class="text-xs text-[#666666]">الاسم المدخل للدعم</dt><dd class="mt-0.5 font-bold text-[#23224E]">{{ t.requesterName }}</dd></div>
@@ -144,85 +161,13 @@ const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
                 <div class="col-span-2"><dt class="text-xs text-[#666666]">البريد الإلكتروني للتواصل</dt><dd class="mt-0.5 font-mono text-xs font-semibold text-[#23224E]" dir="ltr">{{ t.requesterEmail }}</dd></div>
               }
             </dl>
-
-            <!-- Conversation thread -->
-            <section aria-label="محادثة التذكرة" class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70">
-              <div class="flex items-center justify-between border-b border-[#e5e7eb] px-4 py-3">
-                <h2 class="text-sm font-extrabold text-[#23224E]">المحادثة مع صاحب الطلب</h2>
-                <span class="text-xs text-[#666666]">{{ num(messages().length) }} رد</span>
+            <section aria-labelledby="ticket-question-title" class="rounded-xl border border-[#e5e7eb] bg-white p-4">
+              <div class="flex items-center justify-between gap-2 text-xs text-[#666666]">
+                <h2 id="ticket-question-title" class="font-bold text-[#3D3D96]">سؤال صاحب الطلب</h2>
+                <span>{{ dateTime(t.createdAt) }}</span>
               </div>
-
-              <div class="max-h-64 space-y-3 overflow-y-auto p-4" [attr.aria-busy]="loadingMessages()">
-                <article class="rounded-xl border border-[#e5e7eb] bg-white p-3.5">
-                  <div class="flex items-center justify-between gap-2 text-xs text-[#666666]">
-                    <span class="font-bold text-[#23224E]">سؤال صاحب الطلب</span>
-                    <span>{{ dateTime(t.createdAt) }}</span>
-                  </div>
-                  <p class="mt-1.5 whitespace-pre-line text-sm text-[#23224E]">{{ t.questionRedacted }}</p>
-                </article>
-
-                @if (messagesError()) {
-                  <div role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
-                    <span>{{ messagesError() }}</span>
-                    <button type="button" (click)="retryLoadMessages(t.id)" class="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-red-800 ring-1 ring-red-200 hover:bg-red-100">
-                      إعادة المحاولة
-                    </button>
-                  </div>
-                }
-
-                @for (m of messages(); track m.id) {
-                  <article
-                    class="max-w-[90%] rounded-xl p-3.5 text-sm"
-                    [class]="m.senderType === 'STAFF'
-                      ? 'me-auto border border-[#3D3D96]/20 bg-[#3D3D96] text-white'
-                      : 'ms-auto border border-[#e5e7eb] bg-white text-[#23224E]'"
-                  >
-                    <div class="flex items-center justify-between gap-3 text-xs"
-                         [class]="m.senderType === 'STAFF' ? 'text-white/75' : 'text-[#666666]'">
-                      <span class="font-bold" [class]="m.senderType === 'STAFF' ? 'text-white' : 'text-[#1E7A4D]'">
-                        {{ m.senderType === 'STAFF' ? m.senderNameAr + ' (الدعم)' : m.senderNameAr + ' (العضو)' }}
-                      </span>
-                      <span>{{ dateTime(m.createdAt) }}</span>
-                    </div>
-                    <p class="mt-1 whitespace-pre-line leading-relaxed">{{ m.body }}</p>
-                  </article>
-                }
-              </div>
-
-              @if (t.status !== 'CLOSED') {
-                <div class="border-t border-[#e5e7eb] bg-white p-4 rounded-b-2xl">
-                  <label for="staff-reply" class="block text-xs font-bold text-[#23224E]">إرسال رد لصاحب التذكرة</label>
-                  <textarea
-                    id="staff-reply"
-                    rows="2"
-                    maxlength="2000"
-                    placeholder="اكتب ردك هنا… عند الإرسال ستتحول الحالة تلقائياً إلى «بانتظار رد العضو»."
-                    [value]="replyDraft()"
-                    (input)="replyDraft.set($any($event.target).value)"
-                    class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] px-3 py-2 text-sm"
-                  ></textarea>
-                  @if (replyError()) {
-                    <p role="alert" class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{{ replyError() }}</p>
-                  }
-                  <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-[11px] text-[#666666]">
-                      {{ t.memberId ? 'تُنقّح البيانات الشخصية تلقائياً وتتحول الحالة إلى «بانتظار رد العضو».' : 'تذكرة زائر — يُسجّل الرد داخلياً ولا تتحول إلى «بانتظار رد العضو».' }}
-                    </span>
-                    <button
-                      type="button"
-                      (click)="sendReply(t)"
-                      [disabled]="sendingReply() || isBusy(t.id) || !replyDraft().trim()"
-                      class="rounded-xl bg-[#3D3D96] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#32327D] disabled:opacity-50"
-                    >
-                      {{ sendingReply() ? 'جارٍ الإرسال…' : t.memberId ? 'إرسال الرد وانتظار العضو' : 'إرسال الرد' }}
-                    </button>
-                  </div>
-                </div>
-              } @else {
-                <p class="border-t border-[#e5e7eb] px-4 py-3 text-xs font-semibold text-[#666666]">التذكرة مغلقة ولا تقبل ردوداً جديدة.</p>
-              }
+              <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#23224E]">{{ t.questionRedacted }}</p>
             </section>
-
             <!-- Triage form (status, assignee, internal note) -->
             <form (submit)="save($event, t)" class="space-y-4 rounded-2xl border border-[#e5e7eb] bg-white p-4">
               <h2 class="text-sm font-extrabold text-[#23224E]">إدارة التذكرة والملاحظات الداخلية</h2>
@@ -286,6 +231,83 @@ const closedRank = (t: TicketRow) => (t.status === 'CLOSED' ? 1 : 0);
                 <button type="submit" [disabled]="saving() || isBusy(t.id)" class="rounded-xl bg-[#23224E] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#3D3D96] disabled:opacity-60">{{ saving() ? 'جارٍ الحفظ…' : 'حفظ التغييرات' }}</button>
               </div>
             </form>
+            </div>
+            <div id="admin-panel-chat" role="tabpanel" aria-labelledby="admin-tab-chat" [hidden]="adminTab() !== 'chat'">
+            <!-- Conversation thread -->
+            <section aria-label="محادثة التذكرة" class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/70">
+              <div class="flex items-center justify-between border-b border-[#e5e7eb] px-4 py-3">
+                <h2 class="text-sm font-extrabold text-[#23224E]">المحادثة مع صاحب الطلب</h2>
+                <span class="text-xs text-[#666666]">{{ num(messages().length) }} رد</span>
+              </div>
+
+              <div class="max-h-[50dvh] min-h-40 space-y-3 overflow-y-auto p-4" [attr.aria-busy]="loadingMessages()">
+                <p class="rounded-xl border-s-4 border-[#3D3D96]/40 bg-white px-3.5 py-2.5 text-xs text-[#666666]">
+                  <span class="font-bold text-[#23224E]">سؤال صاحب الطلب:</span>
+                  <span class="line-clamp-2 whitespace-pre-line">{{ t.questionRedacted }}</span>
+                </p>
+
+                @if (messagesError()) {
+                  <div role="alert" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
+                    <span>{{ messagesError() }}</span>
+                    <button type="button" (click)="retryLoadMessages(t.id)" class="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-red-800 ring-1 ring-red-200 hover:bg-red-100">
+                      إعادة المحاولة
+                    </button>
+                  </div>
+                }
+
+                @for (m of messages(); track m.id) {
+                  <article
+                    class="max-w-[90%] rounded-xl p-3.5 text-sm"
+                    [class]="m.senderType === 'STAFF'
+                      ? 'me-auto border border-[#3D3D96]/20 bg-[#3D3D96] text-white'
+                      : 'ms-auto border border-[#e5e7eb] bg-white text-[#23224E]'"
+                  >
+                    <div class="flex items-center justify-between gap-3 text-xs"
+                         [class]="m.senderType === 'STAFF' ? 'text-white/75' : 'text-[#666666]'">
+                      <span class="font-bold" [class]="m.senderType === 'STAFF' ? 'text-white' : 'text-[#1E7A4D]'">
+                        {{ m.senderType === 'STAFF' ? m.senderNameAr + ' (الدعم)' : m.senderNameAr + ' (العضو)' }}
+                      </span>
+                      <span>{{ dateTime(m.createdAt) }}</span>
+                    </div>
+                    <p class="mt-1 whitespace-pre-line leading-relaxed">{{ m.body }}</p>
+                  </article>
+                }
+              </div>
+
+              @if (t.status !== 'CLOSED') {
+                <div class="border-t border-[#e5e7eb] bg-white p-4 rounded-b-2xl">
+                  <label for="staff-reply" class="block text-xs font-bold text-[#23224E]">إرسال رد لصاحب التذكرة</label>
+                  <textarea
+                    id="staff-reply"
+                    rows="2"
+                    maxlength="2000"
+                    placeholder="اكتب ردك هنا… عند الإرسال ستتحول الحالة تلقائياً إلى «بانتظار رد العضو»."
+                    [value]="replyDraft()"
+                    (input)="replyDraft.set($any($event.target).value)"
+                    class="mt-1.5 w-full rounded-xl border border-[#dfe3ee] px-3 py-2 text-sm"
+                  ></textarea>
+                  @if (replyError()) {
+                    <p role="alert" class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{{ replyError() }}</p>
+                  }
+                  <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] text-[#666666]">
+                      {{ t.memberId ? 'تُنقّح البيانات الشخصية تلقائياً وتتحول الحالة إلى «بانتظار رد العضو».' : 'تذكرة زائر — يُسجّل الرد داخلياً ولا تتحول إلى «بانتظار رد العضو».' }}
+                    </span>
+                    <button
+                      type="button"
+                      (click)="sendReply(t)"
+                      [disabled]="sendingReply() || isBusy(t.id) || !replyDraft().trim()"
+                      class="rounded-xl bg-[#3D3D96] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#32327D] disabled:opacity-50"
+                    >
+                      {{ sendingReply() ? 'جارٍ الإرسال…' : t.memberId ? 'إرسال الرد وانتظار العضو' : 'إرسال الرد' }}
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <p class="border-t border-[#e5e7eb] px-4 py-3 text-xs font-semibold text-[#666666]">التذكرة مغلقة ولا تقبل ردوداً جديدة.</p>
+              }
+            </section>
+            </div>
           </div>
         </div>
       }
@@ -324,6 +346,8 @@ export class AdminTicketsComponent implements OnInit {
   protected readonly department = signal<Department | null>(null);
   protected readonly priority = signal<TicketPriority | null>(null);
   protected readonly active = signal<TicketRow | null>(null);
+  /** The ticket dialog shows details & triage or the conversation, one at a time. */
+  protected readonly adminTab = signal<'details' | 'chat'>('details');
   protected readonly messages = signal<TicketMessage[]>([]);
   protected readonly loadingMessages = signal(false);
   protected readonly messagesError = signal<string | null>(null);
@@ -411,6 +435,12 @@ export class AdminTicketsComponent implements OnInit {
     void this.load();
   }
 
+  protected toggleAdminTab(): void {
+    const next = this.adminTab() === 'details' ? 'chat' : 'details';
+    this.adminTab.set(next);
+    queueMicrotask(() => document.getElementById(next === 'chat' ? 'admin-tab-chat' : 'admin-tab-details')?.focus());
+  }
+
   protected open(t: TicketRow): void {
     if (this.isBusy(t.id)) return;
     this.dialogSession++;
@@ -422,6 +452,7 @@ export class AdminTicketsComponent implements OnInit {
     this.assigneeDirty = false;
     this.selectedAssignee.set(t.assignedTo ?? '');
     this.active.set(t);
+    this.adminTab.set('details');
     this.dialog().nativeElement.showModal();
     void this.loadMessages(t.id);
   }

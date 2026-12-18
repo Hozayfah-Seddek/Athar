@@ -41,6 +41,14 @@ export function generateValidSaudiNationalId(prefix: '10' | '20' = '10'): string
   return base + String(checkDigit);
 }
 
+/**
+ * Phones and tablets (below 1024px): the two assistant panels share one corner, so only one is open.
+ * Wider screens: both can stay open side by side. No matchMedia (tests/SSR) counts as compact.
+ */
+export function isCompactViewport(): boolean {
+  return typeof matchMedia !== 'function' || matchMedia('(max-width: 1023.98px)').matches;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DemoHelperService {
   private readonly http = inject(HttpClient);
@@ -48,6 +56,10 @@ export class DemoHelperService {
   private nonce = 0;
 
   readonly busy = signal(false);
+  /** The floating assistant opened last; on compact screens the other one closes. */
+  readonly activeAssistant = signal<'ai' | 'demo' | null>(null);
+  /** Whether the AI assistant panel is open (the test helper moves beside it on wide screens). */
+  readonly aiOpen = signal(false);
 
   readonly registrationFillRequest = signal<{ preset: RegistrationPreset; nonce: number } | null>(
     null,

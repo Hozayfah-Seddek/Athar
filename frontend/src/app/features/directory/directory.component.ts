@@ -38,7 +38,7 @@ import { ApiService } from '../../core/services/api.service';
               role="tab"
               [attr.aria-selected]="tab() === 'MEMBERS'"
               (click)="tab.set('MEMBERS')"
-              class="rounded-lg px-4 py-2 text-sm font-bold transition"
+              class="min-h-10 rounded-lg px-4 text-sm font-bold transition"
               [class]="tab() === 'MEMBERS' ? 'bg-[#23224E] text-white' : 'text-[#666666] hover:text-[#23224E]'"
             >
               دليل الأعضاء ({{ entries().length }})
@@ -48,7 +48,7 @@ import { ApiService } from '../../core/services/api.service';
               role="tab"
               [attr.aria-selected]="tab() === 'ORGS'"
               (click)="tab.set('ORGS')"
-              class="rounded-lg px-4 py-2 text-sm font-bold transition"
+              class="min-h-10 rounded-lg px-4 text-sm font-bold transition"
               [class]="tab() === 'ORGS' ? 'bg-[#23224E] text-white' : 'text-[#666666] hover:text-[#23224E]'"
             >
               دليل المنشآت ({{ orgs().length }})
@@ -57,11 +57,11 @@ import { ApiService } from '../../core/services/api.service';
         </div>
 
         @if (tab() === 'MEMBERS' && allSpecialties().length > 0) {
-          <div class="flex flex-wrap gap-2" role="group" aria-label="تصفية حسب التخصص والمجال">
+          <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="تصفية حسب التخصص والمجال">
             <button
               type="button"
               (click)="selectedSpecialty.set(null)"
-              class="rounded-full border px-4 py-1.5 text-xs font-semibold transition"
+              class="inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition"
               [class]="selectedSpecialty() === null ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#e5e7eb] bg-white text-[#23224E] hover:border-[#3D3D96]'"
             >
               الكل ({{ entries().length }})
@@ -70,7 +70,7 @@ import { ApiService } from '../../core/services/api.service';
               <button
                 type="button"
                 (click)="selectedSpecialty.set(spec)"
-                class="rounded-full border px-4 py-1.5 text-xs font-semibold transition"
+                class="inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition"
                 [class]="selectedSpecialty() === spec ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#e5e7eb] bg-white text-[#23224E] hover:border-[#3D3D96]'"
               >
                 {{ spec }}
@@ -82,7 +82,7 @@ import { ApiService } from '../../core/services/api.service';
         @if (loading()) {
           <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
             @for (i of [1, 2, 3]; track i) {
-              <div class="h-48 animate-pulse rounded-2xl bg-slate-200/70"></div>
+              <div class="h-48 ui-skeleton rounded-2xl bg-slate-200/70"></div>
             }
           </div>
         } @else if (tab() === 'MEMBERS') {
@@ -100,14 +100,17 @@ import { ApiService } from '../../core/services/api.service';
           } @else {
             <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               @for (entry of filtered(); track entry.fullNameAr + entry.tierNameAr) {
-                <article class="flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
+                <article class="ui-card ui-reveal flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
                   <div>
                     <div class="flex items-start justify-between gap-2">
-                      <div>
+                      <div class="flex min-w-0 items-center gap-3">
+                        <span class="inline-grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--cxa-indigo-soft)] text-base font-extrabold text-[var(--cxa-indigo)]" aria-hidden="true">{{ entry.fullNameAr.trim().charAt(0) }}</span>
+                      <div class="min-w-0">
                         <h2 class="text-lg font-bold text-[#23224E]">{{ entry.fullNameAr }}</h2>
                         @if (entry.fullNameEn) {
                           <p class="text-xs text-[#666666]" dir="ltr">{{ entry.fullNameEn }}</p>
                         }
+                      </div>
                       </div>
                       <span class="rounded-full bg-[#3D3D96]/10 px-3 py-1 text-xs font-bold text-[#3D3D96]">
                         {{ entry.tierNameAr }}
@@ -157,10 +160,13 @@ import { ApiService } from '../../core/services/api.service';
           } @else {
             <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               @for (org of orgs(); track org.id) {
-                <article class="flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
+                <article class="ui-card ui-reveal flex flex-col justify-between rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
                   <div>
                     <div class="flex items-start justify-between gap-2">
-                      <h2 class="text-lg font-bold text-[#23224E]">{{ org.companyName }}</h2>
+                      <div class="flex min-w-0 items-center gap-3">
+                        <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18ZM6 12H4a2 2 0 0 0-2 2v8h4M18 9h2a2 2 0 0 1 2 2v11h-4M10 6h4M10 10h4M10 14h4M10 18h4" /></svg></span>
+                        <h2 class="text-lg font-bold text-[#23224E]">{{ org.companyName }}</h2>
+                      </div>
                       <span class="rounded-full bg-[#1E7A4D]/10 px-3 py-1 text-xs font-bold text-[#1E7A4D]">
                         {{ org.tierNameAr }}
                       </span>

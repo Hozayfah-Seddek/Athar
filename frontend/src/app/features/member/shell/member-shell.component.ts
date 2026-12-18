@@ -46,10 +46,10 @@ interface NavItem {
                       <svg
                         aria-hidden="true"
                         viewBox="0 0 24 24"
-                        class="h-[18px] w-[18px] shrink-0 opacity-85"
+                        class="h-5 w-5 shrink-0"
                         fill="none"
                         stroke="currentColor"
-                        stroke-width="1.8"
+                        stroke-width="2"
                         stroke-linecap="round"
                         stroke-linejoin="round"
                       >

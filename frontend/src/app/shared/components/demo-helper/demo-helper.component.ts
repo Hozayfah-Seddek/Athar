@@ -6,6 +6,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { WarningService } from '../../../core/services/warning.service';
 import {
   DemoHelperService,
+  isCompactViewport,
   DemoPersona,
   RegistrationPreset,
 } from '../../../core/services/demo-helper.service';
@@ -204,7 +205,10 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
   template: `
       <aside
         aria-label="مساعد سيناريوهات الاختبار"
-        class="fixed top-24 start-5 z-[60] max-w-[calc(100dvw-2.5rem)]"
+        class="fixed bottom-[5.5rem] end-5 z-[60] flex max-w-[calc(100dvw-2.5rem)] flex-col items-end"
+        [class.hidden]="demo.aiOpen() && compact()"
+        [style.inset-inline-end]="demo.aiOpen() && !compact() ? '27.25rem' : null"
+        [style.bottom]="demo.aiOpen() && !compact() ? '1.25rem' : null"
         [style.transform]="dragTransform()"
       >
         @if (minimized()) {
@@ -213,20 +217,20 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
             (pointerdown)="onPillPointerDown($event)"
             (click)="onPillClick()"
             aria-label="فتح مساعد الاختبار (اسحب للتحريك)"
-            class="qistas-chat-fab demo-fab ai-fab inline-flex touch-none items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-bold text-white"
+            class="qistas-chat-fab demo-fab ai-fab inline-flex touch-none items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-bold text-white max-lg:px-3"
           >
             <span class="relative inline-flex h-7 w-7 items-center justify-center rounded-xl bg-white/15" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M10 2v7.5L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9.5V2" />
                 <path d="M8.5 2h7M7 16h10" />
               </svg>
-              <span class="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border border-[#047857] bg-amber-300"></span>
+              <span class="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border border-white bg-[var(--cxa-success)]"></span>
             </span>
-            <span>مساعد الاختبار</span>
+            <span class="max-lg:visually-hidden">مساعد الاختبار</span>
           </button>
         } @else {
           <div
-            class="flex max-h-[calc(100dvh-7.5rem)] w-[23.5rem] max-w-full flex-col overflow-hidden rounded-2xl border border-[#23224E]/15 bg-white text-[#23224E] shadow-2xl"
+            class="ui-enter flex max-h-[min(34rem,calc(100dvh-8rem))] w-[25rem] max-w-full flex-col overflow-hidden rounded-2xl border border-white/15 bg-white text-[#23224E] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)]"
           >
             <!-- Draggable Top Bar (Qistas Boarding Helper style, non-blocking) -->
             <div
@@ -473,6 +477,8 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
 })
 export class DemoHelperComponent implements OnInit {
   protected readonly demo = inject(DemoHelperService);
+  /** Below 1024px: the two assistants share one corner, so only one is open at a time. */
+  protected readonly compact = signal(isCompactViewport());
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toastService = inject(ToastService);
@@ -482,7 +488,7 @@ export class DemoHelperComponent implements OnInit {
   protected readonly caseScenarios = SCENARIOS.filter((s) => s.group === 'CASE');
   protected readonly aiQuestionGroups = AI_QUESTION_GROUPS;
 
-  protected readonly minimized = signal(false);
+  protected readonly minimized = signal(true);
   protected readonly selectedPersona = signal<DemoPersona>('GUEST');
   protected readonly selectedScenarioId = signal<string>('GUEST');
   protected readonly regPreset = signal<RegistrationPreset>('INDIVIDUAL_AMBASSADOR');
@@ -491,6 +497,7 @@ export class DemoHelperComponent implements OnInit {
   protected readonly questionCopyError = signal<string | null>(null);
   protected readonly toast = signal<string | null>(null);
   private readonly questionDialog = viewChild<ElementRef<HTMLElement>>('questionDialog');
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private questionDialogOpener: HTMLElement | null = null;
 
   private readonly offset = signal({ x: 0, y: 0 });
@@ -507,6 +514,18 @@ export class DemoHelperComponent implements OnInit {
     effect(() => {
       this.auth.me();
       untracked(() => this.syncPersonaFromAuth());
+    });
+    // Phones/tablets: opening the AI assistant folds this panel back into its button.
+    // Wide screens: both stay open and this panel moves beside the AI panel.
+    effect(() => {
+      if (this.demo.activeAssistant() === 'ai' && isCompactViewport()) untracked(() => this.minimized.set(true));
+    });
+    if (typeof matchMedia === 'function') {
+      const mq = matchMedia('(max-width: 1023.98px)');
+      mq.addEventListener?.('change', (e) => this.compact.set(e.matches));
+    }
+    effect(() => {
+      if (!this.minimized()) untracked(() => this.demo.activeAssistant.set('demo'));
     });
   }
 
@@ -546,7 +565,19 @@ export class DemoHelperComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   protected onDialogEscape(): void {
-    if (this.questionTestsOpen()) this.closeQuestionTests();
+    if (this.questionTestsOpen()) {
+      this.closeQuestionTests();
+      return;
+    }
+    if (this.minimized()) return;
+    // If focus was inside the panel, hand it to the launcher that replaces the panel.
+    const focusWasInside = this.hostEl.nativeElement.contains(document.activeElement);
+    this.minimized.set(true);
+    if (focusWasInside) {
+      setTimeout(() =>
+        this.hostEl.nativeElement.querySelector<HTMLButtonElement>('button[aria-label^="فتح مساعد الاختبار"]')?.focus(),
+      );
+    }
   }
 
   @HostListener('document:keydown.tab', ['$event'])

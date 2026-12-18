@@ -1,0 +1,287 @@
+/*
+ * Athar UI kit — site-wide interaction & motion layer.
+ * Source: UI UX Pro Max design system for Athar (Minimalism & Swiss, motion 5/10, density 6/10),
+ * built on the official CXA tokens in cxa-tokens.css. Only transform/opacity are animated,
+ * and every animation is disabled under prefers-reduced-motion.
+ */
+
+/* ── Focus: one visible ring everywhere ── */
+:where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--cxa-line-focus, #3d3d96);
+  outline-offset: 2px;
+}
+
+/* ── Press feedback on every button ── */
+:where(button):not(:disabled):active {
+  transform: scale(0.98);
+}
+
+:where(button) {
+  transition:
+    background-color var(--cxa-dur-fast) var(--cxa-ease),
+    border-color var(--cxa-dur-fast) var(--cxa-ease),
+    color var(--cxa-dur-fast) var(--cxa-ease),
+    box-shadow var(--cxa-dur-fast) var(--cxa-ease),
+    transform var(--cxa-dur-instant) var(--cxa-ease);
+}
+
+/* ── Cards: lift on hover (pointer devices only) ── */
+.ui-card {
+  transition:
+    transform var(--cxa-dur-base) var(--cxa-ease),
+    box-shadow var(--cxa-dur-base) var(--cxa-ease),
+    border-color var(--cxa-dur-base) var(--cxa-ease);
+}
+
+@media (hover: hover) {
+  .ui-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--cxa-e3);
+  }
+}
+
+/* ── Reveal on scroll: CSS scroll-driven, no JS; content is simply visible where unsupported ── */
+@supports (animation-timeline: view()) {
+  .ui-reveal {
+    animation: ui-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+}
+
+@keyframes ui-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ── Page sections fade up once on load ── */
+/* fill-mode "backwards": no transform stays applied after the entrance, so fixed/overlay children
+   inside the container are never re-anchored to it. */
+.ui-enter {
+  animation: ui-enter var(--cxa-dur-page) var(--cxa-ease-enter) backwards;
+}
+
+.ui-enter-2 {
+  animation-delay: 60ms;
+}
+
+.ui-enter-3 {
+  animation-delay: 120ms;
+}
+
+@keyframes ui-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ── Native dialogs: shared entrance (components with their own animation keep it) ── */
+:where(dialog[open]:not(.warning-dialog)) {
+  animation: ui-dialog-in var(--cxa-dur-slow) var(--cxa-ease) both;
+}
+
+:where(dialog[open]:not(.warning-dialog))::backdrop {
+  animation: ui-fade var(--cxa-dur-base) var(--cxa-ease-enter) both;
+}
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── Field groups: show the .error-msg that follows a wrapped field or a date group ── */
+.ui-field:has(:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback)) + .error-msg,
+.ui-date-group:has(select:is(:user-invalid, .user-invalid-fallback)) ~ .error-msg {
+  display: block;
+}
+
+/* ── Skeleton loading ── */
+.ui-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--cxa-cloud);
+  color: transparent !important;
+}
+
+.ui-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  animation: ui-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes ui-shimmer {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+/* ── Progress bars fill in ── */
+.ui-progress-fill {
+  transform-origin: right;
+  animation: ui-grow 700ms var(--cxa-ease) both;
+}
+
+@keyframes ui-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+
+/* ════════════════════════════════════════════════════════════════════
+ * Restrained palette (Salma, 18 Dec): outside the admin dashboard the site
+ * uses only the brand neutrals (ink / indigo / paper), GREEN as the accent
+ * and RED as the one extra signal colour. Legacy amber / sky / rose / indigo
+ * tints are folded into neutrals here. The admin area (data-ui-scope="admin")
+ * keeps its expressive semantic colours.
+ * Unlayered on purpose: it must win over Tailwind's utilities layer.
+ * ════════════════════════════════════════════════════════════════════ */
+:is(.bg-amber-50, .bg-amber-100, .bg-sky-50, .bg-indigo-50, .bg-indigo-100, .bg-rose-50, .bg-yellow-50):not([data-ui-scope='admin'] *),
+:is(.bg-amber-50\/70, .bg-amber-50\/80, .bg-sky-50\/70):not([data-ui-scope='admin'] *) {
+  background-color: var(--cxa-cloud);
+}
+:is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-amber-950, .text-sky-900, .text-sky-950, .text-indigo-700, .text-indigo-900, .text-rose-900):not([data-ui-scope='admin'] *) {
+  color: var(--cxa-ink);
+}
+:is(.border-amber-200, .border-amber-300, .border-amber-400, .border-sky-200, .border-sky-300, .ring-amber-200, .ring-rose-200, .ring-indigo-200):not([data-ui-scope='admin'] *) {
+  border-color: var(--cxa-line);
+  --tw-ring-color: var(--cxa-line);
+}
+:is(.bg-amber-300, .bg-amber-500):not([data-ui-scope='admin'] *) {
+  background-color: var(--cxa-success);
+}
+:is(.hover\:bg-amber-100, .hover\:bg-amber-50):hover:not([data-ui-scope='admin'] *) {
+  background-color: var(--cxa-surface);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Icons: one stroke family, clearly sized, and a short response to the
+ * pointer / keyboard (never a looping animation).
+ * ════════════════════════════════════════════════════════════════════ */
+:where(a, button, [role='button'], summary) svg {
+  transition: transform var(--cxa-dur-base) var(--cxa-ease), color var(--cxa-dur-fast) var(--cxa-ease);
+}
+@media (hover: hover) {
+  :where(a, button, [role='button'], summary):hover svg:not(.select-arrow) {
+    transform: translateY(-1px) scale(1.1);
+  }
+}
+:where(a, button, [role='button'], summary):focus-visible svg:not(.select-arrow) {
+  transform: scale(1.1);
+}
+/* Link arrows slide toward the reading direction (RTL: left) on hover. */
+@media (hover: hover) {
+  :is(a, button):hover .ui-arrow {
+    transform: translateX(-4px);
+  }
+}
+
+/* Icon chip: a soft round tile behind a feature/KPI icon. */
+.ui-icon-chip {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: var(--cxa-indigo);
+  color: var(--cxa-white);
+  box-shadow: 0 1px 2px rgb(35 34 78 / 0.18);
+  transition: transform var(--cxa-dur-base) var(--cxa-ease), background-color var(--cxa-dur-base) var(--cxa-ease);
+}
+.ui-icon-chip svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+@media (hover: hover) {
+  :is(a, button, .ui-card):hover .ui-icon-chip {
+    transform: translateY(-2px);
+    background: var(--cxa-ink);
+  }
+}
+/* Icons entering with their card. */
+.ui-reveal .ui-icon-chip {
+  animation: ui-icon-pop 420ms var(--cxa-ease) both;
+  animation-delay: 120ms;
+}
+@keyframes ui-icon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Rhythm: consistent breathing room for headed sections and card grids.
+ * ════════════════════════════════════════════════════════════════════ */
+.ui-section + .ui-section {
+  margin-top: 2.5rem;
+}
+.ui-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--cxa-ink);
+}
+.ui-section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--cxa-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-reveal .ui-icon-chip,
+  .ui-reveal,
+  .ui-enter,
+  .ui-progress-fill,
+  :where(dialog[open]),
+  :where(dialog[open])::backdrop {
+    animation: none !important;
+  }
+
+  .ui-skeleton::after {
+    animation: none;
+  }
+
+  /* !important: the normal-motion hover/focus rules are more specific than this reset. */
+  .ui-card:hover,
+  :is(a, button, .ui-card):hover .ui-icon-chip,
+  :where(a, button, [role='button'], summary):is(:hover, :focus-visible) svg,
+  :is(a, button):hover .ui-arrow,
+  :where(button):not(:disabled):active {
+    transform: none !important;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Legibility: clear icons and no text below 12px anywhere on the site.
+ * ════════════════════════════════════════════════════════════════════ */
+svg[stroke-width='1.5'],
+svg[stroke-width='1.6'],
+svg[stroke-width='1.75'],
+svg[stroke-width='1.8'] {
+  stroke-width: 2;
+}
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 0.75rem;
+}
