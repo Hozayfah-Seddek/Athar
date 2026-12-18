@@ -23,7 +23,7 @@ import { CheckInCode } from '../admin.models';
         } @else if (image()) {
           <p class="font-bold text-slate-900" [class]="fullscreen() ? 'text-3xl' : 'text-sm'">امسح الرمز بكاميرا جوالك لتسجيل حضورك</p>
           <img [src]="image()" alt="رمز QR لتسجيل الحضور" class="my-3 aspect-square w-full" [style.max-width]="fullscreen() ? '70vh' : '16rem'" />
-          <p class="text-slate-500" [class]="fullscreen() ? 'text-lg' : 'text-xs'" aria-live="off">يتجدد الرمز تلقائياً خلال {{ secondsLeft() }} ث</p>
+          <p class="text-slate-500" [class]="fullscreen() ? 'text-lg' : 'text-xs'">رمز ثابت لهذه الفعالية، يمكن طباعته. يعمل خلال وقت تسجيل الحضور فقط.</p>
         }
         <button type="button" (click)="toggleFullscreen()" class="mt-3 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100">
           {{ fullscreen() ? 'إغلاق ملء الشاشة' : 'عرض بملء الشاشة' }}

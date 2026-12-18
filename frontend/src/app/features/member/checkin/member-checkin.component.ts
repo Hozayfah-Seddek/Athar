@@ -123,7 +123,7 @@ function messageFor(e: unknown): string {
   if (!(e instanceof HttpErrorResponse)) return 'حدث خطأ غير متوقع. حاول مرة أخرى.';
   const detail = String((e.error as { detail?: string } | null)?.detail ?? '');
   if (e.status === 0) return 'لا يوجد اتصال بالإنترنت. تأكد من الاتصال وامسح الرمز مرة أخرى.';
-  if (detail.startsWith('Check-in code expired')) return 'انتهت صلاحية الرمز (يتجدد كل 30 ثانية). امسح الرمز الظاهر على الشاشة الآن.';
+  if (detail.startsWith('Check-in code expired')) return 'الرمز لا يخص هذه الفعالية. امسح رمز الفعالية المعروض في القاعة.';
   if (detail.startsWith('Check-in is closed')) return 'التسجيل مغلق لهذه الفعالية الآن. يفتح قبل البداية بساعتين.';
   if (detail.startsWith('No active member')) return 'عضويتك غير نشطة (منتهية أو موقوفة أو بانتظار السداد). جدّد عضويتك من لوحتك أو راجع مكتب العضويات.';
   if (detail.startsWith('Only members')) return 'هذا الحساب ليس حساب عضو. سجّل الدخول بحساب العضو.';

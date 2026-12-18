@@ -19,12 +19,13 @@ import java.util.Base64;
 import java.util.UUID;
 
 /**
- * Rotating attendance codes for the QR that staff show at an activity. Members scan it with their
- * own phone, so the code must prove they are in the room: it changes every {@link #ROTATION}, and a
- * photo sent to someone at home stops working within about two minutes. That window is wide enough
- * for a signed-out member to sign in after scanning and come back to the same check-in link.
+ * Attendance codes for the QR that staff show (or print) at an activity. Each activity has one fixed
+ * code, so a single QR works all event long; members can use it only while check-in is open
+ * ({@link #isOpen}), and a second scan adds no points. {@link #ROTATION} is only how often the staff
+ * screen re-checks the activity.
  *
- * <p>Codes are an HMAC of the activity id and the current time slot. The key comes from the
+ * <p>Codes are an HMAC of the activity id. Set {@code ATHAR_CHECKIN_KEY} so a printed QR survives
+ * server restarts. The key comes from the
  * {@code ATHAR_CHECKIN_KEY} environment variable (base64, at least 32 bytes) when the app runs on more
  * than one instance, so a code shown by one instance is accepted by another. Without it each instance
  * makes a random key at start-up: fine for the single-instance setups we ship (docker-compose, Replit),
@@ -43,8 +44,6 @@ public class CheckInCodeService {
     private static final Logger LOG = LoggerFactory.getLogger(CheckInCodeService.class);
     private static final int TOKEN_BYTES = 16;
     private static final int MIN_KEY_BYTES = 32;
-    /** Codes accepted besides the current one (4 x 30 s): time to scan, sign in and come back. */
-    private static final int GRACE_SLOTS = 3;
 
     private final byte[] key;
 
@@ -59,24 +58,23 @@ public class CheckInCodeService {
 
     public record Code(String token, Instant expiresAt) {}
 
-    /** The code to show right now for this activity. */
+    /**
+     * The code for this activity. It is fixed per activity (one QR can be printed or shown all event
+     * long); {@code expiresAt} only tells the staff screen when to re-check the activity.
+     */
     public Code current(UUID activityId, Instant now) {
         long slot = slot(now);
-        return new Code(token(activityId, slot), Instant.ofEpochSecond((slot + 1) * ROTATION.toSeconds()));
+        return new Code(token(activityId), Instant.ofEpochSecond((slot + 1) * ROTATION.toSeconds()));
     }
 
     /**
-     * True for the current code and the {@link #GRACE_SLOTS} before it, so a member who scans as the
-     * screen changes, or who has to sign in first, is still accepted. Compared in constant time.
+     * True when the token is this activity's code. The time window is enforced separately by
+     * {@link #isOpen}. Compared in constant time.
      */
     public boolean isValid(UUID activityId, String token, Instant now) {
         if (token == null || token.isBlank()) return false;
         byte[] given = token.strip().getBytes(StandardCharsets.US_ASCII);
-        long slot = slot(now);
-        for (long s = slot; s >= slot - GRACE_SLOTS; s--) {
-            if (MessageDigest.isEqual(given, token(activityId, s).getBytes(StandardCharsets.US_ASCII))) return true;
-        }
-        return false;
+        return MessageDigest.isEqual(given, token(activityId).getBytes(StandardCharsets.US_ASCII));
     }
 
     /** Members may check themselves in from {@link #OPENS_BEFORE} before the start to {@link #CLOSES_AFTER} after it. */
@@ -88,11 +86,11 @@ public class CheckInCodeService {
         return Math.floorDiv(now.getEpochSecond(), ROTATION.toSeconds());
     }
 
-    private String token(UUID activityId, long slot) {
+    private String token(UUID activityId) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(key, "HmacSHA256"));
-            byte[] digest = mac.doFinal(("checkin:" + activityId + ":" + slot).getBytes(StandardCharsets.US_ASCII));
+            byte[] digest = mac.doFinal(("checkin:" + activityId).getBytes(StandardCharsets.US_ASCII));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(Arrays.copyOf(digest, TOKEN_BYTES));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("HmacSHA256 unavailable", e);

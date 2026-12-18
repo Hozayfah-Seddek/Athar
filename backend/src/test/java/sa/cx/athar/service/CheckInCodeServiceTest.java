@@ -19,19 +19,17 @@ class CheckInCodeServiceTest {
     private final Instant now = Instant.parse("2026-11-20T18:00:10Z");
 
     @Test
-    void codeOnScreenAndThePreviousOneAreAccepted() {
+    void eachActivityHasOneFixedCode() {
         String shown = codes.current(ACTIVITY_A, now).token();
         assertThat(codes.isValid(ACTIVITY_A, shown, now)).isTrue();
-        // The screen changed a moment ago: the member scanned the code that was just replaced.
-        assertThat(codes.isValid(ACTIVITY_A, shown, now.plus(CheckInCodeService.ROTATION))).isTrue();
-        // A signed-out member scanned, signed in, and came back to the same link a minute and a half later.
-        assertThat(codes.isValid(ACTIVITY_A, shown, now.plus(CheckInCodeService.ROTATION.multipliedBy(3)))).isTrue();
+        // The same printed QR keeps working all event long.
+        assertThat(codes.current(ACTIVITY_A, now.plus(Duration.ofHours(5))).token()).isEqualTo(shown);
+        assertThat(codes.isValid(ACTIVITY_A, shown, now.plus(Duration.ofHours(5)))).isTrue();
     }
 
     @Test
-    void oldPhotosOtherActivitiesAndGarbageAreRejected() {
+    void otherActivitiesAndGarbageAreRejected() {
         String shown = codes.current(ACTIVITY_A, now).token();
-        assertThat(codes.isValid(ACTIVITY_A, shown, now.plus(CheckInCodeService.ROTATION.multipliedBy(5)))).isFalse();
         assertThat(codes.isValid(ACTIVITY_B, shown, now)).isFalse();
         assertThat(codes.isValid(ACTIVITY_A, shown + "x", now)).isFalse();
         assertThat(codes.isValid(ACTIVITY_A, "", now)).isFalse();
