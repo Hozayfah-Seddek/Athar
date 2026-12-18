@@ -13,6 +13,7 @@ describe('DemoHelperComponent question tests', () => {
   let demo: {
     busy: ReturnType<typeof signal<boolean>>;
     activeAssistant: ReturnType<typeof signal<'ai' | 'demo' | null>>;
+    aiOpen: ReturnType<typeof signal<boolean>>;
     impersonate: ReturnType<typeof vi.fn>;
     requestAiPrompt: ReturnType<typeof vi.fn>;
   };
@@ -28,6 +29,7 @@ describe('DemoHelperComponent question tests', () => {
     demo = {
       busy: signal(false),
       activeAssistant: signal<'ai' | 'demo' | null>(null),
+      aiOpen: signal(false),
       impersonate: vi.fn().mockResolvedValue({
         authenticated: true,
         username: 'member@athar.cx.sa',

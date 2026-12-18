@@ -1,19 +1,19 @@
-/* Toasts: top of the screen under the navbar, light cards with a semantic accent. */
+/* Toasts: bottom-right (the start side in RTL), away from the floating assistants on the left;
+   light cards with a semantic accent. */
 .toast-container {
   position: fixed;
   inset: auto;
-  inset-block-start: calc(var(--cxa-nav-h, 76px) + 0.75rem);
-  /* Centered, so it never sits on top of the floating assistant panels (anchored to the end side). */
-  inset-inline: 0;
+  inset-block-end: 1rem;
+  inset-inline-start: 1rem;
   z-index: 9999;
   display: none;
   flex-direction: column;
   gap: 0.625rem;
   pointer-events: none;
   width: min(26rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - var(--cxa-nav-h, 76px) - 1.5rem);
+  max-height: calc(100dvh - 2rem);
   overflow-y: auto;
-  margin: 0 auto;
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -172,7 +172,7 @@
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(-0.75rem);
+    transform: translateY(0.75rem);
   }
 }
 
@@ -188,7 +188,7 @@
 @media (max-width: 640px) {
   .toast-container {
     inset-inline: 0.75rem;
-    inset-block-start: calc(var(--cxa-nav-h, 76px) + 0.5rem);
+    inset-block-end: 0.75rem;
     width: auto;
   }
 }

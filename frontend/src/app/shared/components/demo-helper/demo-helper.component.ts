@@ -6,6 +6,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { WarningService } from '../../../core/services/warning.service';
 import {
   DemoHelperService,
+  isCompactViewport,
   DemoPersona,
   RegistrationPreset,
 } from '../../../core/services/demo-helper.service';
@@ -220,6 +221,9 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
       <aside
         aria-label="مساعد سيناريوهات الاختبار"
         class="fixed bottom-[5.5rem] end-5 z-[60] flex max-w-[calc(100dvw-2.5rem)] flex-col items-end"
+        [class.hidden]="demo.aiOpen() && compact()"
+        [style.inset-inline-end]="demo.aiOpen() && !compact() ? '27.25rem' : null"
+        [style.bottom]="demo.aiOpen() && !compact() ? '1.25rem' : null"
         [style.transform]="dragTransform()"
       >
         @if (minimized()) {
@@ -514,6 +518,8 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
 })
 export class DemoHelperComponent implements OnInit {
   protected readonly demo = inject(DemoHelperService);
+  /** Below 1024px: the two assistants share one corner, so only one is open at a time. */
+  protected readonly compact = signal(isCompactViewport());
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toastService = inject(ToastService);
@@ -552,10 +558,15 @@ export class DemoHelperComponent implements OnInit {
       this.auth.me();
       untracked(() => this.syncPersonaFromAuth());
     });
-    // Opening the AI assistant folds this panel back into its button.
+    // Phones/tablets: opening the AI assistant folds this panel back into its button.
+    // Wide screens: both stay open and this panel moves beside the AI panel.
     effect(() => {
-      if (this.demo.activeAssistant() === 'ai') untracked(() => this.minimized.set(true));
+      if (this.demo.activeAssistant() === 'ai' && isCompactViewport()) untracked(() => this.minimized.set(true));
     });
+    if (typeof matchMedia === 'function') {
+      const mq = matchMedia('(max-width: 1023.98px)');
+      mq.addEventListener?.('change', (e) => this.compact.set(e.matches));
+    }
     effect(() => {
       if (!this.minimized()) untracked(() => this.demo.activeAssistant.set('demo'));
     });

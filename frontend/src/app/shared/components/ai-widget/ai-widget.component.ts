@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { DemoHelperService } from '../../../core/services/demo-helper.service';
+import { DemoHelperService, isCompactViewport } from '../../../core/services/demo-helper.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ChatResponse } from '../../../core/models/athar.models';
 
@@ -578,12 +578,16 @@ export class AiWidgetComponent {
         });
       }
     });
-    // Only one floating assistant at a time: the test helper and this one close each other.
+    // On phones/tablets only one floating assistant is open at a time; wide screens allow both.
     effect(() => {
-      if (this.open()) untracked(() => this.demoHelper.activeAssistant.set('ai'));
+      const open = this.open();
+      untracked(() => {
+        this.demoHelper.aiOpen.set(open);
+        if (open) this.demoHelper.activeAssistant.set('ai');
+      });
     });
     effect(() => {
-      if (this.demoHelper.activeAssistant() === 'demo') untracked(() => this.close());
+      if (this.demoHelper.activeAssistant() === 'demo' && isCompactViewport()) untracked(() => this.close());
     });
     effect(() => {
       const req = this.demoHelper.aiPromptRequest();
