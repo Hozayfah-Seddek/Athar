@@ -151,8 +151,10 @@ public class DemoHelperController {
                 }
             });
         }
-        CheckInCodeService.Code code = checkInCodeService.current(live.getId(), Instant.now());
-        return new CheckInLinkResponse(live.getId().toString(), code.token(), live.getTitleAr());
+        if (CheckInCodeService.ensureToken(live)) {
+            activities.save(live);
+        }
+        return new CheckInLinkResponse(live.getId().toString(), live.getCheckinToken(), live.getTitleAr());
     }
 
     private Activity ensureLiveActivity() {

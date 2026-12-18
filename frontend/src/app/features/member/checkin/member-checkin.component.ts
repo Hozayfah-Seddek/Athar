@@ -48,7 +48,7 @@ type State =
               عند حضورك لأي فعالية، وجّه كاميرا جوالك نحو رمز QR المعروض على الشاشة ليُفتح هذا الرابط تلقائياً وتُحتسب نقاط الأثر في رصيدك.
             </p>
             <p class="mt-4 rounded-2xl border border-[#3D3D96]/15 bg-[#EDEDF7]/70 px-4 py-3 text-xs leading-relaxed text-[#23224E]">
-              يتجدد رمز الحضور كل 30 ثانية ويُفتح التسجيل قبل بداية الفعالية بساعتين.
+              يُفتح التسجيل الذاتي قبل بداية الفعالية بساعتين ويستمر لمدة 12 ساعة.
             </p>
           }
           @case ('loading') {
@@ -145,7 +145,7 @@ function messageFor(e: unknown): string {
   if (!(e instanceof HttpErrorResponse)) return 'حدث خطأ غير متوقع. حاول مرة أخرى.';
   const detail = String((e.error as { detail?: string } | null)?.detail ?? '');
   if (e.status === 0) return 'لا يوجد اتصال بالإنترنت. تأكد من الاتصال وامسح الرمز مرة أخرى.';
-  if (detail.startsWith('Check-in code expired')) return 'انتهت صلاحية الرمز (يتجدد كل 30 ثانية). امسح الرمز الظاهر على الشاشة الآن.';
+  if (detail.startsWith('Check-in code expired')) return 'رمز الحضور غير صالح. تأكد من مسح الرمز المعتمد لهذه الفعالية.';
   if (detail.startsWith('Check-in is closed')) return 'التسجيل مغلق لهذه الفعالية الآن. يفتح قبل البداية بساعتين.';
   if (detail.startsWith('Minimum level required:')) {
     const req = Number(detail.replace('Minimum level required:', '').trim()) || 2;

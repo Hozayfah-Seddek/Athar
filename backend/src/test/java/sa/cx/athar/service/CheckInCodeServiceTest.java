@@ -1,6 +1,7 @@
 package sa.cx.athar.service;
 
 import org.junit.jupiter.api.Test;
+import sa.cx.athar.model.Activity;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -19,30 +20,34 @@ class CheckInCodeServiceTest {
     private final Instant now = Instant.parse("2026-11-20T18:00:10Z");
 
     @Test
-    void codeOnScreenAndThePreviousOneAreAccepted() {
-        String shown = codes.current(ACTIVITY_A, now).token();
-        assertThat(codes.isValid(ACTIVITY_A, shown, now)).isTrue();
-        // The screen changed a moment ago: the member scanned the code that was just replaced.
-        assertThat(codes.isValid(ACTIVITY_A, shown, now.plus(CheckInCodeService.ROTATION))).isTrue();
-        // A signed-out member scanned, signed in, and came back to the same link a minute and a half later.
-        assertThat(codes.isValid(ACTIVITY_A, shown, now.plus(CheckInCodeService.ROTATION.multipliedBy(3)))).isTrue();
+    void ensureToken_assignsOnceAndStaysPermanent() {
+        Activity a = new Activity();
+        assertThat(CheckInCodeService.ensureToken(a)).isTrue();
+        String first = a.getCheckinToken();
+        assertThat(first).isNotBlank();
+        assertThat(CheckInCodeService.ensureToken(a)).isFalse();
+        assertThat(a.getCheckinToken()).isEqualTo(first);
     }
 
     @Test
-    void oldPhotosOtherActivitiesAndGarbageAreRejected() {
-        String shown = codes.current(ACTIVITY_A, now).token();
-        assertThat(codes.isValid(ACTIVITY_A, shown, now.plus(CheckInCodeService.ROTATION.multipliedBy(5)))).isFalse();
-        assertThat(codes.isValid(ACTIVITY_B, shown, now)).isFalse();
-        assertThat(codes.isValid(ACTIVITY_A, shown + "x", now)).isFalse();
-        assertThat(codes.isValid(ACTIVITY_A, "", now)).isFalse();
-        assertThat(codes.isValid(ACTIVITY_A, null, now)).isFalse();
-        // A different server key (e.g. another environment) never produces the same code.
-        assertThat(new CheckInCodeService(new byte[] {1}).isValid(ACTIVITY_A, shown, now)).isFalse();
+    void matches_acceptsExactTokenAndRejectsOthers() {
+        String token = CheckInCodeService.generateToken();
+        assertThat(CheckInCodeService.matches(token, token)).isTrue();
+        assertThat(CheckInCodeService.matches(token, " " + token + " ")).isTrue();
+        assertThat(CheckInCodeService.matches(token, token + "x")).isFalse();
+        assertThat(CheckInCodeService.matches(token, "")).isFalse();
+        assertThat(CheckInCodeService.matches(token, null)).isFalse();
+        assertThat(CheckInCodeService.matches(null, token)).isFalse();
     }
 
     @Test
-    void codeExpiresAtTheEndOfItsSlot() {
-        assertThat(codes.current(ACTIVITY_A, now).expiresAt()).isEqualTo(Instant.parse("2026-11-20T18:00:30Z"));
+    void current_isStaticAcrossTimeAndDistinctPerActivity() {
+        CheckInCodeService.Code c1 = codes.current(ACTIVITY_A, now);
+        CheckInCodeService.Code c2 = codes.current(ACTIVITY_A, now.plus(Duration.ofHours(5)));
+        assertThat(c1.token()).isEqualTo(c2.token());
+        assertThat(c1.expiresAt()).isNull();
+        assertThat(codes.isValid(ACTIVITY_A, c1.token(), now.plus(Duration.ofDays(30)))).isTrue();
+        assertThat(codes.isValid(ACTIVITY_B, c1.token(), now)).isFalse();
     }
 
     @Test
@@ -52,16 +57,6 @@ class CheckInCodeServiceTest {
         assertThat(CheckInCodeService.isOpen(start, start.minus(Duration.ofHours(3)))).isFalse();
         assertThat(CheckInCodeService.isOpen(start, start.plus(Duration.ofHours(12)))).isTrue();
         assertThat(CheckInCodeService.isOpen(start, start.plus(Duration.ofHours(13)))).isFalse();
-    }
-
-    @Test
-    void instancesSharingTheConfiguredKeyAcceptEachOthersCodes() {
-        String shared = Base64.getEncoder().encodeToString(new byte[32]);
-        CheckInCodeService a = new CheckInCodeService(shared);
-        CheckInCodeService b = new CheckInCodeService(shared);
-        assertThat(b.isValid(ACTIVITY_A, a.current(ACTIVITY_A, now).token(), now)).isTrue();
-        // Without a shared key every instance has its own random key.
-        assertThat(new CheckInCodeService("").isValid(ACTIVITY_A, new CheckInCodeService("").current(ACTIVITY_A, now).token(), now)).isFalse();
     }
 
     @Test

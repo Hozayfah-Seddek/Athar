@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.UUID;
+import sa.cx.athar.model.Activity;
 
 /**
  * Rotating attendance codes for the QR that staff show at an activity. Members scan it with their
@@ -41,10 +42,9 @@ public class CheckInCodeService {
     public static final Duration CLOSES_AFTER = Duration.ofHours(12);
 
     private static final Logger LOG = LoggerFactory.getLogger(CheckInCodeService.class);
+    private static final SecureRandom RNG = new SecureRandom();
     private static final int TOKEN_BYTES = 16;
     private static final int MIN_KEY_BYTES = 32;
-    /** Codes accepted besides the current one (4 x 30 s): time to scan, sign in and come back. */
-    private static final int GRACE_SLOTS = 3;
 
     private final byte[] key;
 
@@ -59,24 +59,34 @@ public class CheckInCodeService {
 
     public record Code(String token, Instant expiresAt) {}
 
-    /** The code to show right now for this activity. */
-    public Code current(UUID activityId, Instant now) {
-        long slot = slot(now);
-        return new Code(token(activityId, slot), Instant.ofEpochSecond((slot + 1) * ROTATION.toSeconds()));
+    public static String generateToken() {
+        byte[] bytes = new byte[TOKEN_BYTES];
+        RNG.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    /**
-     * True for the current code and the {@link #GRACE_SLOTS} before it, so a member who scans as the
-     * screen changes, or who has to sign in first, is still accepted. Compared in constant time.
-     */
+    /** Assigns a permanent token if the activity does not have one yet. Returns true when updated. */
+    public static boolean ensureToken(Activity activity) {
+        if (activity.getCheckinToken() != null && !activity.getCheckinToken().isBlank()) return false;
+        activity.setCheckinToken(generateToken());
+        return true;
+    }
+
+    /** Constant-time check for a static per-activity token. */
+    public static boolean matches(String expected, String given) {
+        if (expected == null || expected.isBlank() || given == null || given.isBlank()) return false;
+        return MessageDigest.isEqual(
+                expected.strip().getBytes(StandardCharsets.US_ASCII),
+                given.strip().getBytes(StandardCharsets.US_ASCII));
+    }
+
+    /** The static code for this activity (HMAC fallback when not reading from the DB column). */
+    public Code current(UUID activityId, Instant now) {
+        return new Code(token(activityId), null);
+    }
+
     public boolean isValid(UUID activityId, String token, Instant now) {
-        if (token == null || token.isBlank()) return false;
-        byte[] given = token.strip().getBytes(StandardCharsets.US_ASCII);
-        long slot = slot(now);
-        for (long s = slot; s >= slot - GRACE_SLOTS; s--) {
-            if (MessageDigest.isEqual(given, token(activityId, s).getBytes(StandardCharsets.US_ASCII))) return true;
-        }
-        return false;
+        return matches(token(activityId), token);
     }
 
     /** Members may check themselves in from {@link #OPENS_BEFORE} before the start to {@link #CLOSES_AFTER} after it. */
@@ -84,15 +94,11 @@ public class CheckInCodeService {
         return !now.isBefore(startsAt.minus(OPENS_BEFORE)) && !now.isAfter(startsAt.plus(CLOSES_AFTER));
     }
 
-    private static long slot(Instant now) {
-        return Math.floorDiv(now.getEpochSecond(), ROTATION.toSeconds());
-    }
-
-    private String token(UUID activityId, long slot) {
+    private String token(UUID activityId) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(key, "HmacSHA256"));
-            byte[] digest = mac.doFinal(("checkin:" + activityId + ":" + slot).getBytes(StandardCharsets.US_ASCII));
+            byte[] digest = mac.doFinal(("checkin:" + activityId).getBytes(StandardCharsets.US_ASCII));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(Arrays.copyOf(digest, TOKEN_BYTES));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("HmacSHA256 unavailable", e);

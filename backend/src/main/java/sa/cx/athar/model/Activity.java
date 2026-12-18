@@ -30,6 +30,7 @@ public class Activity {
     private int basePriceHalalas;
     private int points;
     private int minLevel = 1;
+    private String checkinToken;
 
     @Column(insertable = false, updatable = false)
     private Instant createdAt;

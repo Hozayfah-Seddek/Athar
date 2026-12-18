@@ -83,6 +83,7 @@ class ActivityControllerTest {
         a.setType(Activity.Type.WORKSHOP);
         a.setStartsAt(Instant.parse("2026-07-01T16:00:00Z"));
         a.setPoints(20);
+        a.setCheckinToken("good");
         return a;
     }
 
@@ -334,7 +335,6 @@ class ActivityControllerTest {
         Activity now = sampleActivity();
         now.setStartsAt(Instant.now().truncatedTo(ChronoUnit.SECONDS));
         when(activities.findById(ACTIVITY_ID)).thenReturn(Optional.of(now));
-        when(codes.isValid(eq(ACTIVITY_ID), eq("good"), any(Instant.class))).thenReturn(true);
         when(members.findByEmailIgnoreCase("member@athar.cx.sa")).thenReturn(Optional.of(sampleMember()));
         when(members.findByMembershipNumber("ATH-00001001")).thenReturn(Optional.of(sampleMember()));
         when(attendance.countByActivityId(ACTIVITY_ID)).thenReturn(1L);
@@ -354,7 +354,6 @@ class ActivityControllerTest {
     @WithMockUser(username = "member@athar.cx.sa", roles = "MEMBER")
     void selfCheckIn_expiredCode_returns400AndRecordsNothing() throws Exception {
         when(activities.findById(ACTIVITY_ID)).thenReturn(Optional.of(sampleActivity()));
-        when(codes.isValid(eq(ACTIVITY_ID), eq("old"), any(Instant.class))).thenReturn(false);
 
         mvc.perform(post("/api/activities/" + ACTIVITY_ID + "/check-in")
                         .with(csrf())
@@ -371,7 +370,6 @@ class ActivityControllerTest {
         Activity past = sampleActivity();
         past.setStartsAt(Instant.parse("2020-01-01T10:00:00Z"));
         when(activities.findById(ACTIVITY_ID)).thenReturn(Optional.of(past));
-        when(codes.isValid(eq(ACTIVITY_ID), eq("good"), any(Instant.class))).thenReturn(true);
 
         mvc.perform(post("/api/activities/" + ACTIVITY_ID + "/check-in")
                         .with(csrf())
@@ -384,14 +382,12 @@ class ActivityControllerTest {
 
     @Test
     @WithMockUser(username = "staff@athar.cx.sa", roles = "STAFF")
-    void checkInCode_staff_returnsRotatingCode() throws Exception {
+    void checkInCode_staff_returnsStaticToken() throws Exception {
         when(activities.findById(ACTIVITY_ID)).thenReturn(Optional.of(sampleActivity()));
-        when(codes.current(eq(ACTIVITY_ID), any(Instant.class)))
-                .thenReturn(new CheckInCodeService.Code("tok", Instant.now().plusSeconds(20)));
 
         mvc.perform(get("/api/admin/activities/" + ACTIVITY_ID + "/checkin-code"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").value("tok"));
+                .andExpect(jsonPath("$.token").value("good"));
     }
 
     @Test

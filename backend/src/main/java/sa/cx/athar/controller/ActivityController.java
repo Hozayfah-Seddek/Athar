@@ -123,14 +123,16 @@ public class ActivityController {
         return attendance.findByActivityIdOrderByAttendedAtDesc(id).stream().map(AttendeeDTO::of).toList();
     }
 
-    /** The rotating code for the attendance QR on the staff screen (refetch at {@code expiresAt}). */
+    /** Permanent attendance QR token for an activity (lazily generated and persisted once). */
     @GetMapping("/api/admin/activities/{id}/checkin-code")
+    @Transactional
     public CheckInCodeDTO checkInCode(@PathVariable UUID id) {
         Activity activity = activities.findById(id).orElseThrow();
+        if (CheckInCodeService.ensureToken(activity)) {
+            activities.save(activity);
+        }
         Instant now = Instant.now();
-        CheckInCodeService.Code code = codes.current(id, now);
-        return new CheckInCodeDTO(id, code.token(), code.expiresAt(),
-                java.time.Duration.between(now, code.expiresAt()).toMillis(),
+        return new CheckInCodeDTO(id, activity.getCheckinToken(), null, 0L,
                 CheckInCodeService.isOpen(activity.getStartsAt(), now),
                 activity.getStartsAt().minus(CheckInCodeService.OPENS_BEFORE),
                 activity.getStartsAt().plus(CheckInCodeService.CLOSES_AFTER));
@@ -145,7 +147,7 @@ public class ActivityController {
                                         Authentication auth) {
         Activity activity = activities.findById(id).orElseThrow();
         Instant now = Instant.now();
-        if (!codes.isValid(id, req.token(), now)) {
+        if (!CheckInCodeService.matches(activity.getCheckinToken(), req.token())) {
             throw new IllegalArgumentException("Check-in code expired or invalid");
         }
         if (!CheckInCodeService.isOpen(activity.getStartsAt(), now)) {

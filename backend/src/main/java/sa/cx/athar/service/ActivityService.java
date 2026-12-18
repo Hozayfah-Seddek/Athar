@@ -33,6 +33,7 @@ public class ActivityService {
         a.setStartsAt(dto.startsAt());
         a.setPoints(dto.points());
         a.setMinLevel(dto.minLevel() != null ? dto.minLevel() : 1);
+        a.setCheckinToken(CheckInCodeService.generateToken());
         return activities.save(a);
     }
 

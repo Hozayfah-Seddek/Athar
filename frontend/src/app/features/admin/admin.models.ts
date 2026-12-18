@@ -214,7 +214,7 @@ export interface BylawSummary {
 export interface CheckInCode {
   activityId: string;
   token: string;
-  expiresAt: string;
+  expiresAt: string | null;
   /** Milliseconds until the next code, measured on the server (immune to a wrong device clock). */
   refreshInMillis: number;
   /** Members can check themselves in only between opensAt and closesAt. */
