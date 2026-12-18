@@ -342,6 +342,7 @@ export class BoardingAssistantService implements OnDestroy {
   readonly scenarios = computed<BoardingScenario[]>(() => {
     if (!this.auth.isLoggedIn()) return [];
     if (this.auth.isStaff()) return STAFF_SCENARIOS;
+    if (this.auth.memberStatus() === 'GRACE_PERIOD') return [];
     return this.auth.hasUnlockedPortal() ? MEMBER_SCENARIOS : PENDING_MEMBER_SCENARIOS;
   });
 
@@ -384,7 +385,8 @@ export class BoardingAssistantService implements OnDestroy {
   constructor() {
     effect(() => {
       const key = this.userKey();
-      untracked(() => this.onUserChanged(key));
+      const status = this.auth.memberStatus();
+      untracked(() => this.onUserChanged(key, status));
     });
 
     this.navSub = this.router.events
@@ -533,24 +535,24 @@ export class BoardingAssistantService implements OnDestroy {
     }
   }
 
-  private onUserChanged(key: string | null): void {
+  private onUserChanged(key: string | null, status: string | null): void {
     this.clearTimers();
     this.pendingAutoOpenUser = null;
     this.justCompletedId.set(null);
 
-    if (!key) {
+    if (!key || status === 'GRACE_PERIOD') {
       this.isOpen.set(false);
       this.view.set('hub');
       this.activeScenarioId.set(null);
       this.stepIndex.set(0);
-      this.completedIds.set([]);
+      if (!key) this.completedIds.set([]);
       return;
     }
 
     const state = this.readUserState(key);
     this.completedIds.set(state.completed);
 
-    if (!state.seen) {
+    if (!state.seen && this.scenarios().length > 0) {
       this.pendingAutoOpenUser = key;
       this.scheduleAutoOpen(key);
     }

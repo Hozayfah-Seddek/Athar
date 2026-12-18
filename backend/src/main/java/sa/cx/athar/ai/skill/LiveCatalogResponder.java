@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component;
 import sa.cx.athar.ai.config.ConditionalOnAiEnabled;
 import sa.cx.athar.ai.dto.ChatResponseDTO;
 import sa.cx.athar.ai.dto.IntentClassificationDTO;
+import sa.cx.athar.ai.guardrails.PrivacyFilter;
+import sa.cx.athar.ai.intent.IntentClassifier;
 import sa.cx.athar.model.Activity;
 import sa.cx.athar.model.Member;
 import sa.cx.athar.model.MembershipTier;
@@ -49,9 +51,12 @@ public class LiveCatalogResponder {
             "عضوية", "عضويات", "منتسب", "سفير", "فئة", "فئات", "باقة", "باقات", "اشتراك",
             "membership", "affiliate", "ambassador", "tier", "package", "subscription");
     private static final List<String> POLICY_OR_FUTURE_EXCLUSIONS = List.of(
-            "مستقبل", "مستقبلاً", "ستزيد", "زيادة", "تزيد", "استرداد", "استرجاع",
+            "مستقبل", "مستقبلاً", "مستقبلا", "ستزيد", "زيادة", "تزيد", "استرداد", "استرجاع",
             "شروط", "لائحة", "نظام", "مادة", "تجميد", "إلغاء", "الغاء",
-            "refund", "increase", "future", "bylaw", "policy", "eligibility", "condition", "cancel");
+            "refund", "increase", "future", "bylaw", "policy", "eligibility", "condition", "cancel",
+            "ما ضبط", "ما اشتغل", "ما قدرت", "مشكلة", "فشل", "خطأ", "خطا",
+            "حاولت اسدد", "حاولت أسدد", "لم يتم", "لم تتفعل", "لا يعمل", "تعذر",
+            "failed", "error", "issue", "problem", "didn't work", "couldn't", "can't pay");
 
     private static final List<String> ACTIVITY_KEYWORDS = List.of(
             "الفعاليات القادمة", "الفعاليات الجاية", "فعاليات قادمة", "فعاليات الجمعية",
@@ -101,9 +106,11 @@ public class LiveCatalogResponder {
         if (text == null || text.isBlank()) {
             return Optional.empty();
         }
-        String lower = text.toLowerCase(Locale.ROOT);
+        String lower = PrivacyFilter.stripArabicDiacritics(text).toLowerCase(Locale.ROOT);
 
-        if (tiers != null && isTierPricingQuery(lower) && !containsAny(lower, POLICY_OR_FUTURE_EXCLUSIONS)) {
+        if (tiers != null && isTierPricingQuery(lower)
+                && !containsAny(lower, POLICY_OR_FUTURE_EXCLUSIONS)
+                && !IntentClassifier.isStaffMutation(lower)) {
             return answerLiveTiers(c, isArabic);
         }
         if (activities != null && containsAny(lower, ACTIVITY_KEYWORDS)) {

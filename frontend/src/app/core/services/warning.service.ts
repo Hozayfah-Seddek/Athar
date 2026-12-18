@@ -13,10 +13,12 @@ export interface WarningConfig {
   retryLabel?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  actionLabel?: string;
   showRetry?: boolean;
   rememberKey?: string;
   rememberLabel?: string;
   onConfirm?: () => void;
+  onAction?: () => void;
   onDismiss?: () => void;
 }
 

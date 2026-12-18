@@ -74,6 +74,12 @@
           </button>
         }
 
+        @if (actionLabel()) {
+          <button type="button" class="btn btn-secondary" (click)="onAction()">
+            {{ actionLabel() }}
+          </button>
+        }
+
         @if (showRetry() && type() === 'danger') {
           <button type="button" class="btn btn-primary" (click)="onRetry()">
             {{ retryLabel() }}

@@ -3,6 +3,7 @@ package sa.cx.athar.ai.skill;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import sa.cx.athar.ai.config.ConditionalOnAiEnabled;
+import sa.cx.athar.ai.guardrails.PrivacyFilter;
 
 import java.util.List;
 import java.util.Locale;
@@ -54,7 +55,7 @@ public class SitemapRegistry {
 
     public Optional<SitemapEntry> findMatchByQuery(String query, Authentication auth) {
         if (query == null || query.isBlank()) return Optional.empty();
-        String q = query.toLowerCase(Locale.ROOT);
+        String q = PrivacyFilter.stripArabicDiacritics(query).toLowerCase(Locale.ROOT);
 
         // Direct path match (longest path first so /admin/tickets beats /admin)
         SitemapEntry directMatch = entries.values().stream()

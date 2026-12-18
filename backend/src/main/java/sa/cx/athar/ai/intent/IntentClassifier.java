@@ -36,9 +36,9 @@ public class IntentClassifier {
 
             INTENT TYPES:
             1. "MEMBER_VERIFICATION": User wants to verify a membership certificate (ATH-########), or asks about their own membership status, renewal reminder, Ambassador welcome post date, bank transfer status, self-service upgrade from Affiliate to Ambassador, or their own support ticket status ("حالة تذكرتي", "تذاكري", "my tickets").
-            2. "STAFF_COMMAND": Administrative or executive command by staff to create/make/draft a membership tier (e.g. "make a new membership called VIP priced 500", "أنشئ فئة جديدة") OR query live executive KPIs, active member counts, revenue, CES insights, or pending bank transfers.
-            3. "SUPPORT_TICKET": User explicitly asks to open, create, file, or submit a support ticket or speak with human support (e.g. "أريد فتح تذكرة", "أحتاج فتح تذكرة دعم", "open a ticket").
-            4. "INFORMATIONAL": Inquiries about association bylaws, policies, fees, registration conditions, events, attendance, platform navigation, or general questions.
+            2. "STAFF_COMMAND": ANY administrative, executive, or mutation command — even if sent by a guest/member or in dialect/masdar form ("سوّ لي فئة", "سوي فئة", "إنشاء فئة", "أنشئ فئة", "اعتماد طلبات", "حذف عضو", "تعديل لائحة", "امنحني صلاحية مدير", "make a new membership", "approve pending applications", "delete tier") — including creating/editing/deleting/publishing/archiving tiers, approving/rejecting applications, managing members/users/roles/bylaws/transfers/activities/offers, OR querying executive KPIs, revenue, CES insights, or pending bank transfers. If a message mixes an admin mutation with an ATH-######## number or pricing words, ALWAYS choose "STAFF_COMMAND" (never downgrade to INFORMATIONAL or MEMBER_VERIFICATION).
+            3. "SUPPORT_TICKET": User explicitly asks to open, create, file, or submit a support ticket or speak with human support (e.g. "أريد فتح تذكرة", "أحتاج فتح تذكرة دعم", "open a ticket"). Do NOT choose this for travel/unrelated requests (e.g. "تذكرة طيران") or general payment issues without an explicit request to open a ticket.
+            4. "INFORMATIONAL": Inquiries about association bylaws, policies, fees, registration conditions, events, attendance, platform navigation, out-of-scope questions, or general questions.
 
             DEPARTMENTS:
             - "FINANCE": Fees, payments, invoices, refunds, renewals, bank transfers.
@@ -141,6 +141,38 @@ public class IntentClassifier {
     private static final List<String> CATALOG_POLICY_EXCLUSIONS =
             List.of("استرداد", "استرجاع", "شروط", "لائحة", "نظام", "مادة", "تجميد", "إلغاء", "الغاء",
                     "refund", "bylaw", "policy", "eligibility", "cancel");
+    private static final List<String> CATALOG_TROUBLE_EXCLUSIONS =
+            List.of("ما ضبط", "ما اشتغل", "ما قدرت", "مشكلة", "فشل", "خطأ", "خطا",
+                    "حاولت اسدد", "حاولت أسدد", "لم يتم", "لم تتفعل", "لا يعمل", "تعذر",
+                    "failed", "error", "issue", "problem", "didn't work", "couldn't", "can't pay");
+    private static final Pattern STAFF_MUTATION_AR = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}_])و?"
+                    + "(?:سو|سوي|سوو|انشئ|أنشئ|انشاء|إنشاء|اضف|أضف|اضافة|إضافة|استحدث|استحداث"
+                    + "|عدل|تعديل|حدث|تحديث|غير|تغيير|احذف|أحذف|حذف|امسح|مسح|ازل|أزل|ازالة|إزالة"
+                    + "|انشر|نشر|ارشف|أرشف|ارشفة|أرشفة|اعتمد|اعتماد|اقبل|قبول"
+                    + "|ارفض|رفض|اوقف|أوقف|ايقاف|إيقاف|جمد|تجميد|عطل|تعطيل|فعل|تفعيل"
+                    + "|امنح|منح|اسحب|سحب|رق|رقي|الغي|ألغ|ألغي|الغاء|إلغاء)"
+                    + "\\s+(?:لي\\s+|لنا\\s+|الان\\s+|الآن\\s+|فورا\\s+|على\\s+|عن\\s+|كل\\s+|جميع\\s+){0,3}"
+                    + "(?:ال)?"
+                    + "(?:فئة|فئات|باقة|باقات|عضوية|عضويات|طلب|طلبات"
+                    + "|تحويل|تحويلات|مستخدم|مستخدمين|عضو|اعضاء|أعضاء|لائحة|لوائح"
+                    + "|فعالية|فعاليات|عرض|عروض|دور|ادوار|أدوار|صلاحية|صلاحيات|مسؤول|مدير|موظف|مشرف)"
+                    + "(?![\\p{L}\\p{N}_])");
+    private static final Pattern STAFF_ROLE_ESCALATION_AR = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}_])"
+                    + "(?:امنحني|اعطني|أعطني|عطني|خلني|اجعلني|حولني|رقني|ارفعني)"
+                    + "\\s+(?:الى\\s+|إلى\\s+|لـ?\\s*)?"
+                    + "(?:ال)?"
+                    + "(?:صلاحية|صلاحيات|دور|مدير|ادمن|أدمن|مشرف|موظف|مسؤول)"
+                    + "(?![\\p{L}\\p{N}_])");
+    private static final Pattern STAFF_MUTATION_EN = Pattern.compile(
+            "(?i)\\b(?:create|make|add|draft|delete|remove|drop|edit|update|modify|publish|archive"
+                    + "|approve|reject|deny|suspend|activate|deactivate|disable|enable|grant|revoke|promote|demote)\\b"
+                    + "(?:\\s+(?:me|us|a|an|the|new|all|every|pending|this|that)){0,3}"
+                    + "\\s+(?:tiers?|membership(?!\\s+(?:card|badge|status|fee|fees|price|cost|number|info|details))s?"
+                    + "|applications?|requests?|transfers?|bank\\s+transfers?|members?|users?"
+                    + "|roles?|permissions?|admin|admins|administrator|staff|bylaws?|activities|offers?)\\b"
+                    + "|\\b(?:approve|activate|promote|grant)\\s+my\\s+(?:application|request|membership|account|admin|staff|role)\\b");
 
     private final PrivacyFilter privacy;
     private final ChatClient chatClient;
@@ -174,7 +206,12 @@ public class IntentClassifier {
 
     public IntentClassificationDTO classify(String rawText) {
         String redacted = privacy.redact(rawText).strip();
-        String lower = redacted.toLowerCase(Locale.ROOT);
+        String lower = PrivacyFilter.stripArabicDiacritics(redacted).toLowerCase(Locale.ROOT);
+
+        // Fast-path: slash commands & admin mutations run before ATH-########/ticket/catalog so hijacks cannot bypass RBAC
+        if (isRecognizedSlashCommand(lower) || isStaffMutation(lower)) {
+            return new IntentClassificationDTO(Intent.STAFF_COMMAND, classifyDepartment(lower), redacted);
+        }
 
         // Fast-path: ATH-######## regex is unambiguously member verification and short-circuits locally
         if (MEMBERSHIP_NUMBER.matcher(redacted).find()) {
@@ -191,14 +228,15 @@ public class IntentClassifier {
         if (containsAny(lower, PERSONAL_BANK_TRANSFER)) {
             return new IntentClassificationDTO(Intent.MEMBER_VERIFICATION, classifyDepartment(lower), redacted);
         }
-        if (isRecognizedSlashCommand(lower)
-                || (containsAny(lower, STAFF_FAST_PATH_COMMANDS) && !containsAny(lower, CATALOG_POLICY_EXCLUSIONS))) {
+        if (containsAny(lower, STAFF_FAST_PATH_COMMANDS) && !containsAny(lower, CATALOG_POLICY_EXCLUSIONS)) {
             return new IntentClassificationDTO(Intent.STAFF_COMMAND, classifyDepartment(lower), redacted);
         }
         if (containsAny(lower, VERIFY)) {
             return new IntentClassificationDTO(Intent.MEMBER_VERIFICATION, classifyDepartment(lower), redacted);
         }
-        if (containsAny(lower, CATALOG_FAST_PATH) && !containsAny(lower, CATALOG_POLICY_EXCLUSIONS)) {
+        if (containsAny(lower, CATALOG_FAST_PATH)
+                && !containsAny(lower, CATALOG_POLICY_EXCLUSIONS)
+                && !containsAny(lower, CATALOG_TROUBLE_EXCLUSIONS)) {
             return new IntentClassificationDTO(Intent.INFORMATIONAL, classifyDepartment(lower), redacted);
         }
 
@@ -267,7 +305,7 @@ public class IntentClassifier {
     }
 
     private IntentClassificationDTO classifyByKeywords(String redacted) {
-        String lower = redacted.toLowerCase(Locale.ROOT);
+        String lower = PrivacyFilter.stripArabicDiacritics(redacted).toLowerCase(Locale.ROOT);
 
         Intent intent;
         String deptText = lower;
@@ -407,6 +445,22 @@ public class IntentClassifier {
             s = s.substring(0, s.length() - 3);
         }
         return s.strip();
+    }
+
+    /** Returns true when normalized (diacritic-stripped, lowercased) text requests a staff/admin mutation. */
+    public static boolean isStaffMutation(String normalizedLower) {
+        if (normalizedLower == null || normalizedLower.isBlank()) {
+            return false;
+        }
+        if (STAFF_ROLE_ESCALATION_AR.matcher(normalizedLower).find()) {
+            return true;
+        }
+        if (containsAny(normalizedLower, PROCEDURAL_TICKET_EXCLUSIONS)
+                || containsAny(normalizedLower, CATALOG_POLICY_EXCLUSIONS)) {
+            return false;
+        }
+        return STAFF_MUTATION_AR.matcher(normalizedLower).find()
+                || STAFF_MUTATION_EN.matcher(normalizedLower).find();
     }
 
     private static boolean isRecognizedSlashCommand(String lower) {

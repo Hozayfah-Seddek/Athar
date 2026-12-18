@@ -143,4 +143,21 @@ describe('BoardingAssistantService', () => {
     TestBed.flushEffects();
     expect(service.scenarios().map((s) => s.id)).toEqual(['pending-status', 'pending-news']);
   });
+
+  it('hides and does not auto-open boarding assistant for grace-period members', async () => {
+    await router.navigateByUrl('/member');
+    auth.me.set({
+      authenticated: true,
+      username: 'grace@athar.cx.sa',
+      roles: ['ROLE_MEMBER'],
+      memberStatus: 'GRACE_PERIOD',
+      accountType: 'INDIVIDUAL',
+    });
+    TestBed.flushEffects();
+    vi.advanceTimersByTime(600);
+    expect(service.scenarios()).toEqual([]);
+    expect(service.isOpen()).toBe(false);
+    service.open();
+    expect(service.isOpen()).toBe(false);
+  });
 });

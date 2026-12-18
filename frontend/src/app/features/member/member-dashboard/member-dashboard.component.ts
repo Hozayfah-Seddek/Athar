@@ -7,6 +7,7 @@ import { MemberDashboard, PartnerOffer } from '../../../core/models/athar.models
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { WarningService } from '../../../core/services/warning.service';
 import { date, MEMBER_STATUS } from '../../admin/admin-format';
 import { MemberStatus } from '../../admin/admin.models';
 import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
@@ -864,10 +865,12 @@ export class MemberDashboardComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly warning = inject(WarningService);
   private readonly cesDialog = viewChild<ElementRef<HTMLDialogElement>>('cesDialog');
   private readonly harvestDialog = viewChild<ElementRef<HTMLDialogElement>>('harvestDialog');
   private didInitSessionSync = false;
   private loadSeq = 0;
+  private graceWarningShownForKey: string | null = null;
 
   constructor() {
     effect(() => {
@@ -890,6 +893,10 @@ export class MemberDashboardComponent implements OnInit {
         this.copiedCode.set(null);
         if (this.cesDialog()?.nativeElement.open) this.cesDialog()?.nativeElement.close();
         if (this.harvestDialog()?.nativeElement.open) this.harvestDialog()?.nativeElement.close();
+        if (this.graceWarningShownForKey !== null) {
+          this.warning.clear();
+          this.graceWarningShownForKey = null;
+        }
         void this.load();
       });
     });
@@ -995,6 +1002,7 @@ export class MemberDashboardComponent implements OnInit {
       const dash = await firstValueFrom(this.api.getMemberDashboard());
       if (seq !== this.loadSeq) return;
       this.dashboard.set(dash);
+      this.maybeShowGracePeriodWarning(dash);
       try {
         const offerList = await firstValueFrom(this.api.getPartnerOffers());
         if (seq === this.loadSeq) this.offers.set(offerList);
@@ -1129,6 +1137,30 @@ export class MemberDashboardComponent implements OnInit {
   protected openCesDialog(): void {
     this.cesError.set(null);
     this.cesDialog()?.nativeElement.showModal();
+  }
+
+  private maybeShowGracePeriodWarning(dash: MemberDashboard): void {
+    if (dash.status !== 'GRACE_PERIOD') return;
+    const key = `${this.auth.me().username ?? ''}:${this.auth.sessionVersion()}`;
+    if (this.graceWarningShownForKey === key) return;
+    this.graceWarningShownForKey = key;
+    this.warning.show({
+      title: 'عضويتك في فترة السماح للتجديد',
+      message:
+        'رحلتك معنا في جمعية تجربة العميل السعودية تُحدث فرقاً حقيقياً! انتهت مدة عضويتك مؤخراً وأنت حالياً ضمن فترة السماح — جدّد الآن قبل إنهاء العضوية للحفاظ على مزاياك ونقاطك وشاراتك، أو استعرض حصادك خلال العام.',
+      type: 'warning',
+      confirmLabel: 'تجديد العضوية الآن',
+      actionLabel: 'عرض حصاد العام',
+      cancelLabel: 'لاحقاً',
+      showConfirm: true,
+      showCancel: true,
+      onConfirm: () => {
+        void this.renew();
+      },
+      onAction: () => {
+        this.openHarvestDialog();
+      },
+    });
   }
 
   protected openHarvestDialog(): void {

@@ -28,6 +28,7 @@ export class WarningComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly retryLabel = input<string>('إعادة المحاولة');
   readonly confirmLabel = input<string>('تأكيد');
   readonly cancelLabel = input<string>('إلغاء');
+  readonly actionLabel = input<string | undefined>();
   readonly showRetry = input<boolean>(false);
   readonly showConfirm = input<boolean>(true);
   readonly showCancel = input<boolean>(true);
@@ -38,6 +39,7 @@ export class WarningComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly retry = output<void>();
   readonly dismiss = output<void>();
   readonly confirm = output<void>();
+  readonly action = output<void>();
 
   readonly instanceId =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -132,6 +134,15 @@ export class WarningComponent implements OnInit, AfterViewInit, OnDestroy {
     this.closeDialog();
     this.isVisible.set(false);
     this.confirm.emit();
+  }
+
+  protected onAction(): void {
+    if (this.settled) return;
+    this.settled = true;
+    this.saveRemember();
+    this.closeDialog();
+    this.isVisible.set(false);
+    this.action.emit();
   }
 
   protected onRetry(): void {

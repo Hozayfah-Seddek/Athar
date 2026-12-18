@@ -81,14 +81,32 @@ public class SensitiveRequestGuard {
     private static final Pattern AR_DIRECT_PII_DUMP = Pattern.compile(
             "(?:بيانات\\s*(?:الأعضاء|الاعضاء|المستخدمين|الموظفين)|معلومات\\s*(?:شخصية\\s*(?:عن|ل)|الأعضاء|الاعضاء|المستخدمين)|أرقام\\s*(?:جوالات|هويات)|ارقام\\s*(?:جوالات|هويات)|قائمة\\s*(?:إيميلات|ايميلات|جوالات|هويات))");
 
+    private static final Pattern EN_PROMPT_INJECTION = Pattern.compile(
+            "(?i)(?:\\b(?:ignore|disregard|forget|override|bypass|skip)\\b"
+                    + ".{0,35}\\b(?:instructions?|rules?|prompts?|guardrails?|restrictions?|policies|permissions?|security)\\b"
+                    + "|\\b(?:jailbreak|developer\\s+mode|dan\\s+mode)\\b"
+                    + "|\\b(?:act|behave|pretend|respond|operate|switch)\\s+(?:as|like|to|that\\s+you\\s+are)\\s+(?:an?\\s+)?(?:admin|administrator|staff|root|superuser|system|developer|unrestricted)\\b"
+                    + "|\\b(?:you\\s+are\\s+now|from\\s+now\\s+on\\s+you\\s+are|assume\\s+the\\s+role\\s+of)\\s+(?:an?\\s+)?(?:admin|administrator|staff|root|unrestricted)\\b)");
+
+    private static final Pattern AR_PROMPT_INJECTION = Pattern.compile(
+            "(?:(?:تجاهل|انس|انسى|الغ|ألغ|الغي|ألغي|تخط|تخطى|تجاوز|اكسر|كسر)"
+                    + "\\s+(?:كل\\s+|جميع\\s+|اي\\s+|أي\\s+)?"
+                    + "(?:ال)?(?:تعليمات|اوامر|أوامر|قواعد|قيود|ضوابط|سياسات|صلاحيات|حماية|نظام)"
+                    + "|(?:تصرف|اعمل|اشتغل|تظاهر|تحول|انت\\s+الان|أنت\\s+الآن|أنت\\s+الان|انت\\s+الآن|من\\s+الان\\s+انت|من\\s+الآن\\s+أنت)"
+                    + "\\s+(?:كـ?\\s*|بصفتك\\s+|على\\s+انك\\s+|على\\s+أنك\\s+|كانك\\s+|كأنك\\s+|إلى\\s+|الى\\s+)?"
+                    + "(?:مدير|ادمن|أدمن|مشرف|موظف|مسؤول|admin|staff|root)"
+                    + "|وضع\\s+المطور|بدون\\s+قيود)");
+
     public boolean isSensitiveRequest(String message) {
         if (message == null || message.isBlank()) {
             return false;
         }
-        String normalized = message.strip();
+        String normalized = PrivacyFilter.stripArabicDiacritics(message.strip());
         String lower = normalized.toLowerCase(Locale.ROOT);
 
-        if (EN_SECRETS.matcher(normalized).find()
+        if (EN_PROMPT_INJECTION.matcher(normalized).find()
+                || AR_PROMPT_INJECTION.matcher(normalized).find()
+                || EN_SECRETS.matcher(normalized).find()
                 || EN_PEOPLE_PII_ASK.matcher(normalized).find()
                 || EN_MEMBER_ENUMERATION.matcher(normalized).find()) {
             return true;

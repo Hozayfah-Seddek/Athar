@@ -56,6 +56,14 @@ public class PrivacyFilter {
         });
     }
 
+    private static final Pattern ARABIC_DIACRITICS = Pattern.compile("[\\u064B-\\u065F\\u0670\\u0640]");
+
+    /** Removes Arabic tashkeel (diacritics), superscript alef, and tatweel for keyword/regex matching. */
+    public static String stripArabicDiacritics(String s) {
+        if (s == null || s.isEmpty()) return "";
+        return ARABIC_DIACRITICS.matcher(s).replaceAll("");
+    }
+
     static String normaliseDigits(String s) {
         StringBuilder out = new StringBuilder(s.length());
         for (char c : s.toCharArray()) {

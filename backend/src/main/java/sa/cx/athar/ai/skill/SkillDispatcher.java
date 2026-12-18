@@ -8,6 +8,7 @@ import sa.cx.athar.ai.config.ConditionalOnAiEnabled;
 import sa.cx.athar.ai.dto.ChatResponseDTO;
 import sa.cx.athar.ai.dto.IntentClassificationDTO;
 import sa.cx.athar.ai.guardrails.HandoffTicketService;
+import sa.cx.athar.ai.guardrails.PrivacyFilter;
 import sa.cx.athar.ai.guardrails.SensitiveRequestGuard;
 import sa.cx.athar.ai.intent.Intent;
 import sa.cx.athar.ai.intent.IntentClassifier;
@@ -181,7 +182,8 @@ public class SkillDispatcher {
         }
 
         if (classification.intent() == Intent.INFORMATIONAL) {
-            if (sitemapRegistry != null && isExplicitRedirectRequest(rawMessage)) {
+            String cleanMessage = PrivacyFilter.stripArabicDiacritics(rawMessage);
+            if (sitemapRegistry != null && isExplicitRedirectRequest(cleanMessage)) {
                 var entryOpt = sitemapRegistry.findMatchByQuery(rawMessage, auth);
                 if (entryOpt.isPresent()) {
                     var entry = entryOpt.get();
@@ -216,7 +218,7 @@ public class SkillDispatcher {
                     ).withAgentRole("SUPPORT_AGENT");
                 }
             }
-            if (workflowRegistry != null && isProceduralQuery(rawMessage)) {
+            if (workflowRegistry != null && isProceduralQuery(cleanMessage)) {
                 var wfOpt = workflowRegistry.findMatchByQuery(rawMessage);
                 if (wfOpt.isPresent()) {
                     var wf = wfOpt.get();
@@ -243,7 +245,7 @@ public class SkillDispatcher {
                     ).withAgentRole("SUPPORT_AGENT");
                 }
             }
-            if (sitemapRegistry != null && isNavigationQuery(rawMessage)) {
+            if (sitemapRegistry != null && isNavigationQuery(cleanMessage)) {
                 var entryOpt = sitemapRegistry.findMatchByQuery(rawMessage, auth);
                 if (entryOpt.isPresent()) {
                     var entry = entryOpt.get();

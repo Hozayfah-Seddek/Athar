@@ -22,10 +22,12 @@
       [retryLabel]="warning.retryLabel || 'إعادة المحاولة'"
       [confirmLabel]="warning.confirmLabel || 'تأكيد'"
       [cancelLabel]="warning.cancelLabel || 'إلغاء'"
+      [actionLabel]="warning.actionLabel"
       [showRetry]="warning.showRetry || false"
       [rememberKey]="warning.rememberKey"
       [rememberLabel]="warning.rememberLabel || 'لا تظهر هذه الرسالة مجدداً'"
       (confirm)="handleWarningConfirm()"
+      (action)="handleWarningAction()"
       (dismiss)="handleWarningDismiss()"
     />
   }

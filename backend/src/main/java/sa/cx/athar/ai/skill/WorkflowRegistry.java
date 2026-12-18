@@ -2,6 +2,7 @@ package sa.cx.athar.ai.skill;
 
 import org.springframework.stereotype.Component;
 import sa.cx.athar.ai.config.ConditionalOnAiEnabled;
+import sa.cx.athar.ai.guardrails.PrivacyFilter;
 
 import java.util.List;
 import java.util.Locale;
@@ -101,9 +102,9 @@ public class WorkflowRegistry {
                         new WorkflowStep(CONCEPT_ATTENDANCE, "nav.admin_activities", "/admin/activities",
                                 "قبل الحضور، تأكد من التسجيل المسبق في الفعالية والحصول على الرمز الشريطي للبطاقة.",
                                 "Before attending, ensure you are registered for the event and have your digital card ready."),
-                        new WorkflowStep(CONCEPT_ATTENDANCE, "nav.admin_activities", "/admin/activities",
-                                "يتم تسجيل الحضور بمسح رمز QR أو إدخال رقم العضوية (ATH-########) لدى منظمي الفعالية.",
-                                "Check-in is recorded by scanning the QR code or providing your membership number at the gate.")
+                        new WorkflowStep(CONCEPT_ATTENDANCE, "nav.checkin", "/checkin",
+                                "يتم تسجيل الحضور بمسح رمز QR أو إدخال رقم العضوية (ATH-########) لدى منظمي الفعالية، وتُحتسب نقاط التفاعل وتظهر في ملفك الشخصي بعد تأكيد الحضور.",
+                                "Check-in is recorded by scanning the QR code or providing your membership number at the gate, and engagement points are credited to your profile once attendance is confirmed.")
                 ),
                 CONCEPT_STUDIO, new ConceptWorkflow(
                         CONCEPT_STUDIO,
@@ -127,7 +128,7 @@ public class WorkflowRegistry {
 
     public Optional<ConceptWorkflow> findMatchByQuery(String query) {
         if (query == null || query.isBlank()) return Optional.empty();
-        String q = query.toLowerCase(Locale.ROOT);
+        String q = PrivacyFilter.stripArabicDiacritics(query).toLowerCase(Locale.ROOT);
         for (ConceptRule rule : CONCEPT_RULES) {
             if (rule.matches(q)) {
                 return Optional.ofNullable(workflows.get(rule.concept()));

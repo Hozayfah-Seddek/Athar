@@ -35,6 +35,12 @@ export class App {
     onConfirm?.();
   }
 
+  protected handleWarningAction(): void {
+    const onAction = this.warningService.currentWarning()?.onAction;
+    this.warningService.clear();
+    onAction?.();
+  }
+
   protected handleWarningDismiss(): void {
     const onDismiss = this.warningService.currentWarning()?.onDismiss;
     this.warningService.clear();
