@@ -92,6 +92,7 @@ export interface AdminTier {
   status: TierStatus;
   visibility: TierVisibility;
   audience: AccountType;
+  cardBgImage?: string | null;
 }
 
 export interface TierUpdate {
@@ -103,6 +104,7 @@ export interface TierUpdate {
   status: TierStatus;
   visibility: TierVisibility;
   audience: AccountType;
+  cardBgImage?: string | null;
 }
 
 export interface TierCreate {
@@ -112,6 +114,7 @@ export interface TierCreate {
   annualFeeHalalas: number;
   durationMonths: number;
   audience: AccountType;
+  cardBgImage?: string | null;
 }
 
 export interface CxDomainInput {
@@ -128,6 +131,7 @@ export interface AdminActivity {
   type: ActivityType;
   startsAt: string;
   points: number;
+  minLevel: number;
   attendeeCount: number;
 }
 
@@ -136,6 +140,7 @@ export interface ActivityInput {
   type: ActivityType;
   startsAt: string;
   points: number;
+  minLevel: number;
 }
 
 export interface Attendee {

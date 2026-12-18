@@ -58,13 +58,13 @@ public class AdminController {
                              @Min(0) int annualFeeHalalas, @Min(1) @Max(120) Integer durationMonths,
                              String benefitsAr,
                              @NotNull MembershipTier.Status status, @NotNull MembershipTier.Visibility visibility,
-                             @NotNull Member.AccountType audience) {}
+                             @NotNull Member.AccountType audience, String cardBgImage) {}
 
     /** New tiers always start as DRAFT + PRIVATE so they can be reviewed before publishing. */
     public record TierCreate(@NotBlank @Pattern(regexp = "^[A-Z][A-Z0-9_]{1,39}$") String code,
                              @NotBlank @Size(max = 120) String nameAr, @NotBlank @Size(max = 120) String nameEn,
                              @Min(0) int annualFeeHalalas, @Min(1) @Max(120) Integer durationMonths,
-                             Member.AccountType audience) {}
+                             Member.AccountType audience, String cardBgImage) {}
 
     public record WelcomePostUpdate(@NotNull Member.WelcomePostStatus status, LocalDate scheduledFor) {}
 
@@ -204,12 +204,31 @@ public class AdminController {
         return TierDTO.of(tiers.findById(id).orElseThrow());
     }
 
+    private static final int MAX_CARD_BG_CHARS = 1_500_000;
+    private static final java.util.regex.Pattern CARD_BG_DATA_URL =
+            java.util.regex.Pattern.compile("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$");
+
+    private static String sanitizeCardBg(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String trimmed = raw.strip();
+        if (trimmed.length() > MAX_CARD_BG_CHARS || !CARD_BG_DATA_URL.matcher(trimmed).matches()) {
+            throw new IllegalArgumentException("Invalid card background image; use PNG, JPG, or WebP up to 1 MB");
+        }
+        return trimmed;
+    }
+
     @PostMapping("/tiers")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public TierDTO createTier(@Valid @RequestBody TierCreate c) {
         int duration = c.durationMonths() != null ? c.durationMonths() : 12;
-        return TierDTO.of(membership.createDraftTier(c.code(), c.nameAr().strip(), c.nameEn().strip(),
-                c.annualFeeHalalas(), c.audience(), duration));
+        String cardBg = sanitizeCardBg(c.cardBgImage());
+        MembershipTier created = membership.createDraftTier(c.code(), c.nameAr().strip(), c.nameEn().strip(),
+                c.annualFeeHalalas(), c.audience(), duration);
+        if (cardBg != null) {
+            created.setCardBgImage(cardBg);
+        }
+        return TierDTO.of(created);
     }
 
     @PutMapping("/tiers/{id}")
@@ -226,6 +245,9 @@ public class AdminController {
         t.setStatus(u.status());
         t.setVisibility(u.visibility());
         t.setAudience(u.audience());
+        if (u.cardBgImage() != null) {
+            t.setCardBgImage(sanitizeCardBg(u.cardBgImage()));
+        }
         kpis.refreshAfterCommit(); // tier names and fees feed the revenue and per-tier KPIs
         return TierDTO.of(t);
     }

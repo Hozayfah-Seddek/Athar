@@ -147,6 +147,11 @@ function messageFor(e: unknown): string {
   if (e.status === 0) return 'لا يوجد اتصال بالإنترنت. تأكد من الاتصال وامسح الرمز مرة أخرى.';
   if (detail.startsWith('Check-in code expired')) return 'انتهت صلاحية الرمز (يتجدد كل 30 ثانية). امسح الرمز الظاهر على الشاشة الآن.';
   if (detail.startsWith('Check-in is closed')) return 'التسجيل مغلق لهذه الفعالية الآن. يفتح قبل البداية بساعتين.';
+  if (detail.startsWith('Minimum level required:')) {
+    const req = Number(detail.replace('Minimum level required:', '').trim()) || 2;
+    const pts = req === 4 ? 300 : req === 3 ? 150 : req === 2 ? 50 : 0;
+    return `يتطلب هذا النشاط المستوى ${req} (${pts} نقطة أثر) على الأقل لحضوره.`;
+  }
   if (detail.startsWith('No active member')) return 'عضويتك غير نشطة (منتهية أو موقوفة أو بانتظار السداد). جدّد عضويتك من لوحتك أو راجع مكتب العضويات.';
   if (detail.startsWith('Only members')) return 'هذا الحساب ليس حساب عضو. سجّل الدخول بحساب العضو.';
   if (e.status === 404) return 'الفعالية غير موجودة.';

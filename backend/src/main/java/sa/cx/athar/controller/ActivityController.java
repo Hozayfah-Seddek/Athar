@@ -90,6 +90,7 @@ public class ActivityController {
         a.setType(dto.type());
         a.setStartsAt(dto.startsAt());
         a.setPoints(dto.points());
+        a.setMinLevel(dto.minLevel() != null ? dto.minLevel() : 1);
         kpis.refreshAfterCommit(); // a new start date can change the "upcoming activities" KPI
         return ActivityDTO.of(a);
     }

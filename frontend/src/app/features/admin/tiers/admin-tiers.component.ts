@@ -256,6 +256,22 @@ function toMonths(value: FormDataEntryValue | null): number {
               <p class="text-xs text-slate-500">افصل بين المزايا بفاصلة «،» لتظهر كنقاط في صفحة الأسعار.</p>
               <textarea id="t-benefits" name="benefitsAr" rows="3" maxlength="2000" [value]="t.benefitsAr ?? ''" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"></textarea>
             </div>
+            <div class="sm:col-span-2">
+              <label for="t-bg" class="block text-sm font-semibold text-slate-800">خلفية البطاقة (اختياري)</label>
+              <p class="text-xs text-slate-500">PNG أو JPG أو WebP · الأبعاد المثالية: <strong dir="ltr">324×516</strong> بكسل (أو <strong dir="ltr">648×1032</strong> لدقة عالية، نسبة 5:8 عمودية) · الحد الأقصى 1 ميجابايت.</p>
+              <div class="mt-2 flex flex-wrap items-center gap-3">
+                @if (editCardBg(); as bg) {
+                  <img [src]="bg" alt="معاينة خلفية البطاقة" class="h-20 w-[50px] shrink-0 rounded-lg border border-slate-200 object-cover shadow-xs" />
+                }
+                <input id="t-bg" type="file" accept="image/png,image/jpeg,image/webp" (change)="onBgFileSelected($event, 'edit')" class="block min-w-0 flex-1 text-xs text-slate-600 file:me-3 file:rounded-lg file:border-0 file:bg-[#EDEDF7] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[#23224E] hover:file:bg-[#DEDEF2]" />
+                @if (editCardBg()) {
+                  <button type="button" (click)="clearBg('edit')" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">إزالة</button>
+                }
+              </div>
+              @if (editCardBgMeta(); as meta) {
+                <p class="mt-1 text-xs text-slate-500" dir="ltr">{{ meta }}</p>
+              }
+            </div>
           </div>
           @if (editError()) {
             <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ editError() }}</p>
@@ -322,6 +338,22 @@ function toMonths(value: FormDataEntryValue | null): number {
                 }
               </div>
             </fieldset>
+            <div>
+              <label for="n-bg" class="block text-sm font-semibold text-slate-800">خلفية البطاقة (اختياري)</label>
+              <p class="text-xs text-slate-500">PNG أو JPG أو WebP · الأبعاد المثالية: <strong dir="ltr">324×516</strong> بكسل (أو <strong dir="ltr">648×1032</strong> لدقة عالية، نسبة 5:8 عمودية) · الحد الأقصى 1 ميجابايت.</p>
+              <div class="mt-2 flex flex-wrap items-center gap-3">
+                @if (createCardBg(); as bg) {
+                  <img [src]="bg" alt="معاينة خلفية البطاقة" class="h-20 w-[50px] shrink-0 rounded-lg border border-slate-200 object-cover shadow-xs" />
+                }
+                <input id="n-bg" type="file" accept="image/png,image/jpeg,image/webp" (change)="onBgFileSelected($event, 'create')" class="block min-w-0 flex-1 text-xs text-slate-600 file:me-3 file:rounded-lg file:border-0 file:bg-[#EDEDF7] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[#23224E] hover:file:bg-[#DEDEF2]" />
+                @if (createCardBg()) {
+                  <button type="button" (click)="clearBg('create')" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">إزالة</button>
+                }
+              </div>
+              @if (createCardBgMeta(); as meta) {
+                <p class="mt-1 text-xs text-slate-500" dir="ltr">{{ meta }}</p>
+              }
+            </div>
           </div>
           @if (createError()) {
             <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ createError() }}</p>
@@ -345,6 +377,11 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
   private readonly createDialog = viewChild.required<ElementRef<HTMLDialogElement>>('createDialog');
 
   protected readonly tiers = signal<AdminTier[]>([]);
+  protected readonly createCardBg = signal<string | null>(null);
+  protected readonly createCardBgMeta = signal<string | null>(null);
+  protected readonly editCardBg = signal<string | null>(null);
+  protected readonly editCardBgMeta = signal<string | null>(null);
+  private editCardBgDirty = false;
   protected readonly individualTiers = computed(() =>
     this.tiers()
       .filter((t) => t.status !== 'ARCHIVED' && t.audience !== 'COMPANY')
@@ -468,6 +505,9 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
     if (this.saving()) return; // wait for the running save, so the editor never shows stale values
     this.editSession++;
     this.editError.set(null);
+    this.editCardBg.set(t.cardBgImage ?? null);
+    this.editCardBgMeta.set(null);
+    this.editCardBgDirty = false;
     this.editing.set(t);
     this.editDialog().nativeElement.showModal();
   }
@@ -476,11 +516,16 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
     this.editSession++;
     this.editing.set(null);
     this.editError.set(null);
+    this.editCardBg.set(null);
+    this.editCardBgMeta.set(null);
+    this.editCardBgDirty = false;
   }
 
   protected openCreate(prefill?: CreateTierPrefill): void {
     this.createSession++;
     this.createError.set(null);
+    this.createCardBg.set(null);
+    this.createCardBgMeta.set(null);
     this.createPrefill.set(
       prefill ?? {
         code: '',
@@ -501,7 +546,59 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
   protected onCreateClosed(): void {
     this.createSession++;
     this.createError.set(null);
+    this.createCardBg.set(null);
+    this.createCardBgMeta.set(null);
     this.createPrefill.set(null);
+  }
+
+  protected clearBg(mode: 'create' | 'edit'): void {
+    if (mode === 'create') {
+      this.createCardBg.set(null);
+      this.createCardBgMeta.set(null);
+    } else {
+      this.editCardBg.set(null);
+      this.editCardBgMeta.set(null);
+      this.editCardBgDirty = true;
+    }
+  }
+
+  protected onBgFileSelected(event: Event, mode: 'create' | 'edit'): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    const setErr = (msg: string | null) => (mode === 'create' ? this.createError.set(msg) : this.editError.set(msg));
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setErr('يرجى اختيار صورة بصيغة PNG أو JPG أو WebP فقط.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 1_048_576) {
+      setErr('حجم الصورة يجب ألا يتجاوز 1 ميجابايت.');
+      input.value = '';
+      return;
+    }
+    setErr(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : null;
+      if (!dataUrl) return;
+      if (mode === 'create') {
+        this.createCardBg.set(dataUrl);
+      } else {
+        this.editCardBg.set(dataUrl);
+        this.editCardBgDirty = true;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const kb = Math.max(1, Math.round(file.size / 1024));
+        const warn = img.naturalWidth < 162 || img.naturalHeight < 258 ? ' — دقة منخفضة (الموصى به 324×516)' : '';
+        const text = `${img.naturalWidth}×${img.naturalHeight} px · ${kb} KB${warn}`;
+        if (mode === 'create') this.createCardBgMeta.set(text);
+        else this.editCardBgMeta.set(text);
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
   }
 
   protected async save(event: Event, t: AdminTier): Promise<void> {
@@ -522,6 +619,7 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
         status: data.get('status') as TierStatus,
         visibility: data.get('visibility') as TierVisibility,
         audience: data.get('audience') as AccountType,
+        ...(this.editCardBgDirty ? { cardBgImage: this.editCardBg() ?? '' } : {}),
       });
       this.tiers.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
       const msg = `تم حفظ فئة «${updated.nameAr}».`;
@@ -556,6 +654,7 @@ export class AdminTiersComponent implements OnInit, AfterViewInit {
         annualFeeHalalas: toHalalas(data.get('feeSar')),
         durationMonths: toMonths(data.get('durationMonths')),
         audience: (data.get('audience') as AccountType) || 'INDIVIDUAL',
+        ...(this.createCardBg() ? { cardBgImage: this.createCardBg() } : {}),
       });
       const msg = `تم إنشاء المسودة «${created.nameAr}». راجعها ثم انشرها.`;
       this.notice.set(msg);

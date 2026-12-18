@@ -16,7 +16,8 @@ public record MemberDashboardDTO(String membershipNumber, String fullNameAr, Str
                                  String accountType, int annualFeeHalalas, String linkedinUrl,
                                  String welcomePostStatus, LocalDate welcomePostScheduledFor,
                                  String pendingBankTransferRef, List<UpgradeOptionDTO> upgradeOptions,
-                                 String referralCode, long referredCount, int referralPointsEarned) {
+                                 String referralCode, long referredCount, int referralPointsEarned,
+                                 String tierCardBgImage) {
 
     public static MemberDashboardDTO of(Member m) {
         return of(m, 0, 0, 0, 0);
@@ -50,6 +51,6 @@ public record MemberDashboardDTO(String membershipNumber, String fullNameAr, Str
                 acctType, m.getTier().getAnnualFeeHalalas(), m.getLinkedinUrl(),
                 welcomeStatus, m.getWelcomePostScheduledFor(),
                 pendingBankTransferRef, upgradeOptions != null ? upgradeOptions : List.of(),
-                m.getReferralCode(), referredCount, referralPointsEarned);
+                m.getReferralCode(), referredCount, referralPointsEarned, m.getTier().getCardBgImage());
     }
 }

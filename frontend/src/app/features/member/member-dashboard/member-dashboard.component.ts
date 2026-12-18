@@ -428,6 +428,9 @@ function resolveImpactLevel(points: number): ImpactLevel {
             class="ui-reveal relative min-w-0 overflow-hidden rounded-2xl border border-white/15 p-6 text-white shadow-sm"
             [class]="cardBgClass()"
           >
+            @if (d.tierCardBgImage) {
+              <img [src]="d.tierCardBgImage" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+            }
             <div
               class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/35 to-black/60"
               aria-hidden="true"

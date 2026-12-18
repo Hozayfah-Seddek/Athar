@@ -10,12 +10,13 @@ import java.util.UUID;
 
 public record TierDTO(UUID id, String code, String nameAr, String nameEn, int annualFeeHalalas,
                       int durationMonths, int proratedFeeHalalas,
-                      String benefitsAr, String status, String visibility, String audience) {
+                      String benefitsAr, String status, String visibility, String audience,
+                      String cardBgImage) {
 
     public TierDTO(UUID id, String code, String nameAr, String nameEn, int annualFeeHalalas,
                    String benefitsAr, String status, String visibility, String audience) {
         this(id, code, nameAr, nameEn, annualFeeHalalas, 12, annualFeeHalalas,
-                benefitsAr, status, visibility, audience);
+                benefitsAr, status, visibility, audience, null);
     }
 
     public static TierDTO of(MembershipTier t) {
@@ -24,6 +25,7 @@ public record TierDTO(UUID id, String code, String nameAr, String nameEn, int an
         int prorated = MembershipService.calculateProratedFeeHalalas(
                 t.getAnnualFeeHalalas(), LocalDate.now(ZoneId.of("Asia/Riyadh")));
         return new TierDTO(t.getId(), t.getCode(), t.getNameAr(), t.getNameEn(), t.getAnnualFeeHalalas(),
-                duration, prorated, t.getBenefitsAr(), t.getStatus().name(), t.getVisibility().name(), audience);
+                duration, prorated, t.getBenefitsAr(), t.getStatus().name(), t.getVisibility().name(), audience,
+                t.getCardBgImage());
     }
 }

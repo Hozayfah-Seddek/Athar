@@ -7,10 +7,10 @@ import java.util.UUID;
 
 /** Activity row for the staff manager, with live attendee count. */
 public record AdminActivityDTO(UUID id, String titleAr, Activity.Type type, Instant startsAt, int points,
-                               long attendeeCount) {
+                               int minLevel, long attendeeCount) {
 
     public static AdminActivityDTO of(Activity a, long attendeeCount) {
         return new AdminActivityDTO(a.getId(), a.getTitleAr(), a.getType(), a.getStartsAt(), a.getPoints(),
-                attendeeCount);
+                a.getMinLevel(), attendeeCount);
     }
 }

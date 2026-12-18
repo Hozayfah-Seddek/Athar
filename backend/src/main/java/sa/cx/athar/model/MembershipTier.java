@@ -30,6 +30,9 @@ public class MembershipTier {
     private int durationMonths = 12;
     private String benefitsAr;
 
+    @Column(columnDefinition = "TEXT")
+    private String cardBgImage;
+
     @Enumerated(EnumType.STRING)
     private Status status;
 

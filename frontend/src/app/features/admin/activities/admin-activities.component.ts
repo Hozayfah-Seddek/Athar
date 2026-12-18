@@ -44,7 +44,12 @@ type ScanOutcome =
               <article class="ui-card ui-reveal rounded-2xl border bg-white p-4" [class]="selectedId() === a.id ? 'border-[#3D3D96] ring-2 ring-[#3D3D96]/15 shadow-sm' : 'border-[#e5e7eb]'">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
-                    <span class="rounded-full px-2.5 py-0.5 text-xs font-bold" [class]="ACTIVITY_TYPE[a.type].tone">{{ ACTIVITY_TYPE[a.type].label }}</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="rounded-full px-2.5 py-0.5 text-xs font-bold" [class]="ACTIVITY_TYPE[a.type].tone">{{ ACTIVITY_TYPE[a.type].label }}</span>
+                      @if ((a.minLevel ?? 1) > 1) {
+                        <span class="rounded-full bg-[var(--cxa-warning-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--cxa-warning-text)]">المستوى {{ a.minLevel }}+</span>
+                      }
+                    </div>
                     <h3 class="mt-2 font-extrabold text-[#23224E]">{{ a.titleAr }}</h3>
                     <p class="mt-1 text-xs text-[#666666]">{{ dateTime(a.startsAt) }}</p>
                   </div>
@@ -75,7 +80,12 @@ type ScanOutcome =
         <div class="rounded-2xl border border-[#e5e7eb] bg-[#f8f9fa]/60 p-5 xl:sticky xl:top-24">
           @if (selected(); as act) {
             <h2 id="checkin-title" class="text-lg font-bold text-slate-900">تسجيل الحضور: {{ act.titleAr }}</h2>
-            <p class="text-sm text-slate-500">{{ num(act.attendeeCount) }} حاضر حتى الآن · +{{ num(act.points) }} نقطة لكل عضو</p>
+            <p class="text-sm text-slate-500">
+              {{ num(act.attendeeCount) }} حاضر حتى الآن · +{{ num(act.points) }} نقطة لكل عضو
+              @if ((act.minLevel ?? 1) > 1) {
+                · يشترط المستوى {{ act.minLevel }}+ ({{ levelLabel(act.minLevel) }})
+              }
+            </p>
 
             <div class="mt-4 grid gap-4 lg:grid-cols-2">
               <athar-checkin-qr [activityId]="act.id" />
@@ -204,6 +214,15 @@ type ScanOutcome =
                 <span class="error-msg">أدخل رقماً من 0 إلى 1000.</span>
               </div>
             </div>
+            <div>
+              <label for="a-min-level" class="block text-sm font-semibold text-slate-800">الحد الأدنى لمستوى الحضور</label>
+              <p class="text-xs text-slate-500">يُقيّد الحضور بناءً على نقاط الأثر لدى العضو.</p>
+              <select id="a-min-level" name="minLevel" [value]="editing()?.minLevel ?? 1" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900">
+                @for (lvl of impactLevels; track lvl.level) {
+                  <option [value]="lvl.level" [selected]="(editing()?.minLevel ?? 1) === lvl.level">{{ lvl.option }}</option>
+                }
+              </select>
+            </div>
           </div>
           @if (formError()) {
             <p role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{{ formError() }}</p>
@@ -247,6 +266,10 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
   protected readonly checking = signal(false);
   protected readonly queued = signal(0);
   protected readonly error = signal<string | null>(null);
+  protected readonly impactLevels = IMPACT_LEVELS;
+  protected levelLabel(level: number): string {
+    return IMPACT_LEVELS.find((l) => l.level === level)?.title ?? 'مبادر';
+  }
 
   protected readonly types: ActivityType[] = ['EVENT', 'WORKSHOP', 'VOLUNTEER'];
   protected readonly ACTIVITY_TYPE = ACTIVITY_TYPE;
@@ -412,6 +435,7 @@ export class AdminActivitiesComponent implements OnInit, OnDestroy {
       type: field(data, 'type') as ActivityType,
       startsAt: startsAtIso,
       points: Number(field(data, 'points') || 0),
+      minLevel: Number(field(data, 'minLevel') || 1),
     };
     this.saving.set(true);
     this.formError.set(null);
@@ -491,6 +515,20 @@ function checkInErrorMessage(e: unknown): string {
   if (detail.startsWith('No active member')) {
     return 'العضوية غير نشطة (منتهية أو موقوفة أو بانتظار السداد). وجّه العضو لمكتب العضويات.';
   }
+  if (detail.startsWith('Minimum level required:')) {
+    const req = Number(detail.replace('Minimum level required:', '').trim()) || 2;
+    const lvl = IMPACT_LEVELS.find((l) => l.level === req);
+    return lvl
+      ? `يتطلب هذا النشاط المستوى ${lvl.level} (${lvl.title} — ${lvl.minPoints} نقطة أثر) على الأقل.`
+      : `يتطلب هذا النشاط المستوى ${req} على الأقل.`;
+  }
   if (detail.startsWith('Expected a membership number')) return 'هذا ليس رقم عضوية بصيغة ATH-00000000.';
   return errorMessage(e);
 }
+
+const IMPACT_LEVELS = [
+  { level: 1, title: 'مبادر', minPoints: 0, option: 'المستوى 1 — مبادر (الجميع · 0+ نقطة)' },
+  { level: 2, title: 'مساهم', minPoints: 50, option: 'المستوى 2 — مساهم (50+ نقطة)' },
+  { level: 3, title: 'مؤثّر', minPoints: 150, option: 'المستوى 3 — مؤثّر (150+ نقطة)' },
+  { level: 4, title: 'قائد أثر', minPoints: 300, option: 'المستوى 4 — قائد أثر (300+ نقطة)' },
+] as const;

@@ -17,6 +17,7 @@ export interface Tier {
   status: TierStatus;
   visibility: TierVisibility;
   audience: AccountType;
+  cardBgImage?: string | null;
 }
 
 export interface TierUpdateRequest {
@@ -28,6 +29,7 @@ export interface TierUpdateRequest {
   status: TierStatus;
   visibility: TierVisibility;
   audience: AccountType;
+  cardBgImage?: string | null;
 }
 
 export interface CxDomain {
@@ -173,6 +175,7 @@ export interface MemberDashboard {
   linkedinUrl?: string | null;
   welcomePostStatus?: 'NOT_APPLICABLE' | 'SCHEDULED' | 'PUBLISHED';
   welcomePostScheduledFor?: string | null;
+  tierCardBgImage?: string | null;
   pendingBankTransferRef?: string | null;
   upgradeOptions?: UpgradeOption[];
   referralCode?: string | null;
@@ -194,6 +197,7 @@ export interface Activity {
   type: ActivityType;
   startsAt: string;
   points: number;
+  minLevel?: number;
 }
 
 export interface CreateActivityRequest {

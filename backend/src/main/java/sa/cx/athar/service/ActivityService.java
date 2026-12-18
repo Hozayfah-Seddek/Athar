@@ -32,6 +32,7 @@ public class ActivityService {
         a.setType(dto.type());
         a.setStartsAt(dto.startsAt());
         a.setPoints(dto.points());
+        a.setMinLevel(dto.minLevel() != null ? dto.minLevel() : 1);
         return activities.save(a);
     }
 
@@ -43,6 +44,10 @@ public class ActivityService {
                 .filter(m -> m.getStatus() == Member.Status.ACTIVE)
                 .orElseThrow(() -> new IllegalArgumentException("No active member " + membershipNumber));
         if (attendance.existsByActivityIdAndMemberId(activityId, member.getId())) return;
+        int required = Math.max(1, activity.getMinLevel());
+        if (levelForPoints(member.getPoints()) < required) {
+            throw new IllegalStateException("Minimum level required: " + required);
+        }
 
         ActivityAttendance row = new ActivityAttendance();
         row.setActivity(activity);
@@ -50,5 +55,13 @@ public class ActivityService {
         attendance.saveAndFlush(row);
         bus.publish(new EventAttendedEvent(member.getId(), activityId, activity.getPoints(),
                 activity.getType() == Activity.Type.VOLUNTEER, Instant.now()));
+    }
+
+    /** Matches the 4-tier impact level scale shown on the member dashboard. */
+    public static int levelForPoints(int points) {
+        if (points >= 300) return 4;
+        if (points >= 150) return 3;
+        if (points >= 50) return 2;
+        return 1;
     }
 }

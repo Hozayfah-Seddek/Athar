@@ -29,6 +29,7 @@ public class Activity {
     private Instant startsAt;
     private int basePriceHalalas;
     private int points;
+    private int minLevel = 1;
 
     @Column(insertable = false, updatable = false)
     private Instant createdAt;
