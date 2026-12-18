@@ -12,6 +12,7 @@ import { MemberStatus } from '../../admin/admin.models';
 import { CesPulseComponent } from '../../../shared/components/ces-pulse/ces-pulse.component';
 import { LinkedinCardStudioComponent } from '../../../shared/components/linkedin-card-studio/linkedin-card-studio.component';
 import { encodeQr } from '../../../shared/components/linkedin-card-studio/qr-matrix';
+import { CountUpDirective } from '../../../shared/directives/count-up.directive';
 
 /** Modules of white space around the code, required by QR readers. */
 const QR_QUIET = 4;
@@ -73,7 +74,7 @@ function resolveImpactLevel(points: number): ImpactLevel {
 @Component({
   selector: 'athar-member-dashboard',
   standalone: true,
-  imports: [FormsModule, RouterLink, LinkedinCardStudioComponent, CesPulseComponent],
+  imports: [FormsModule, RouterLink, LinkedinCardStudioComponent, CesPulseComponent, CountUpDirective],
   template: `
     @if (dashboard()?.status === 'PENDING_REVIEW') {
       <section class="flex min-h-[calc(100dvh-var(--cxa-nav-h))] items-center justify-center bg-[#f8f9fa] px-4 py-16">
@@ -445,18 +446,27 @@ function resolveImpactLevel(points: number): ImpactLevel {
               </div>
             </div>
 
-            <dl class="mt-6 grid gap-4 sm:grid-cols-3">
-              <div class="rounded-xl bg-slate-50 p-4">
-                <dt class="text-xs text-slate-500">رقم العضوية</dt>
-                <dd class="mt-1 font-mono text-base font-bold text-slate-900" dir="ltr">{{ d.membershipNumber }}</dd>
+            <dl class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM7 9h4M7 13h6M15 9h2" /></svg></span>
+                <div class="min-w-0">
+                  <dt class="text-xs text-slate-500">رقم العضوية</dt>
+                  <dd class="mt-0.5 whitespace-nowrap font-mono text-base font-bold text-slate-900" dir="ltr">{{ d.membershipNumber }}</dd>
+                </div>
               </div>
-              <div class="rounded-xl bg-slate-50 p-4">
-                <dt class="text-xs text-slate-500">نقاط الأثر</dt>
-                <dd class="mt-1 text-2xl font-extrabold text-emerald-700">{{ d.points }}</dd>
+              <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg></span>
+                <div class="min-w-0">
+                  <dt class="text-xs text-slate-500">نقاط الأثر</dt>
+                  <dd class="mt-0.5 text-2xl font-extrabold tabular-nums text-[var(--cxa-success-text)]"><span [atharCountUp]="d.points"></span></dd>
+                </div>
               </div>
-              <div class="rounded-xl bg-slate-50 p-4">
-                <dt class="text-xs text-slate-500">تاريخ الانتهاء (بتوقيت الرياض)</dt>
-                <dd class="mt-1 text-sm font-semibold text-slate-800">{{ expiry() }}</dd>
+              <div class="ui-card ui-reveal flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                <span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
+                <div class="min-w-0">
+                  <dt class="text-xs text-slate-500">تاريخ الانتهاء (بتوقيت الرياض)</dt>
+                  <dd class="mt-0.5 text-sm font-semibold text-slate-800">{{ expiry() }}</dd>
+                </div>
               </div>
             </dl>
 

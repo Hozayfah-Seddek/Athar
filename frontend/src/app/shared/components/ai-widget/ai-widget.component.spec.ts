@@ -8,12 +8,20 @@ import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ChatResponse } from '../../../core/models/athar.models';
 import { DemoHelperService } from '../../../core/services/demo-helper.service';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 describe('AiWidgetComponent assistant handoff', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AiWidgetComponent],
-      providers: [provideRouter([]), { provide: ApiService, useValue: { chat: vi.fn().mockReturnValue(of(null)) } }],
+      // Explicit HTTP providers: DemoHelperService injects HttpClient (no request is made in this suite).
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ApiService, useValue: { chat: vi.fn().mockReturnValue(of(null)) } },
+      ],
     }).compileComponents();
   });
 

@@ -228,16 +228,16 @@ const AI_QUESTION_GROUPS: AiQuestionGroup[] = [
             (pointerdown)="onPillPointerDown($event)"
             (click)="onPillClick()"
             aria-label="فتح مساعد الاختبار (اسحب للتحريك)"
-            class="qistas-chat-fab demo-fab ai-fab inline-flex touch-none items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-bold text-white"
+            class="qistas-chat-fab demo-fab ai-fab inline-flex touch-none items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-bold text-white max-lg:px-3"
           >
             <span class="relative inline-flex h-7 w-7 items-center justify-center rounded-xl bg-white/15" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M10 2v7.5L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9.5V2" />
                 <path d="M8.5 2h7M7 16h10" />
               </svg>
-              <span class="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border border-[#047857] bg-amber-300"></span>
+              <span class="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border border-white bg-[var(--cxa-success)]"></span>
             </span>
-            <span class="max-sm:visually-hidden">مساعد الاختبار</span>
+            <span class="max-lg:visually-hidden">مساعد الاختبار</span>
           </button>
         } @else {
           <div
@@ -534,6 +534,7 @@ export class DemoHelperComponent implements OnInit {
   protected readonly questionCopyError = signal<string | null>(null);
   protected readonly toast = signal<string | null>(null);
   private readonly questionDialog = viewChild<ElementRef<HTMLElement>>('questionDialog');
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private questionDialogOpener: HTMLElement | null = null;
 
   private readonly offset = signal({ x: 0, y: 0 });
@@ -596,8 +597,19 @@ export class DemoHelperComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   protected onDialogEscape(): void {
-    if (this.questionTestsOpen()) this.closeQuestionTests();
-    else if (!this.minimized()) this.minimized.set(true);
+    if (this.questionTestsOpen()) {
+      this.closeQuestionTests();
+      return;
+    }
+    if (this.minimized()) return;
+    // If focus was inside the panel, hand it to the launcher that replaces the panel.
+    const focusWasInside = this.hostEl.nativeElement.contains(document.activeElement);
+    this.minimized.set(true);
+    if (focusWasInside) {
+      setTimeout(() =>
+        this.hostEl.nativeElement.querySelector<HTMLButtonElement>('button[aria-label^="فتح مساعد الاختبار"]')?.focus(),
+      );
+    }
   }
 
   @HostListener('document:keydown.tab', ['$event'])

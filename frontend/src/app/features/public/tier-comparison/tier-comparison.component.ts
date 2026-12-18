@@ -15,6 +15,7 @@ import { firstValueFrom } from 'rxjs';
 import { AccountType, Tier } from '../../../core/models/athar.models';
 import { ApiService } from '../../../core/services/api.service';
 import { hasFeature, MATRIX_FEATURES, parseBenefits } from './tier-benefits';
+import { CountUpDirective } from '../../../shared/directives/count-up.directive';
 
 const FALLBACK_TIERS: Tier[] = [
   {
@@ -119,7 +120,7 @@ interface TierView extends Tier {
 @Component({
   selector: 'athar-tier-comparison',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink],
+  imports: [NgTemplateOutlet, RouterLink, CountUpDirective],
   template: `
     <!-- 1. Exact CXA Emerald Crystal Hero (Screenshot 1) -->
     <section class="cxa-hero">
@@ -140,10 +141,10 @@ interface TierView extends Tier {
           <div class="flex flex-wrap items-center gap-5">
             <a
               href="#plans"
-              class="inline-flex h-12 items-center gap-2.5 rounded-lg bg-[#9A6A1E] px-7 text-sm font-bold text-white shadow-md transition hover:bg-[#815717]"
+              class="inline-flex h-12 items-center gap-2.5 rounded-lg bg-[var(--cxa-success)] px-7 text-sm font-bold text-white shadow-md transition hover:bg-[var(--cxa-success-text)]"
             >
               <span>اكتشف العضويات</span>
-              <span aria-hidden="true">←</span>
+              <svg class="ui-arrow inline-block" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
             </a>
             <a
               routerLink="/directory"
@@ -180,22 +181,26 @@ interface TierView extends Tier {
     <section class="min-h-[calc(100dvh-76px)] bg-[#FAF8F5] px-6 pb-24 pt-12">
       <div class="mx-auto mb-20 max-w-5xl border-t border-[#E4E1DB] pt-12 text-center">
         <h3 class="mb-10 text-sm font-medium text-[#63616E]">جمعية تجربة العميل السعودية بالأرقام</h3>
-        <div class="grid grid-cols-2 gap-8 sm:grid-cols-4">
-          <div>
-            <div class="tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr">7,000+</div>
-            <div class="mt-2 text-sm font-medium text-[#63616E]">المستفيدون</div>
+        <div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4">
+          <div class="ui-reveal flex flex-col items-center">
+            <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M2 21v-2a4 4 0 0 1 3-3.9" /></svg></span>
+            <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="7000"></span>+</div>
+            <div class="mt-1.5 text-sm font-medium text-[#63616E]">المستفيدون</div>
           </div>
-          <div>
-            <div class="tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr">1,000+</div>
-            <div class="mt-2 text-sm font-medium text-[#63616E]">الأعضاء</div>
+          <div class="ui-reveal flex flex-col items-center">
+            <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" /></svg></span>
+            <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="1000"></span>+</div>
+            <div class="mt-1.5 text-sm font-medium text-[#63616E]">الأعضاء</div>
           </div>
-          <div>
-            <div class="tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr">18,000+</div>
-            <div class="mt-2 text-sm font-medium text-[#63616E]">المتابعون</div>
+          <div class="ui-reveal flex flex-col items-center">
+            <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg></span>
+            <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="18000"></span>+</div>
+            <div class="mt-1.5 text-sm font-medium text-[#63616E]">المتابعون</div>
           </div>
-          <div>
-            <div class="tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr">24+</div>
-            <div class="mt-2 text-sm font-medium text-[#63616E]">الفعاليات</div>
+          <div class="ui-reveal flex flex-col items-center">
+            <span class="ui-icon-chip" style="background:var(--cxa-success-soft);color:var(--cxa-success)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" /></svg></span>
+            <div class="mt-3 tabular-nums text-4xl font-extrabold text-[#23224E] sm:text-5xl" dir="ltr"><span [atharCountUp]="24"></span>+</div>
+            <div class="mt-1.5 text-sm font-medium text-[#63616E]">الفعاليات</div>
           </div>
         </div>
       </div>
@@ -208,9 +213,9 @@ interface TierView extends Tier {
           العضوية تمنحك الوصول إلى شبكة مهنية وموارد حصرية وفعاليات وفرص مصممة لتعزيز قدراتك في مجال تجربة العميل.
         </p>
 
-        <div class="mt-12 grid gap-8 md:grid-cols-2">
-          <div class="cxa-bento-card flex flex-col rounded-2xl border border-[#E4E1DB] bg-white p-7 shadow-xs">
-            <h3 class="text-xl font-bold text-[#23224E]">بطاقة العضوية الرقمية</h3>
+        <div class="mt-12 grid gap-6 md:grid-cols-2 lg:gap-8">
+          <div class="cxa-bento-card ui-card ui-reveal flex flex-col rounded-2xl border border-[#E4E1DB] bg-white p-7 shadow-xs">
+            <div class="flex items-center gap-3"><span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM7 9h4M7 13h6M15 9h2" /></svg></span><h3 class="text-xl font-bold text-[#23224E]">بطاقة العضوية الرقمية</h3></div>
             <p class="mt-2 text-sm leading-relaxed text-[#63616E]">
               افتح الخصومات على خدمات شركائنا وصدّر بطاقة عضويتك الرقمية لمشاركتها مباشرة على لينكدإن مع رمز تحقق فوري.
             </p>
@@ -219,8 +224,8 @@ interface TierView extends Tier {
             </div>
           </div>
 
-          <div class="cxa-bento-card flex flex-col rounded-2xl border border-[#E4E1DB] bg-white p-7 shadow-xs">
-            <h3 class="text-xl font-bold text-[#23224E]">فعاليات حصرية ونقاط أثر</h3>
+          <div class="cxa-bento-card ui-card ui-reveal flex flex-col rounded-2xl border border-[#E4E1DB] bg-white p-7 shadow-xs">
+            <div class="flex items-center gap-3"><span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg></span><h3 class="text-xl font-bold text-[#23224E]">فعاليات حصرية ونقاط أثر</h3></div>
             <p class="mt-2 text-sm leading-relaxed text-[#63616E]">
               تفاعل مع خبراء تجربة العملاء من خلال مؤتمرات وورش عمل ولقاءات مستمرة مع تسجيل حضور رقمي عبر QR واحتساب نقاط الأثر.
             </p>
@@ -229,8 +234,8 @@ interface TierView extends Tier {
             </div>
           </div>
 
-          <div class="cxa-bento-card flex flex-col rounded-2xl border border-[#E4E1DB] bg-white p-7 shadow-xs">
-            <h3 class="text-xl font-bold text-[#23224E]">مركز المعرفة ومساعد اللوائح</h3>
+          <div class="cxa-bento-card ui-card ui-reveal flex flex-col rounded-2xl border border-[#E4E1DB] bg-white p-7 shadow-xs">
+            <div class="flex items-center gap-3"><span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v17H6.5A2.5 2.5 0 0 0 4 22.5M8 7h8M8 11h6" /></svg></span><h3 class="text-xl font-bold text-[#23224E]">مركز المعرفة ومساعد اللوائح</h3></div>
             <p class="mt-2 text-sm leading-relaxed text-[#63616E]">
               احصل على أبحاث معمقة واستفسر فورياً عن لوائح وسياسات الجمعية والتحقق من العضويات عبر مساعد أثر الذكي.
             </p>
@@ -239,8 +244,8 @@ interface TierView extends Tier {
             </div>
           </div>
 
-          <div class="cxa-bento-card flex flex-col rounded-2xl border border-[#E4E1DB] bg-white p-7 shadow-xs">
-            <h3 class="text-xl font-bold text-[#23224E]">منصة التواصل ودليل الأعضاء</h3>
+          <div class="cxa-bento-card ui-card ui-reveal flex flex-col rounded-2xl border border-[#E4E1DB] bg-white p-7 shadow-xs">
+            <div class="flex items-center gap-3"><span class="ui-icon-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22ZM8 12h.01M12 12h.01M16 12h.01" /></svg></span><h3 class="text-xl font-bold text-[#23224E]">منصة التواصل ودليل الأعضاء</h3></div>
             <p class="mt-2 text-sm leading-relaxed text-[#63616E]">
               تواصل مع محترفي تجربة العملاء والقادة والمبتكرين في جميع أنحاء المملكة عبر دليل الأعضاء المعتمدين.
             </p>
@@ -281,7 +286,7 @@ interface TierView extends Tier {
             class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#23224E] shadow-sm transition hover:bg-[#FAF8F5]"
           >
             <span>{{ recommendedTier() ? 'تغيير الإجابات' : 'ابدأ مرشّح العضوية' }}</span>
-            <span aria-hidden="true">←</span>
+            <svg class="ui-arrow inline-block" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
           </button>
         </div>
 
@@ -885,7 +890,7 @@ interface TierView extends Tier {
                 (click)="closeWizard()"
                 class="rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-[#23224E] transition hover:bg-white/90"
               >
-                التسجيل في الفئة المقترحة ←
+                التسجيل في الفئة المقترحة <svg class="ui-arrow inline-block" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
               </a>
               <button
                 type="button"

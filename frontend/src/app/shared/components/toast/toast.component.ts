@@ -18,6 +18,11 @@ export class ToastComponent {
   constructor() {
     effect(() => {
       const hasToasts = this.toasts().length > 0;
+      // Forget progress bars only for toasts that have left the list (never for active ones).
+      const live = new Set(this.toasts().map((t) => t.id));
+      for (const id of this.progressStart.keys()) {
+        if (!live.has(id)) this.progressStart.delete(id);
+      }
       const el = this.containerEl()?.nativeElement;
       if (!el) return;
       this.syncPopover(el, hasToasts);
@@ -60,7 +65,6 @@ export class ToastComponent {
       const ms = Math.max(0, toast.remainingMs - elapsed);
       entry = { ms, from: toast.duration > 0 ? Math.min(1, ms / toast.duration) : 1 };
       this.progressStart.set(toast.id, entry);
-      if (this.progressStart.size > 50) this.progressStart.delete(this.progressStart.keys().next().value!);
     }
     return entry;
   }

@@ -142,7 +142,112 @@
   }
 }
 
+
+/* ════════════════════════════════════════════════════════════════════
+ * Restrained palette (Salma, 18 Dec): outside the admin dashboard the site
+ * uses only the brand neutrals (ink / indigo / paper), GREEN as the accent
+ * and RED as the one extra signal colour. Legacy amber / sky / rose / indigo
+ * tints are folded into neutrals here. The admin area (data-ui-scope="admin")
+ * keeps its expressive semantic colours.
+ * Unlayered on purpose: it must win over Tailwind's utilities layer.
+ * ════════════════════════════════════════════════════════════════════ */
+:is(.bg-amber-50, .bg-amber-100, .bg-sky-50, .bg-indigo-50, .bg-indigo-100, .bg-rose-50, .bg-yellow-50):not([data-ui-scope='admin'] *),
+:is(.bg-amber-50\/70, .bg-amber-50\/80, .bg-sky-50\/70):not([data-ui-scope='admin'] *) {
+  background-color: var(--cxa-cloud);
+}
+:is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-amber-950, .text-sky-900, .text-sky-950, .text-indigo-700, .text-indigo-900, .text-rose-900):not([data-ui-scope='admin'] *) {
+  color: var(--cxa-ink);
+}
+:is(.border-amber-200, .border-amber-300, .border-amber-400, .border-sky-200, .border-sky-300, .ring-amber-200, .ring-rose-200, .ring-indigo-200):not([data-ui-scope='admin'] *) {
+  border-color: var(--cxa-line);
+  --tw-ring-color: var(--cxa-line);
+}
+:is(.bg-amber-300, .bg-amber-500):not([data-ui-scope='admin'] *) {
+  background-color: var(--cxa-success);
+}
+:is(.hover\:bg-amber-100, .hover\:bg-amber-50):hover:not([data-ui-scope='admin'] *) {
+  background-color: var(--cxa-surface);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Icons: one stroke family, clearly sized, and a short response to the
+ * pointer / keyboard (never a looping animation).
+ * ════════════════════════════════════════════════════════════════════ */
+:where(a, button, [role='button'], summary) svg {
+  transition: transform var(--cxa-dur-base) var(--cxa-ease), color var(--cxa-dur-fast) var(--cxa-ease);
+}
+@media (hover: hover) {
+  :where(a, button, [role='button'], summary):hover svg:not(.select-arrow) {
+    transform: translateY(-1px) scale(1.1);
+  }
+}
+:where(a, button, [role='button'], summary):focus-visible svg:not(.select-arrow) {
+  transform: scale(1.1);
+}
+/* Link arrows slide toward the reading direction (RTL: left) on hover. */
+@media (hover: hover) {
+  :is(a, button):hover .ui-arrow {
+    transform: translateX(-4px);
+  }
+}
+
+/* Icon chip: a soft round tile behind a feature/KPI icon. */
+.ui-icon-chip {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.875rem;
+  background: var(--cxa-mist);
+  color: var(--cxa-indigo);
+  transition: transform var(--cxa-dur-base) var(--cxa-ease), background-color var(--cxa-dur-base) var(--cxa-ease);
+}
+.ui-icon-chip svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+@media (hover: hover) {
+  :is(a, button, .ui-card):hover .ui-icon-chip {
+    transform: rotate(-6deg) scale(1.06);
+  }
+}
+/* Icons entering with their card. */
+.ui-reveal .ui-icon-chip {
+  animation: ui-icon-pop 420ms var(--cxa-ease) both;
+  animation-delay: 120ms;
+}
+@keyframes ui-icon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-12deg);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Rhythm: consistent breathing room for headed sections and card grids.
+ * ════════════════════════════════════════════════════════════════════ */
+.ui-section + .ui-section {
+  margin-top: 2.5rem;
+}
+.ui-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--cxa-ink);
+}
+.ui-section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--cxa-line);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ui-reveal .ui-icon-chip,
   .ui-reveal,
   .ui-enter,
   .ui-progress-fill,
@@ -155,8 +260,12 @@
     animation: none;
   }
 
+  /* !important: the normal-motion hover/focus rules are more specific than this reset. */
   .ui-card:hover,
+  :is(a, button, .ui-card):hover .ui-icon-chip,
+  :where(a, button, [role='button'], summary):is(:hover, :focus-visible) svg,
+  :is(a, button):hover .ui-arrow,
   :where(button):not(:disabled):active {
-    transform: none;
+    transform: none !important;
   }
 }

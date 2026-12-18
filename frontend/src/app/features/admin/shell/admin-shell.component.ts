@@ -14,7 +14,7 @@ interface NavItem {
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
-    <div class="cxa-page-shell">
+    <div class="cxa-page-shell" data-ui-scope="admin">
       <div class="cxa-page-hero !py-7">
         <div class="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-4 sm:px-2">
           <div>

@@ -53,8 +53,8 @@
 }
 
 .toast-warning {
-  --tone: var(--cxa-warning, #9a6a1e);
-  --tone-soft: var(--cxa-warning-soft, #f6eede);
+  --tone: var(--cxa-ink, #23224e);
+  --tone-soft: var(--cxa-mist, #ededf7);
 }
 
 .toast-success {

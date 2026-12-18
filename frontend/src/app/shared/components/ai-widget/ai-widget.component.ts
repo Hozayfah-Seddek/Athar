@@ -323,7 +323,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
                         class="inline-flex items-center gap-1.5 rounded-lg bg-[#3D3D96] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110"
                       >
                         <span>نعم، انتقل الآن</span>
-                        <span aria-hidden="true">←</span>
+                        <svg class="ui-arrow inline-block" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
                       </button>
                       <button
                         type="button"
@@ -497,7 +497,8 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
           (click)="open.set(true)"
           [attr.aria-expanded]="open()"
           aria-controls="athar-ai-panel"
-          class="qistas-chat-fab ai-fab inline-flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-bold text-white"
+          aria-label="فتح مساعد أثر الذكي"
+          class="qistas-chat-fab ai-fab inline-flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-bold text-white max-lg:px-3"
         >
           <span class="relative inline-flex h-7 w-7 items-center justify-center rounded-xl bg-white/15" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -507,7 +508,7 @@ const STAFF_CHIPS: { label: string; prompt: string }[] = [
             </svg>
             <span class="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border border-[#3D3D96] bg-emerald-400"></span>
           </span>
-          <span>مساعد أثر الذكي</span>
+          <span class="max-lg:visually-hidden">مساعد أثر الذكي</span>
         </button>
       }
     </div>

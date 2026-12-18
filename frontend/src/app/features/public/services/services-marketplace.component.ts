@@ -58,7 +58,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
 
       <section class="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
         @if (notice()) {
-          <p role="status" class="mb-5 rounded-xl border border-[#1E7A4D]/25 bg-emerald-50 px-4 py-3 text-sm font-semibold text-[#1E7A4D]">
+          <p role="status" class="mb-5 rounded-xl border border-[#1E7A4D]/25 bg-[var(--cxa-success-soft)] px-4 py-3 text-sm font-semibold text-[var(--cxa-success-text)]">
             {{ notice() }}
           </p>
         }
@@ -69,7 +69,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
               <button
                 type="button"
                 (click)="selectType(null)"
-                class="rounded-full border px-4 py-1.5 text-xs font-bold transition"
+                class="inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-bold transition"
                 [class]="filterType() === null ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#e5e7eb] bg-white text-[#23224E] hover:border-[#3D3D96]'"
               >
                 الكل
@@ -77,7 +77,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
               <button
                 type="button"
                 (click)="selectType('PAID')"
-                class="rounded-full border px-4 py-1.5 text-xs font-bold transition"
+                class="inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-bold transition"
                 [class]="filterType() === 'PAID' ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#e5e7eb] bg-white text-[#23224E] hover:border-[#3D3D96]'"
               >
                 خدمات مدفوعة
@@ -85,21 +85,22 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
               <button
                 type="button"
                 (click)="selectType('VOLUNTEER')"
-                class="rounded-full border px-4 py-1.5 text-xs font-bold transition"
+                class="inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-bold transition"
                 [class]="filterType() === 'VOLUNTEER' ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#e5e7eb] bg-white text-[#23224E] hover:border-[#3D3D96]'"
               >
                 خدمات تطوعية
               </button>
             </div>
 
-            <label class="w-full sm:w-72">
+            <label class="relative w-full sm:w-72">
               <span class="sr-only">بحث في الخدمات</span>
+              <svg class="pointer-events-none absolute inset-y-0 start-3 my-auto text-slate-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
               <input
                 type="search"
                 [ngModel]="search()"
                 (ngModelChange)="search.set($event)"
                 placeholder="ابحث بالعنوان أو التخصص أو العضو..."
-                class="w-full rounded-xl border border-[#dfe3ee] bg-white px-3.5 text-sm"
+                class="min-h-11 w-full rounded-xl border border-[#dfe3ee] bg-white ps-10 pe-3.5 text-sm"
               />
             </label>
           </div>
@@ -140,7 +141,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
         @if (loading()) {
           <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
             @for (i of [1, 2, 3]; track i) {
-              <div class="h-56 animate-pulse rounded-2xl bg-slate-200/70"></div>
+              <div class="ui-skeleton h-56 rounded-2xl"></div>
             }
           </div>
         } @else if (error()) {
@@ -163,7 +164,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span
                         class="rounded-full px-3 py-1 text-xs font-bold"
-                        [class]="item.serviceType === 'VOLUNTEER' ? 'bg-emerald-50 text-[#1E7A4D]' : 'bg-amber-50 text-[#9A6A1E]'"
+                        [class]="item.serviceType === 'VOLUNTEER' ? 'bg-[var(--cxa-success-soft)] text-[var(--cxa-success-text)]' : 'bg-[var(--cxa-mist)] text-[var(--cxa-ink)]'"
                       >
                         {{ item.serviceType === 'VOLUNTEER' ? 'تطوعية' : 'مدفوعة' }}
                       </span>
@@ -171,7 +172,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
                         {{ deliveryLabel(item.deliveryMode) }}
                       </span>
                     </div>
-                    <span class="text-xs font-extrabold" [class]="item.serviceType === 'VOLUNTEER' ? 'text-[#1E7A4D]' : 'text-[#23224E]'">
+                    <span class="text-xs font-extrabold" [class]="item.serviceType === 'VOLUNTEER' ? 'text-[var(--cxa-success-text)]' : 'text-[#23224E]'">
                       {{ priceLabel(item) }}
                     </span>
                   </div>

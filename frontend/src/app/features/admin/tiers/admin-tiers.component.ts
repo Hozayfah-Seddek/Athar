@@ -183,7 +183,7 @@ function toMonths(value: FormDataEntryValue | null): number {
                   </div>
                   <div class="mt-3 flex w-full items-center justify-between border-t border-[#f0f2f7] pt-3 text-xs">
                     <span class="font-bold tabular-nums text-[#23224E]" dir="ltr">{{ sar(t.annualFeeHalalas) }} ر.س</span>
-                    <span class="font-bold text-[#3D3D96] group-hover:underline">تحرير ←</span>
+                    <span class="font-bold text-[#3D3D96] group-hover:underline">تحرير <svg class="ui-arrow inline-block" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg></span>
                   </div>
                 </button>
               </li>

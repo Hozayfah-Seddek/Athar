@@ -46,7 +46,7 @@ function parseMarkdownBlocks(raw: string): MarkdownBlock[] {
             <button
               type="button"
               (click)="selectedCategory.set(null)"
-              class="rounded-full border px-4 py-1.5 text-xs font-bold transition"
+              class="inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-bold transition"
               [class]="selectedCategory() === null ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#e5e7eb] bg-white text-[#23224E] hover:border-[#3D3D96]'"
             >
               الكل ({{ articles().length }})
@@ -55,7 +55,7 @@ function parseMarkdownBlocks(raw: string): MarkdownBlock[] {
               <button
                 type="button"
                 (click)="selectedCategory.set(cat)"
-                class="rounded-full border px-4 py-1.5 text-xs font-bold transition"
+                class="inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-bold transition"
                 [class]="selectedCategory() === cat ? 'border-[#3D3D96] bg-[#3D3D96] text-white' : 'border-[#e5e7eb] bg-white text-[#23224E] hover:border-[#3D3D96]'"
               >
                 {{ cat }}
@@ -67,7 +67,7 @@ function parseMarkdownBlocks(raw: string): MarkdownBlock[] {
         @if (loading()) {
           <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
             @for (i of [1, 2, 3]; track i) {
-              <div class="h-48 animate-pulse rounded-2xl bg-slate-200/70"></div>
+              <div class="h-48 ui-skeleton rounded-2xl bg-slate-200/70"></div>
             }
           </div>
         } @else if (error()) {
@@ -102,7 +102,7 @@ function parseMarkdownBlocks(raw: string): MarkdownBlock[] {
                     (click)="openArticle(article)"
                     class="text-xs font-bold text-[#3D3D96] hover:underline"
                   >
-                    اقرأ التفاصيل ←
+                    اقرأ التفاصيل <svg class="ui-arrow inline-block" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
                   </button>
                 </div>
               </article>

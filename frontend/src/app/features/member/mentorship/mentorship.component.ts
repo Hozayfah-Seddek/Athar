@@ -94,7 +94,7 @@ function defaultMinDateTime(): string {
           @if (loading()) {
             <div class="mt-4 grid gap-5 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
               @for (i of [1, 2, 3]; track i) {
-                <div class="h-44 animate-pulse rounded-2xl bg-slate-200/70"></div>
+                <div class="h-44 ui-skeleton rounded-2xl bg-slate-200/70"></div>
               }
             </div>
           } @else {
