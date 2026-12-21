@@ -71,6 +71,7 @@ jobs:
         run: |
           npm ci
           CI=true npx ng build --configuration production
+          CI=true npx ng build --configuration demo
 
   build-and-push:
     needs: test
@@ -97,7 +98,7 @@ jobs:
         id: meta
         run: echo "image=ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push image
+      - name: Build and push full-stack image
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -108,20 +109,35 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build and push static demo image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.demo
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:demo
+            ${{ steps.meta.outputs.image }}:demo-${{ github.sha }}
+          cache-from: type=gha,scope=demo
+          cache-to: type=gha,scope=demo,mode=max
+
   deploy:
     needs: build-and-push
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    environment: production
     runs-on: ubuntu-latest
     env:
       JENKINS_USER: ${{ secrets.JENKINS_USER }}
       JENKINS_API_TOKEN: ${{ secrets.JENKINS_API_TOKEN }}
-      JENKINS_BASE_URL: 'https://jk.hozayfah.com'
-      JENKINS_DEPLOY_JOB_URL: 'https://jk.hozayfah.com/job/athar'
+      JENKINS_BASE_URL: ${{ secrets.JENKINS_BASE_URL }}
+      JENKINS_DEPLOY_JOB_URL: ${{ secrets.JENKINS_DEPLOY_JOB_URL }}
     steps:
       - name: Trigger Jenkins deploy
         run: |
-          test -n "$JENKINS_USER" || { echo "Missing required secret JENKINS_USER"; exit 1; }
-          test -n "$JENKINS_API_TOKEN" || { echo "Missing required secret JENKINS_API_TOKEN"; exit 1; }
+          if [ -z "$JENKINS_BASE_URL" ] || [ -z "$JENKINS_DEPLOY_JOB_URL" ] || [ -z "$JENKINS_USER" ] || [ -z "$JENKINS_API_TOKEN" ]; then
+            echo "Deploy secrets not configured; skipping deploy."
+            exit 0
+          fi
 
           CRUMB_HEADER="$(curl -fsS -u "$JENKINS_USER:$JENKINS_API_TOKEN" "$JENKINS_BASE_URL/crumbIssuer/api/xml?xpath=concat(//crumbRequestField,\":\",//crumb)" || true)"
           if [ -n "$CRUMB_HEADER" ]; then

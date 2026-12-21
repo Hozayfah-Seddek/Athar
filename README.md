@@ -11,14 +11,23 @@ End-to-end Customer Experience (CX) platform for the Saudi CX Association (**ج�
 
 ## Quick Start
 
-**Easiest (Docker only — no Java, Maven, Node, or Postgres install required):**
+**Option A — Static Demo Mode (Zero backend, zero DB, runs in browser):**
+```bash
+cd frontend
+npm ci
+npm run start:demo      # http://localhost:4200 with built-in mock API
+# Or build a static bundle for Nginx / Cloudflare Pages / GitHub Pages:
+npm run build:demo
+```
+
+**Option B — Full Stack with Docker (Spring Boot + PostgreSQL + Spring AI):**
 ```bash
 docker compose up --build
 # In a second terminal once booted:
 bash scripts/seed-data.sh
 ```
 
-**Or for local coding (Docker DB + included Maven Wrapper `./mvnw`):**
+**Option C — Local full-stack coding (Docker DB + included Maven Wrapper `./mvnw`):**
 ```bash
 docker compose up -d db
 bash scripts/build-all.sh
@@ -31,9 +40,8 @@ Open `http://localhost:8080` (demo login: `member@athar.cx.sa` / `Athar2026!` or
 
 | Document | Audience | Purpose |
 |---|---|---|
-| [ROADMAP.md](ROADMAP.md) | All developers & AI | 11-day marathon breakdown, subtasks, and verification per person |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | All developers & AI | 11-day marathon breakdown, subtasks, and verification per person |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | All developers | Step-by-step Docker, Maven Wrapper (`./mvnw`), and local run instructions |
-| [docs/TASKS.md](docs/TASKS.md) | 3-person team | Task split & directory ownership for the 3-person team |
 | [docs/TOOLING_AND_SETUP.md](docs/TOOLING_AND_SETUP.md) | All developers | Exact list of apps, runtimes, IDE extensions, and AI plugins/skills to install |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Engineers & AI agents | Module isolation, `AtharEventBus`, RBAC/ABAC security, and Zero-PII RAG flow |
 | [docs/DATA_SCHEMA.md](docs/DATA_SCHEMA.md) | Engineers | PostgreSQL tables, halalas money convention, and Flyway migration rules |
